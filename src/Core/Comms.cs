@@ -35,17 +35,21 @@ internal static class Comms
             var a = w.answers[i];
             if (a.At > w.Time) continue;
             w.answers.RemoveAt(i--);
-            if (w.FindShip(a.From) is not { Destroyed: false } from || w.FindShip(a.To) is not { Destroyed: false }) continue;
+            if (w.FindShip(a.From) is not { Destroyed: false } from || w.FindShip(a.To) is not { Destroyed: false } to) continue;
             var (stance, faction) = (StanceOf(w, from, a.To), w.factions[from.Faction]);
             bool? agrees = a.Topic is not null ? null : a.Tone switch
             {
                 Gesture.Offer or Gesture.Request => stance.Trust >= faction.TrustToAccept,
-                Gesture.Demand => !from.CanFight || stance.Fear >= faction.FearToYield && from.Hull <= from.Spec.Hull / 2,
+                Gesture.Demand => !from.CanFight || (from.Captain is null
+                    ? stance.Fear >= faction.FearToYield && from.Hull <= from.Spec.Hull / 2
+                    : Command.WouldYield(w, from, to)),
                 _ => null
             };
+            var obeys = agrees == true && a.Tone == Gesture.Demand && from.Order is not null && !from.Surrendered;
+            if (obeys && !Command.Strikes(w, from, to)) agrees = obeys = false;
             w.Report(EventKind.Answered, a.From, a.To, agrees switch { true => "Accepted", false => "Refused", _ => "Heard" });
             // Ships with a player at the helm decide for themselves.
-            if (agrees == true && a.Tone == Gesture.Demand && from.Order is not null && !from.Surrendered) Reducer.GiveUp(w, from);
+            if (obeys) Reducer.GiveUp(w, from);
         }
     }
 

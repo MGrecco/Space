@@ -21,6 +21,7 @@ internal static class Pilot
     public static void Think(World w, Ship ship)
     {
         if (ship.Order is not { } order || w.Time % Pause != 0) return;
+        if (w.Time < ship.TurmoilUntil) { Stop(); Fly(new(ManeuverKind.FullStop)); return; }
         if (order.Kind == OrderKind.Hold) { Fly(new(ManeuverKind.FullStop)); return; }
 
         // Until the target is on sensors there is nothing to do but wait.
@@ -54,6 +55,7 @@ internal static class Pilot
         void Attack(Ship enemy)
         {
             Raise();
+            if (enemy.Faction == ship.Faction) { Stop(); ship.Order = new Order(OrderKind.Hold); return; } // it was taken
             if (enemy.Surrendered) // no one fires on a ship that has given up
             {
                 Stop();
@@ -68,21 +70,43 @@ internal static class Pilot
                 else Give(new Surrender(ship.Id));
                 return;
             }
+            if (w.Time % Command.Interval == 0 && Command.HasHadEnough(w, ship, enemy))
+            {
+                Reducer.GiveUp(w, ship);
+                return;
+            }
             ship.Retreating = false;
             if (ship.Target != enemy.Id) Give(new SetTarget(ship.Id, enemy.Id));
             double guns = 0, tubes = 0;
             foreach (var weapon in ship.weapons)
             {
-                if (!weapon.Works) continue;
+                if (!weapon.Works || weapon.Spec.Type == WeaponType.Tractor) continue;
                 if (weapon.Spec.Type == WeaponType.Torpedo) tubes = Math.Max(tubes, weapon.Spec.Range);
                 else guns = Math.Max(guns, weapon.Spec.Range);
                 if (!ship.firing.Contains(weapon.Spec.Type)) Give(new OpenFire(ship.Id, weapon.Spec.Type));
             }
+            if (Crews.WorthBoarding(ship, enemy) && Crews.WhyNotBoard(w, ship) is null) Give(new Board(ship.Id));
+            Practice(enemy);
             // Close enough for the guns; torpedoes reach much further.
             var reach = guns > 0 ? guns : tubes;
 
             var distance = order.Distance > 0 ? order.Distance : reach * 0.4;
             Fly(new(ManeuverKind.Skirmish, Target: enemy.Id, Distance: distance));
+        }
+
+        // What the crew has practiced, when it is of use.
+        void Practice(Ship enemy)
+        {
+            var way = ship.Attitude.ToLocal(enemy.Position - ship.Position).Direction(Vec3.Ahead);
+            var side = Combat.FacingOf(way);
+            if (ship.shields[(int)side] < ship.Spec.Shields.Strength[side] * 0.2 && ship.CanShield) Try(Drill.ReinforceShield);
+            if (-way.Z < 0.2 && ship.shieldsDown[(int)side]) Try(Drill.HardTurn);
+            if (ship.weapons.Exists(g => g.FiringAt is not null) && enemy.ShieldsDown.Contains(true)) Try(Drill.Overload);
+
+            void Try(Drill drill)
+            {
+                if (ship.Experience >= Crews.Of(drill).Needs && Crews.RestLeft(w, ship, drill) <= 0) Give(new DoDrill(ship.Id, drill));
+            }
         }
 
         void Retreat(Ship enemy)

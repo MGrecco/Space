@@ -10,6 +10,9 @@ internal static class Systems
     /// <summary>The most power a system takes, as a multiple of normal.</summary>
     public const double MostPower = 1.25;
 
+    /// <summary>What a tractor beam draws each second while it holds a ship.</summary>
+    private const double TractorNeed = 20;
+
     public static void Run(World w, Ship ship)
     {
         SharePower(w, ship);
@@ -24,6 +27,7 @@ internal static class Systems
         var (spec, needs) = (ship.Spec.Power, ship.Spec.Power.Needs);
         var asked = (needs.Engines * ship.power[PowerSystem.Engines] + needs.Sensors * ship.power[PowerSystem.Sensors]
             + needs.Weapons * ship.power[PowerSystem.Weapons]
+            + ship.weapons.Count(t => t.Spec.Type == WeaponType.Tractor && t.FiringAt is not null) * TractorNeed
             + (ship.ShieldsRaised ? needs.Shields * ship.power[PowerSystem.Shields] : 0)) * World.Step;
         var made = spec.Output * ship.Working(SubsystemKind.Power) * World.Step;
         var before = ship.Supply;
@@ -53,14 +57,18 @@ internal static class Systems
     {
         var damaged = ship.Parts.Where(p => p.Condition < p.RepairLimit).ToList();
         if (damaged.Count == 0) return;
-        var rate = ship.Spec.Repair.Rate * ship.Working(SubsystemKind.Repair) * World.Step;
+        var rate = ship.Spec.Repair.Rate * ship.Working(SubsystemKind.Repair) * Crews.Skill(ship) * World.Step;
         // Parts that are out come before parts that are only damaged. OrderBy keeps
         // the ship's own order for parts with the same priority.
         foreach (var part in damaged.OrderBy(p => Priority(ship, p.Id)).ThenBy(p => p.Works).Take(ship.Spec.Repair.Teams))
         {
             var worked = part.Works;
             part.Condition = Math.Min(part.RepairLimit, part.Condition + (part.Wrecked ? rate * PatchRate : rate));
-            if (!worked && part.Works) w.Report(EventKind.PartRepaired, ship.Id, detail: part.Id);
+            if (!worked && part.Works)
+            {
+                w.Report(EventKind.PartRepaired, ship.Id, detail: part.Id);
+                Crews.Learn(ship, 0.2);
+            }
         }
     }
 

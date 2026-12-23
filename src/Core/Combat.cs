@@ -7,7 +7,7 @@ namespace FirstLight.Core;
 /// <summary>What a weapon is doing, or what stops it from firing.</summary>
 public enum WeaponState
 {
-    Ready, Firing, Charging, OutOfRange, OutOfArc, Blocked, NoTarget, NoFireControl, NoPower, Empty, Disabled, Destroyed, Gone
+    Ready, Firing, Charging, OutOfRange, OutOfArc, Blocked, Shielded, NoTarget, NoFireControl, NoPower, Empty, Disabled, Destroyed, Gone
 }
 
 /// <summary>Weapons, shots in flight, and damage.</summary>
@@ -16,6 +16,7 @@ public static class Combat
     internal static void FireWeapons(World w, Ship ship)
     {
         var effect = ship.Effect(PowerSystem.Weapons);
+        var pace = effect * Crews.Skill(ship); // a good crew reloads faster
         var target = ship.Sees(ship.Target) ? w.FindShip(ship.Target) : null;
         if (target is null or { Destroyed: true }) (target, ship.Target, ship.TargetPart) = (null, KeepBody(w, ship), null);
         foreach (var weapon in ship.weapons)
@@ -26,15 +27,16 @@ public static class Combat
             var fire = target is { Destroyed: false } && ship.firing.Contains(weapon.Spec.Type) && CanHit(w, ship, weapon, target);
             switch (weapon.Spec.Type)
             {
-                case WeaponType.Beam: RunBeam(w, ship, weapon, fire ? target : null, wasFiring, effect); break;
+                case WeaponType.Beam: RunBeam(w, ship, weapon, fire ? target : null, wasFiring, effect, pace); break;
+                case WeaponType.Tractor: if (fire && effect > 0) Hold(w, ship, weapon, target!, wasFiring); break;
                 case WeaponType.Pulse:
-                    weapon.Charge = Math.Min(1, weapon.Charge + World.Step * effect / weapon.Spec.Recharge);
+                    weapon.Charge = Math.Min(1, weapon.Charge + World.Step * pace / weapon.Spec.Recharge);
                     if (!fire || weapon.Charge < 1) break;
                     weapon.Charge = 0;
                     Shoot(w, ship, weapon, target!);
                     break;
                 default:
-                    Reload(weapon, effect);
+                    Reload(weapon, pace);
                     // While firing at will, a tube spaces its shots a second apart.
                     if (fire && weapon.Ready > 0 && w.Time % World.TicksPerSecond == 0) LaunchFrom(w, ship, weapon, target!);
                     break;
@@ -51,12 +53,12 @@ public static class Combat
 
     /// <summary>A beam waits for a full charge, then fires until it is spent or
     /// the target leaves its arc.</summary>
-    private static void RunBeam(World w, Ship ship, Weapon weapon, Ship? target, bool wasFiring, double effect)
+    private static void RunBeam(World w, Ship ship, Weapon weapon, Ship? target, bool wasFiring, double effect, double pace)
     {
         var spec = weapon.Spec;
         if (target is null || !(wasFiring ? weapon.Charge > 0 : weapon.Charge >= 1 && w.Time - ship.LastBeam >= BetweenBeams))
         {
-            weapon.Charge = Math.Min(1, weapon.Charge + World.Step * effect / spec.Recharge);
+            weapon.Charge = Math.Min(1, weapon.Charge + World.Step * pace / spec.Recharge);
             return;
         }
         if (!wasFiring)
@@ -67,8 +69,36 @@ public static class Combat
         weapon.FiringAt = target.Id;
         weapon.Charge = Math.Max(0, weapon.Charge - World.Step / spec.Duration);
         var muzzle = Muzzle(ship, weapon);
-        Hit(w, target, ship.Id, muzzle, spec.Damage * Fade(spec, muzzle.DistanceTo(target.Position)) * Math.Min(effect, 1) * World.Step, ship.TargetPart, spec.Blast);
+        var force = Crews.Doing(w, ship, Drill.Overload) ? Overloaded : 1;
+        Hit(w, target, ship.Id, muzzle, force * spec.Damage * Fade(spec, muzzle.DistanceTo(target.Position)) * Math.Min(effect, 1) * World.Step, ship.TargetPart, spec.Blast, ship.Disabling);
     }
+
+    /// <summary>How close a tractor beam draws a ship, beyond the two hulls.</summary>
+    private const double TowDistance = 900;
+
+    /// <summary>Draws a ship in and carries it along. The pull works on both: a
+    /// light ship that grips a heavy one is dragged after it.</summary>
+    private static void Hold(World w, Ship ship, Weapon tractor, Ship target, bool wasHolding)
+    {
+        if (!wasHolding) Fired(w, ship, tractor, target);
+        tractor.FiringAt = target.Id;
+        target.Held = true;
+        var line = ship.Position - target.Position;
+        var gap = line.Length - (ship.Radius + target.Radius + TowDistance);
+        var wanted = line.Direction() * Math.Clamp(gap * 0.12, -80, 220);
+        var push = (wanted - (target.Velocity - ship.Velocity)).AtMost(tractor.Spec.Pull / target.Spec.Mass * World.Step);
+        target.Velocity += push;
+        ship.Velocity -= push * (target.Spec.Mass / ship.Spec.Mass);
+    }
+
+    internal static bool ShieldBetween(Ship ship, Vec3 from)
+    {
+        var side = (int)FacingOf(ship.Attitude.ToLocal(from - ship.Position).Direction(Vec3.Ahead));
+        return ship.ShieldsRaised && ship.Effect(PowerSystem.Shields) > 0 && !ship.shieldsDown[side] && ship.shields[side] > 0;
+    }
+
+    /// <summary>What an overload adds to beams.</summary>
+    private const double Overloaded = 1.4;
 
     /// <summary>What is left of a beam at the very end of its range.</summary>
     private const double Faintest = 0.35;
@@ -80,11 +110,11 @@ public static class Combat
         return distance <= full ? 1 : 1 - (1 - Faintest) * Math.Min(1, (distance - full) / Math.Max(spec.Range - full, 1));
     }
 
-    private static void Reload(Weapon weapon, double effect)
+    private static void Reload(Weapon weapon, double pace)
     {
         if (weapon.Ready >= weapon.Spec.Ready || weapon.Aboard == 0) return;
         if (weapon.Charge >= 1) weapon.Charge = 0; // a new reload begins
-        weapon.Charge += World.Step * effect / weapon.Spec.Recharge;
+        weapon.Charge += World.Step * pace / weapon.Spec.Recharge;
         if (weapon.Charge < 1) return;
         weapon.Ready++;
         weapon.Aboard--;
@@ -158,6 +188,7 @@ public static class Combat
         var upward = Exact.Degrees(Exact.Atan2(above, Math.Sqrt(ahead * ahead + across * across)));
         if (sideways < -spec.Arc.Left || sideways > spec.Arc.Right || upward < -spec.Arc.Down || upward > spec.Arc.Up) return WeaponState.OutOfArc;
 
+        if (spec.Type == WeaponType.Tractor && ShieldBetween(target, ship.Position)) return WeaponState.Shielded;
         foreach (var body in w.bodies) if (Passes(muzzle, target.Position, body.Position, body.Radius)) return WeaponState.Blocked;
         return WeaponState.Ready;
     }
@@ -176,6 +207,7 @@ public static class Combat
         if (w.FindShip(ship.Target) is not { Destroyed: false } target || !ship.Sees(target.Id)) return WeaponState.NoTarget;
         var aim = Aim(w, ship, weapon, target);
         if (aim != WeaponState.Ready) return aim;
+        if (weapon.Spec.Type == WeaponType.Tractor) return WeaponState.Ready;
         return (torpedo ? weapon.Ready > 0 : weapon.Charge >= 1) ? WeaponState.Ready : WeaponState.Charging;
     }
 
@@ -231,14 +263,17 @@ public static class Combat
     /// <summary>The shield facing the shot takes the damage first. What gets
     /// through hurts the hull and one part: the one aimed at, or the nearest.
     /// Parts within the blast are hurt too, less the further they are. Critical
-    /// parts are deep inside: stray hits reach them last and blasts never do.</summary>
-    private static void Hit(World w, Ship ship, string by, Vec3 from, double damage, string? aimedAt, double blast)
+    /// parts are deep inside: stray hits reach them last and blasts never do.
+    /// A disabling beam wears shields down more slowly, knocks parts out without
+    /// destroying them, and hardly marks the hull.</summary>
+    private static void Hit(World w, Ship ship, string by, Vec3 from, double damage, string? aimedAt, double blast, bool disabling = false)
     {
         if (ship.Destroyed || damage <= 0) return;
         var direction = ship.Attitude.ToLocal(from - ship.Position).Direction(Vec3.Ahead);
         var side = FacingOf(direction);
         if (ship.ShieldsRaised && ship.Effect(PowerSystem.Shields) > 0 && ship.shields[(int)side] > 0 && !ship.shieldsDown[(int)side])
         {
+            if (disabling) damage *= DisablingOnShields;
             var taken = Math.Min(damage, ship.shields[(int)side]);
             ship.shields[(int)side] -= taken;
             damage -= taken;
@@ -246,44 +281,70 @@ public static class Combat
             if (ship.shields[(int)side] <= 0)
             {
                 ship.shieldsDown[(int)side] = true;
+                Crews.Learn(w.FindShip(by), 0.2);
                 w.Report(EventKind.ShieldDown, ship.Id, by, side.ToString());
             }
             if (damage <= 0) return;
         }
 
-        ship.Hull = Math.Max(0, ship.Hull - damage);
+        var toHull = !disabling ? damage : Math.Min(damage * DisablingOnHull, Math.Max(0, ship.Hull - ship.Spec.Hull * 0.05));
+        ship.Hull = Math.Max(0, ship.Hull - toHull);
+        Wound(ship, toHull);
         var place = direction * ship.Radius;
-        var part = ship.Parts.FirstOrDefault(p => p.Id == aimedAt && !p.Destroyed)
-            ?? ship.Parts.Where(p => !p.Destroyed).OrderBy(p => p is Subsystem { Spec.Critical: true }).ThenBy(p => p.Place.DistanceTo(place)).FirstOrDefault();
-        w.ReportHit(EventKind.HullHit, ship.Id, by, part?.Id, damage);
+        var part = ship.Parts.FirstOrDefault(p => p.Id == aimedAt && !p.Destroyed && (p.Works || !disabling))
+            ?? ship.Parts.Where(p => !p.Destroyed).OrderBy(p => disabling && !p.Works).ThenBy(p => p is Subsystem { Spec.Critical: true }).ThenBy(p => p.Place.DistanceTo(place)).FirstOrDefault();
+        w.ReportHit(EventKind.HullHit, ship.Id, by, part?.Id, toHull);
         var critical = false;
         if (part is not null)
         {
-            Hurt(w, ship, by, part, damage);
+            Hurt(w, ship, by, part, damage, disabling);
             var reach = blast * ship.Spec.Scale;
             foreach (var near in ship.Parts)
             {
                 if (near == part || near.Destroyed || near is Subsystem { Spec.Critical: true }) continue;
                 var away = near.Place.DistanceTo(part.Place);
-                if (away < reach) Hurt(w, ship, by, near, damage * (1 - away / reach));
+                if (away < reach) Hurt(w, ship, by, near, damage * (1 - away / reach), disabling);
             }
             critical = part is Subsystem { Destroyed: true, Spec.Critical: true };
         }
-        Strain(w, ship, by, damage, place, part);
+        Strain(w, ship, by, toHull, place, part);
         if (ship.Hull > 0 && !critical) return;
         ship.Destroyed = true;
+        ship.boarders.Clear();
+        Crews.Learn(w.FindShip(by), 5);
         ship.firing.Clear();
         foreach (var weapon in ship.weapons) weapon.FiringAt = null;
         w.Report(EventKind.ShipDestroyed, ship.Id, by);
     }
 
-    private static void Hurt(World w, Ship ship, string by, Part part, double damage)
+    /// <summary>Losing the whole hull would cost this share of the crew.</summary>
+    private const double Casualties = 0.6;
+
+    /// <summary>Hits on the hull cost lives, among strike teams as well.</summary>
+    private static void Wound(Ship ship, double toHull)
+    {
+        var left = 1 - Casualties * toHull / ship.Spec.Hull;
+        ship.Crew *= left;
+        ship.StrikeTeam = Math.Min(ship.StrikeTeam * left, ship.Crew);
+    }
+
+    private const double DisablingOnShields = 0.7, DisablingOnHull = 0.08;
+
+    /// <summary>A disabling beam leaves a part this much below where it works.</summary>
+    private const double KnockedOut = 0.6;
+
+    /// <summary>Damages one part, and reports if it stops working.</summary>
+    internal static void Hurt(World w, Ship ship, string by, Part part, double damage, bool disabling)
     {
         var worked = part.Works;
-        part.Condition = Math.Max(0, part.Condition - damage);
+        var least = disabling ? Math.Min(part.Condition, part.Strength * part.DisabledAt * KnockedOut) : 0;
+        part.Condition = Math.Max(least, part.Condition - damage);
         if (part.Destroyed)
         {
+            // Patched up under fire and wrecked again: that is not news.
+            if (part.Wrecked && !worked) return;
             part.Wrecked = true;
+            Crews.Learn(w.FindShip(by), 0.2);
             w.Report(EventKind.PartDestroyed, ship.Id, by, part.Id);
         }
         else if (worked && !part.Works) w.Report(EventKind.PartDisabled, ship.Id, by, part.Id);

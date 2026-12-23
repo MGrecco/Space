@@ -48,7 +48,7 @@ public class CombatTests
     public void Without_shields_the_hull_and_the_targeted_part_are_hurt()
     {
         var game = Setup.TwoShips(Near).Do(new SetTarget("us", "them", "sensor-mast"), new OpenFire("us", WeaponType.Beam));
-        game.Until(() => game.Happened(EventKind.PartDisabled, "them", "sensor-mast"), 30);
+        game.Until(() => !game.Them().Part("sensor-mast").Works, 30);
         Assert.True(game.Them().Hull < Setup.Oath.Hull);
         Assert.True(game.Them().Part("sensor-mast").Condition < Setup.Oath.Subsystems.First(p => p.Id == "sensor-mast").Strength);
         Assert.Equal(0, game.Them().Effect(PowerSystem.Sensors));
@@ -216,18 +216,25 @@ public class CombatTests
             var game = Setup.TwoShips(new(Exact.Sin(angle) * distance, (i % 5 - 2) * 2000, -Exact.Cos(angle) * distance), new Order(OrderKind.Attack, "us"))
                 .Do(new SetShields("us", true), new SetTarget("us", "them"), new OpenFire("us", WeaponType.Beam),
                     new OpenFire("us", WeaponType.Torpedo), new SetManeuver("us", ManeuverKind.Intercept, "them"));
-            times.Add(game.Until(() => game.Us().Destroyed || !game.Us().CanFight || game.Them().Destroyed || game.Them().Surrendered, 1200));
-            if (!game.Us().Destroyed && game.Us().CanFight) wins++;
+            // The one thing this player does is to reinforce a shield that is failing.
+            times.Add(game.Until(() => Reinforced(game) && game.World.Ships.Any(s => s.Captor is not null) || game.Us().Destroyed || !game.Us().CanFight || game.Them().Destroyed || game.Them().Surrendered, 1200));
+            if (!game.Us().Destroyed && game.Us().Captor is null && game.Us().CanFight) wins++;
         }
         times.Sort();
         var report = $"Meridian won {wins} of 24 brawls; seconds: {string.Join(" ", times.Select(t => Math.Round(t)))}";
         Assert.True(times[12] > 150, report);
         Assert.True(wins is > 4 and < 16, report);
         TestContext.Current.TestOutputHelper?.WriteLine(report);
+
+        static bool Reinforced(Session game)
+        {
+            if (game.Us().Shields[0] < 1500 && Crews.RestLeft(game.World, game.Us(), Drill.ReinforceShield) <= 0) game.Do(new DoDrill("us", Drill.ReinforceShield));
+            return true;
+        }
     }
 
     /// <summary>Miguel's target: a duel between the two ships, both flying
-    /// themselves, normally takes 5 to 6 minutes, and either can win.
+    /// themselves under ordinary captains, normally takes 5 to 6 minutes, and either can win.
     /// It ends when one is destroyed, surrenders or gets away. Measured
     /// from 24 places around the Meridian at four distances.</summary>
     [Fact]
@@ -238,8 +245,10 @@ public class CombatTests
         for (var i = 0; i < 24; i++)
         {
             var (angle, distance) = (i * Exact.Pi / 12, 12000 + i % 4 * 8000);
-            var game = Setup.TwoShips(new(Exact.Sin(angle) * distance, (i % 5 - 2) * 2000, -Exact.Cos(angle) * distance), new Order(OrderKind.Attack, "us"))
-                .Do(new SetOrder("us", new Order(OrderKind.Attack, "them")));
+            Vec3 place = new(Exact.Sin(angle) * distance, (i % 5 - 2) * 2000, -Exact.Cos(angle) * distance);
+            var game = new Session().Do(new AddFaction(Setup.Concord), new AddFaction(Setup.Throne),
+                new AddShip("us", Setup.Meridian, "concord", Vec3.Zero, Vec3.Ahead, new Order(OrderKind.Attack, "them"), new Captain("One")),
+                new AddShip("them", Setup.Oath, "throne", place, -place, new Order(OrderKind.Attack, "us"), new Captain("Two")));
             times.Add(game.Until(() => Out(game.Us()) || Out(game.Them()), 1200));
             if (Out(game.Them())) wins++;
         }
@@ -249,6 +258,6 @@ public class CombatTests
         Assert.True((times[11] + times[12]) / 2 is >= 300 and <= 360, report);
         Assert.True(wins is > 2 and < 22, report);
 
-        static bool Out(Ship ship) => ship.Destroyed || ship.Surrendered || ship.Order!.Kind == OrderKind.Hold;
+        static bool Out(Ship ship) => ship.Captor is not null || ship.Destroyed || ship.Surrendered || ship.Order!.Kind == OrderKind.Hold;
     }
 }

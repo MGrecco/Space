@@ -12,8 +12,9 @@ public enum Facing { Front, Rear, Top, Bottom, Left, Right }
 public enum SubsystemKind { Power, Engines, Shields, Sensors, WeaponControl, Repair, Bridge }
 
 /// <summary>Beam: hits at once and drains a charge. Pulse: fast unguided shots.
-/// Torpedo: slow, guided, limited in number.</summary>
-public enum WeaponType { Beam, Pulse, Torpedo }
+/// Torpedo: slow, guided, limited in number. Tractor: harmless; takes hold of a
+/// ship where its shield is down and draws it in.</summary>
+public enum WeaponType { Beam, Pulse, Torpedo, Tractor }
 
 /// <summary>
 /// A ship as described in ship.json; docs/SHIP-FORMAT.md explains every field.
@@ -24,10 +25,15 @@ public sealed record ShipSpec(
     string Name, string Class, string Model, double Scale, double Radius, double Mass, double Hull,
     PowerSpec Power, EngineSpec? Engines, ShieldSpec Shields, SensorSpec Sensors, RepairSpec Repair,
     IReadOnlyList<SubsystemSpec> Subsystems, IReadOnlyList<WeaponSpec> Weapons,
-    IReadOnlyList<SectionSpec>? Sections = null, LookSpec? Look = null)
+    IReadOnlyList<SectionSpec>? Sections = null, LookSpec? Look = null, CrewSpec? Crew = null)
 {
     [JsonIgnore] public double RadiusInMeters => Radius * Scale;
 }
+
+/// <summary>How many are aboard, how many of them are trained for strike teams, and
+/// how experienced the crew is, from 0 to 100: green below 25, trained, seasoned
+/// from 50 and veteran from 75.</summary>
+public sealed record CrewSpec(int Size = 200, int StrikeTeam = 36, double Experience = 50);
 
 /// <summary>How a hull without textures is dressed: the size of its plates in model
 /// units, how many have lit windows (0 to 1), and the colors of its windows and
@@ -85,7 +91,9 @@ public sealed record WeaponSpec(
     // Beam: full damage up to this distance, fading beyond it. 0 is half the range.
     double FullRange = 0,
     // Torpedo: seconds it can steer before it flies straight on. 0 is all the way.
-    double Guidance = 0);
+    double Guidance = 0,
+    // Tractor: its force, in the units of mass times meters a second squared.
+    double Pull = 0);
 
 /// <summary>How far the arc opens to each side of forward, in degrees.</summary>
 public sealed record ArcSpec(double Left, double Right, double Down, double Up);

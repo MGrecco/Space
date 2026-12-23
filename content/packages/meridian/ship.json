@@ -7,6 +7,7 @@
   "mass": 2400000,
   "hull": 2780,
   "look": { "plate": 0.115, "windows": 0.12, "windowLight": "#cfeaff", "plume": "#6fd4ff" },
+  "crew": { "size": 180, "strikeTeam": 36, "experience": 55 },
   "power": {
     "output": 100,
     "battery": 3000,
@@ -65,6 +66,11 @@
       "id": "beam-keel", "name": "Keel", "type": "beam", "position": [0, -0.82, 1.9], "strength": 695,
       "forward": [0, 0, 1], "up": [0, 1, 0], "arc": { "left": 130, "right": 130, "down": 90, "up": 15 },
       "range": 20000, "damage": 40, "blast": 0.5, "fullRange": 9000, "duration": 1.2, "recharge": 2.8
+    },
+    {
+      "id": "tractor", "name": "Tractor", "type": "tractor", "position": [0, -0.6, -0.4], "strength": 700,
+      "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 180, "right": 180, "down": 90, "up": 25 },
+      "range": 6000, "damage": 0, "recharge": 1, "pull": 400000000
     }
   ],
   "sections": [

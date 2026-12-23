@@ -10,7 +10,8 @@ public enum EventKind
 {
     Refused, ShipArrived, Detected, LostContact, ScanStarted, ScanCompleted, ScanBroken,
     Hailed, Answered, WeaponFired, ShieldHit, ShieldDown, HullHit, PartDisabled, PartDestroyed, PartRepaired,
-    PowerShort, SectionLost, ShipDestroyed, Surrendered, BrokeOff, Escaped
+    PowerShort, SectionLost, ShipDestroyed, Surrendered, BrokeOff, Escaped,
+    Wavering, Mutiny, Boarded, BoardersLost, Captured, DrillDone
 }
 
 /// <summary>Something that happened, for callouts, logs and mission triggers.
@@ -191,12 +192,16 @@ public sealed class Ship : ISpaceObject
     internal readonly SortedDictionary<string, Stance> stances = new(StringComparer.Ordinal);
     internal readonly SortedSet<WeaponType> firing = [];
     internal IReadOnlyList<string> repairsFirst = [];
+    internal readonly List<Boarding> boarders = [];
+    internal readonly int[] drillUntil = new int[Enum.GetValues<Drill>().Length], drillReady = new int[Enum.GetValues<Drill>().Length];
 
     internal Ship(string id, ShipSpec spec, string faction, Vec3 position, Vec3 heading)
     {
         (Id, Spec, Faction, Position, Attitude) = (id, spec, faction, position, Rotation.Facing(heading));
         Hull = spec.Hull;
         Battery = spec.Power.Battery;
+        var crew = spec.Crew ?? new();
+        (Crew, StrikeTeam, Experience) = (crew.Size, crew.StrikeTeam, crew.Experience);
         shields = [.. Enum.GetValues<Facing>().Select(side => spec.Shields.Strength[side])];
         shieldsDown = new bool[shields.Length];
         subsystems = [.. spec.Subsystems.Select(p => new Subsystem(p, spec.Scale))];
@@ -205,7 +210,7 @@ public sealed class Ship : ISpaceObject
     }
 
     public string Id { get; }
-    public string Faction { get; }
+    public string Faction { get; internal set; }
     [JsonIgnore] public ShipSpec Spec { get; }
     [JsonIgnore] public double Radius => Spec.RadiusInMeters;
 
@@ -257,6 +262,41 @@ public sealed class Ship : ISpaceObject
     public IReadOnlyDictionary<string, Stance> Stances => stances;
     public Order? Order { get; internal set; }
 
+    /// <summary>Who decides for a ship that flies itself.</summary>
+    public Captain? Captain { get; internal set; }
+
+    /// <summary>Seconds the captain has seen no hope, and seconds the second in
+    /// command has seen none while the captain fights on.</summary>
+    public double Doubt { get; internal set; }
+    public double Unrest { get; internal set; }
+
+    /// <summary>After a mutiny no one gives orders until this step.</summary>
+    public int TurmoilUntil { get; internal set; }
+
+    /// <summary>True if the beams are set to disable rather than destroy.</summary>
+    public bool Disabling { get; internal set; }
+
+    // Crew
+    /// <summary>People aboard, and how many of them are ready to board others.</summary>
+    public double Crew { get; internal set; }
+    public double StrikeTeam { get; internal set; }
+    public double Experience { get; internal set; }
+    internal int NextTeamAt;
+
+    /// <summary>Strike teams fighting aboard this ship.</summary>
+    public IReadOnlyList<Boarding> Boarders => boarders;
+
+    /// <summary>The ship that took this one, if it was taken.</summary>
+    public string? Captor { get; internal set; }
+
+    /// <summary>When each drill ends and can be done again, in steps, in the
+    /// order of <see cref="Drill"/>.</summary>
+    public IReadOnlyList<int> DrillsUntil => drillUntil;
+    public IReadOnlyList<int> DrillsReady => drillReady;
+
+    /// <summary>True while a tractor beam has hold of this ship.</summary>
+    public bool Held { get; internal set; }
+
     /// <summary>True once a Hail order has been carried out.</summary>
     public bool OrderDone { get; internal set; }
 
@@ -265,7 +305,7 @@ public sealed class Ship : ISpaceObject
 
     /// <summary>True if any weapon still works and has something to fire.</summary>
     [JsonIgnore] public bool CanFight => !Surrendered && weapons.Exists(w =>
-        w.Works && (w.Spec.Type != WeaponType.Torpedo || w.Ready + w.Aboard > 0));
+        w.Works && w.Spec.Type != WeaponType.Tractor && (w.Spec.Type != WeaponType.Torpedo || w.Ready + w.Aboard > 0));
 
     /// <summary>True if the shields still work on at least one side.</summary>
     [JsonIgnore] public bool CanShield => !Surrendered && Working(SubsystemKind.Shields) > 0 && shieldsDown.Contains(false);

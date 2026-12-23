@@ -39,8 +39,10 @@ internal static class Reducer
         foreach (var ship in w.ships) if (!ship.Destroyed) Systems.Run(w, ship);
         foreach (var ship in w.ships) if (!ship.Destroyed) Flight.Move(w, ship);
         foreach (var ship in w.ships) if (!ship.Destroyed) Sensors.Look(w, ship);
+        foreach (var ship in w.ships) ship.Held = false;
         foreach (var ship in w.ships) if (!ship.Destroyed) Combat.FireWeapons(w, ship);
         Combat.MoveProjectiles(w);
+        foreach (var ship in w.ships) if (!ship.Destroyed) Crews.FightAboard(w, ship);
         Comms.Answer(w);
     }
 
@@ -52,7 +54,7 @@ internal static class Reducer
         else if (!w.factions.ContainsKey(c.Faction)) w.Report(EventKind.Refused, c.Id, detail: $"no faction \"{c.Faction}\"");
         else
         {
-            w.ships.Add(new Ship(c.Id, c.Spec, c.Faction, c.Position, c.Heading) { Order = c.Order });
+            w.ships.Add(new Ship(c.Id, c.Spec, c.Faction, c.Position, c.Heading) { Order = c.Order, Captain = c.Captain });
             w.Report(EventKind.ShipArrived, c.Id);
         }
     }
@@ -119,6 +121,13 @@ internal static class Reducer
             case CeaseFire c:
                 ship.firing.Remove(c.Weapons);
                 return null;
+
+            case SetBeams c:
+                ship.Disabling = c.Disable;
+                return null;
+
+            case Board _: return Crews.Board(w, ship);
+            case DoDrill c: return Crews.Do(w, ship, c.Drill);
 
             case Launch _:
                 if (ship.Target is null) return "no target";

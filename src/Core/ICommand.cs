@@ -27,6 +27,9 @@ namespace FirstLight.Core;
 [JsonDerivedType(typeof(SetTarget), "setTarget")]
 [JsonDerivedType(typeof(OpenFire), "openFire")]
 [JsonDerivedType(typeof(CeaseFire), "ceaseFire")]
+[JsonDerivedType(typeof(SetBeams), "setBeams")]
+[JsonDerivedType(typeof(Board), "board")]
+[JsonDerivedType(typeof(DoDrill), "doDrill")]
 [JsonDerivedType(typeof(Launch), "launch")]
 [JsonDerivedType(typeof(Scan), "scan")]
 [JsonDerivedType(typeof(Hail), "hail")]
@@ -38,9 +41,10 @@ public interface ICommand;
 
 public sealed record AddFaction(Faction Faction) : ICommand;
 
-/// <summary>Adds a ship. Ships with an order fly themselves; others wait for commands.</summary>
+/// <summary>Adds a ship. Ships with an order fly themselves; others wait for commands.
+/// Without a captain, a ship fights for as long as it can.</summary>
 public sealed record AddShip(
-    string Id, ShipSpec Spec, string Faction, Vec3 Position, Vec3 Heading, Order? Order = null) : ICommand;
+    string Id, ShipSpec Spec, string Faction, Vec3 Position, Vec3 Heading, Order? Order = null, Captain? Captain = null) : ICommand;
 
 /// <summary>Adds a moon, planet, wreck or other object. Findings is what a scan reveals.</summary>
 public sealed record AddBody(string Id, string Name, Vec3 Position, double Radius, string Findings = "") : ICommand;
@@ -79,10 +83,22 @@ public sealed record SetShields(string Ship, bool Raised) : IShipCommand;
 /// <summary>Targets a ship, or one part of it. No target clears it.</summary>
 public sealed record SetTarget(string Ship, string? Target, string? Part = null) : IShipCommand;
 
-/// <summary>Keep firing one type of weapon at the target whenever it can bear.</summary>
+/// <summary>Keep firing one type of weapon at the target whenever it can bear.
+/// For a tractor beam: take hold of the target and tow it.</summary>
 public sealed record OpenFire(string Ship, WeaponType Weapons) : IShipCommand;
 
 public sealed record CeaseFire(string Ship, WeaponType Weapons) : IShipCommand;
+
+/// <summary>Sets the beams to disable, which knocks systems out and spares the
+/// hull and crew, or back to full power.</summary>
+public sealed record SetBeams(string Ship, bool Disable) : IShipCommand;
+
+/// <summary>Sends a strike team across to the target. If a part is targeted they
+/// wreck it as well. The shield on that side must be down.</summary>
+public sealed record Board(string Ship) : IShipCommand;
+
+/// <summary>Has the crew do something that takes experience.</summary>
+public sealed record DoDrill(string Ship, Drill Drill) : IShipCommand;
 
 /// <summary>Fire one torpedo from every tube that can bear.</summary>
 public sealed record Launch(string Ship) : IShipCommand;

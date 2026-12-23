@@ -18,7 +18,7 @@ internal static class Flight
         var topSpeed = engines.MaxSpeed * effect;
         var (heading, speed) = Plan(w, ship, engines, topSpeed);
 
-        Turn(ship, engines, effect, heading);
+        Turn(w, ship, engines, effect, heading);
         var wanted = ship.Bow * Math.Min(speed, topSpeed);
         ship.Velocity += (wanted - ship.Velocity).AtMost(engines.Acceleration * effect * World.Step);
         ship.Position += ship.Velocity * World.Step;
@@ -142,10 +142,13 @@ internal static class Flight
     /// <summary>The fastest speed from which the ship can still stop in a distance.</summary>
     private static double Approaching(double gap, EngineSpec engines) => Math.Sqrt(2 * engines.Acceleration * 0.6 * gap);
 
-    private static void Turn(Ship ship, EngineSpec engines, double effect, Vec3 heading)
+    private static void Turn(World w, Ship ship, EngineSpec engines, double effect, Vec3 heading)
     {
-        var most = Exact.Radians(engines.TurnRate) * Math.Min(effect, 1);
-        var push = Exact.Radians(engines.TurnAcceleration) * Math.Min(effect, 1);
+        var agility = Math.Min(effect, 1);
+        if (ship.Held) agility *= 0.4; // hard to turn in a tractor beam
+        if (Crews.Doing(w, ship, Drill.HardTurn)) agility *= 2;
+        var most = Exact.Radians(engines.TurnRate) * agility;
+        var push = Exact.Radians(engines.TurnAcceleration) * agility;
         Vec3 wanted;
         if (ship.Maneuver.Kind == ManeuverKind.Helm) wanted = ship.Maneuver.Turn * most;
         else if (ship.Maneuver.Kind == ManeuverKind.FullStop) wanted = Vec3.Zero;

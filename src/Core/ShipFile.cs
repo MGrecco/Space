@@ -80,6 +80,12 @@ public static class ShipFile
         }
         for (var i = 0; i < s.Weapons.Count; i++) CheckWeapon(s.Weapons[i], $"weapons[{i}] \"{s.Weapons[i].Id}\"");
 
+        if (s.Crew is { } crew)
+        {
+            Require(crew.Size >= 1, "crew.size", "must be at least 1");
+            Require(crew.StrikeTeam >= 0 && crew.StrikeTeam <= crew.Size, "crew.strikeTeam", "must be from 0 up to the size of the crew");
+            Require(crew.Experience is >= 0 and <= 100, "crew.experience", "must be from 0 to 100");
+        }
         var sections = s.Sections ?? [];
         for (var i = 0; i < sections.Count; i++)
         {
@@ -115,6 +121,7 @@ public static class ShipFile
                 at, "forward and up must be two different directions");
             Require(w.Arc.Left is >= 0 and <= 180 && w.Arc.Right is >= 0 and <= 180, $"{at}.arc", "left and right must be from 0 to 180");
             Require(w.Arc.Down is >= 0 and <= 90 && w.Arc.Up is >= 0 and <= 90, $"{at}.arc", "down and up must be from 0 to 90");
+            if (w.Type == WeaponType.Tractor) { Positive(w.Pull, $"{at}.pull"); return; }
             if (w.Type == WeaponType.Beam) Positive(w.Duration, $"{at}.duration");
             else Positive(w.Speed, $"{at}.speed");
             if (w.Type != WeaponType.Torpedo) return;

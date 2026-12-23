@@ -44,7 +44,7 @@ public class PilotTests
     public void Attack_closes_in_and_hurts_a_passive_ship()
     {
         var game = With(new(OrderKind.Attack, "us"), 40000);
-        game.Until(() => game.Us().Destroyed, 400);
+        game.Until(() => game.Us().Destroyed || game.Us().Captor is not null, 400); // it may be taken instead
         Assert.Equal(Setup.Oath.Hull, game.Them().Hull);
     }
 

@@ -7,6 +7,7 @@
   "mass": 4300000,
   "hull": 3890,
   "look": { "plate": 0.17, "windows": 0.12, "windowLight": "#ffc070", "plume": "#ff9a4c" },
+  "crew": { "size": 290, "strikeTeam": 72, "experience": 52 },
   "power": {
     "output": 120,
     "battery": 3600,
@@ -65,6 +66,11 @@
       "id": "beam-stern", "name": "Stern", "type": "beam", "position": [0, 1.0, 3.2], "strength": 855,
       "forward": [0, 0, 1], "up": [0, 1, 0], "arc": { "left": 100, "right": 100, "down": 60, "up": 60 },
       "range": 16000, "damage": 39, "blast": 0.5, "fullRange": 8000, "duration": 1.2, "recharge": 3.4
+    },
+    {
+      "id": "tractor", "name": "Grapple", "type": "tractor", "position": [0, -0.7, -1.2], "strength": 700,
+      "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 180, "right": 180, "down": 90, "up": 25 },
+      "range": 6000, "damage": 0, "recharge": 1, "pull": 500000000
     }
   ],
   "sections": [
