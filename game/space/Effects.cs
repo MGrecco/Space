@@ -18,7 +18,7 @@ public static class Effects
         material.SetShaderParameter("seed", Chance.NextSingle() * 50);
         var ball = new MeshInstance3D
         {
-            Mesh = new SphereMesh { Radius = 1, Height = 2, RadialSegments = 96, Rings = 48 }, MaterialOverride = material,
+            Mesh = new SphereMesh { Radius = 1, Height = 2, RadialSegments = 32, Rings = 16 }, MaterialOverride = material,
             Position = at, Scale = Vector3.One * size * 0.25f, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         };
         parent.AddChild(ball);
@@ -28,16 +28,50 @@ public static class Effects
         tween.Chain().TweenCallback(Callable.From(ball.QueueFree));
     }
 
-    /// <summary>A burst of glowing fragments.</summary>
-    public static void Sparks(Node3D parent, Vector3 at, Vector3 way, int count, float speed, float size = 0.013f)
+    /// <summary>The flash of an explosion, and the light it throws on every hull near it.</summary>
+    public static void Flash(Node3D parent, Vector3 at, float size, float life, float power = 1)
+    {
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://space/flash.gdshader") };
+        var glare = new MeshInstance3D { Mesh = new QuadMesh { Size = Vector2.One * 2 }, MaterialOverride = material, Position = at, Scale = Vector3.One * size * 2.5f, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        var light = new OmniLight3D { Position = at, LightColor = new Color("#ff9a4a"), OmniRange = size * 7, OmniAttenuation = 1.2f };
+        parent.AddChild(glare);
+        parent.AddChild(light);
+        var tween = glare.CreateTween().SetParallel();
+        tween.TweenMethod(Callable.From<float>(left => material.SetShaderParameter("power", left * left * power * 1.6f)), 1f, 0f, life * 0.45f);
+        tween.TweenMethod(Callable.From<float>(left => light.LightEnergy = left * left * power * 7), 1f, 0f, life);
+        tween.Chain().TweenCallback(Callable.From(() => { glare.QueueFree(); light.QueueFree(); }));
+    }
+
+    /// <summary>Torn plating thrown out by an explosion, tumbling and lit by the star.</summary>
+    public static void Debris(Node3D parent, Vector3 at, int count, float speed, float size)
+    {
+        var debris = Particles(count, 7, size, "#ffffff", 1);
+        debris.Position = at;
+        debris.OneShot = true;
+        debris.Explosiveness = 1;
+        debris.DrawPass1 = new PrismMesh { Size = new Vector3(2.2f, 0.25f, 1.3f) * size, Material = new StandardMaterial3D { AlbedoColor = new Color("#6d6a66"), Metallic = 0.5f, Roughness = 0.5f } };
+        var motion = (ParticleProcessMaterial)debris.ProcessMaterial;
+        motion.Spread = 180;
+        motion.ParticleFlagAlignY = true; // each lies its own way
+        (motion.DampingMin, motion.DampingMax) = (0, 0.1f);
+        (motion.InitialVelocityMin, motion.InitialVelocityMax) = (speed * 0.1f, speed);
+        parent.AddChild(debris);
+        debris.Emitting = true;
+        debris.Finished += debris.QueueFree;
+    }
+
+    /// <summary>A burst of glowing fragments, drawn out along their way.</summary>
+    public static void Sparks(Node3D parent, Vector3 at, Vector3 way, int count, float speed, float size = 0.013f, float spread = 55)
     {
         var sparks = Particles(count, 0.9f, size, "#ffa040", 3);
         sparks.Position = at;
         sparks.OneShot = true;
         sparks.Explosiveness = 0.95f;
+        sparks.DrawPass1 = new SphereMesh { Radius = size * 0.5f, Height = size * 9, RadialSegments = 5, Rings = 3, Material = ShipModels.Glow("#ffa040", 4) };
         var motion = (ParticleProcessMaterial)sparks.ProcessMaterial;
+        motion.ParticleFlagAlignY = true;
         motion.Direction = way;
-        motion.Spread = 55;
+        motion.Spread = spread;
         (motion.InitialVelocityMin, motion.InitialVelocityMax) = (speed * 0.25f, speed);
         parent.AddChild(sparks);
         sparks.Emitting = true;
@@ -61,6 +95,8 @@ public static class Effects
         motion.Direction = way;
         motion.Spread = 12;
         (motion.InitialVelocityMin, motion.InitialVelocityMax) = (size * 1.4f, size * 3.0f);
+        // It lights the plating around the hole.
+        fire.AddChild(new OmniLight3D { Position = way * size * 0.8f, LightColor = new Color("#ff7a2a"), LightEnergy = 1.3f, OmniRange = size * 5 });
         return fire;
     }
 

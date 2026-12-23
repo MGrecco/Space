@@ -76,6 +76,11 @@ public partial class Tour : Node
         [
             "press:NEXT", "press:SCAN", "press:PRACTICE", "press:HOLD STILL", "press:PRACTICE", "run:9", "press:FINDINGS", "see:odds", "press:FINDINGS", "press:RAM", "until:danger", "real:0.4", "see:warning", "until:collided", "real:0.12", "see:impact", "real:0.5", "see:after", "check:harmed",
         ],
+        ["explosion"] =
+        [
+            "press:NEXT", "press:PRACTICE", "press:HOLD STILL", "press:PRACTICE", "press:INTERCEPT", "press:BEAMS", "press:TORPEDOES", "until:struck", "real:0.2", "see:hit", "press:FASTER", "press:FASTER", "until:over", "press:SLOWER", "press:SLOWER", "portrait:player -1.4,0.5,-2.4",
+            "real:0.5", "see:burning", "real:0.6", "see:flash", "real:0.3", "see:blast", "real:0.7", "see:rolling", "real:1.2", "see:smoke", "real:2", "see:wreckage",
+        ],
         ["firing"] =
         [
             "press:NEXT", "press:SKIRMISH", "press:SHIELDS", "press:BEAMS", "until:fight", "portrait:player -0.35,0.4,-0.75", "real:0.35", "see:bow", "until:fight", "real:0.2", "see:bow-again", "portrait:player 0.7,0.5,0.35", "until:fight", "real:0.15", "see:side", "until:struck", "portrait:other -0.5,0.3,-0.8", "real:0.1", "see:theirs",

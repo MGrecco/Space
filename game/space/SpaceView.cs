@@ -58,20 +58,27 @@ public partial class SpaceView : Node3D
             {
                 BackgroundMode = Godot.Environment.BGMode.Sky,
                 Sky = new Sky { SkyMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://space/sky.gdshader") }, RadianceSize = Sky.RadianceSizeEnum.Size128, ProcessMode = Sky.ProcessModeEnum.Quality },
-                AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color("#8b94a8"), AmbientLightEnergy = 0.20f,
+                AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color("#8b94a8"), AmbientLightEnergy = 0.13f,
                 ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
-                TonemapMode = Godot.Environment.ToneMapper.Aces, TonemapExposure = 1.05f, TonemapWhite = 6,
-                GlowEnabled = true, GlowIntensity = 0.55f, GlowBloom = 0.02f, GlowHdrThreshold = 1.1f,
+                TonemapMode = Godot.Environment.ToneMapper.Aces, TonemapExposure = 1.05f, TonemapWhite = 9,
+                GlowEnabled = true, GlowIntensity = 0.5f, GlowBloom = 0.01f, GlowHdrThreshold = 1.0f, GlowHdrLuminanceCap = 8,
                 SsaoEnabled = true, SsaoRadius = 0.6f, SsaoIntensity = 1.6f,
             }
         });
-        var star = new DirectionalLight3D { LightColor = new Color("#ffe9cc"), LightEnergy = 2.3f, ShadowEnabled = true, DirectionalShadowMaxDistance = 260, ShadowBias = 0.03f };
+        var star = new DirectionalLight3D { LightColor = new Color("#ffe9cc"), LightEnergy = 2.9f, ShadowEnabled = true, DirectionalShadowMaxDistance = 260, ShadowBias = 0.03f };
         AddChild(star);
         star.LookAtFromPosition(toStar * 100, Vector3.Zero);
         // A weak light from the far side, as if from the gas, so nothing is lost in black.
         var fill = new DirectionalLight3D { LightColor = new Color("#8198c4"), LightEnergy = 0.22f };
         AddChild(fill);
         fill.LookAtFromPosition(-toStar * 100, Vector3.Zero);
+
+        // The film finish lies over space and under every control.
+        var film = new CanvasLayer { Layer = -1 };
+        var print = new ColorRect { Material = new ShaderMaterial { Shader = GD.Load<Shader>("res://space/film.gdshader") }, MouseFilter = Control.MouseFilterEnum.Ignore };
+        print.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        film.AddChild(print);
+        AddChild(film);
 
         AddChild(sky);
         var selir = new Vector3(3900, 900, -8200);
@@ -274,7 +281,6 @@ public partial class SpaceView : Node3D
         if (body.Radius > 2000)
         {
             var moon = Ball("res://space/orr.gdshader", (float)body.Radius / MetersPerUnit, at);
-            ((ShaderMaterial)moon.MaterialOverride).SetShaderParameter("radius", (float)body.Radius / MetersPerUnit);
             AddChild(moon);
             return;
         }

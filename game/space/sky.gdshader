@@ -52,6 +52,6 @@ void sky() {
 
 	// The system's own star.
 	float sun = max(dot(way, normalize(to_star)), 0.0);
-	color += vec3(1.0, 0.86, 0.64) * (smoothstep(0.99955, 0.9998, sun) * 14.0 + pow(sun, 900.0) * 1.6 + pow(sun, 60.0) * 0.12);
+	color += vec3(1.0, 0.86, 0.64) * (smoothstep(0.99955, 0.9998, sun) * 14.0 + pow(sun, 2500.0) * 3.0 + pow(sun, 350.0) * 0.45 + pow(sun, 40.0) * 0.07);
 	COLOR = color + vec3(0.0015, 0.002, 0.004);
 }

@@ -239,7 +239,12 @@ public partial class ShipView : Node3D
             }
             openUntil = 14;
             Effects.Sparks(this, open.At * scale, Outward(open.At), lost > 20 ? 40 : 14, lost > 20 ? 5 : 2.5f);
-            if (lost > 20) Effects.Fireball(this, open.At * scale, 0.40f + lost * 0.0018f, 1.3f);
+            if (lost > 20)
+            {
+                Effects.Fireball(this, open.At * scale, 0.45f + lost * 0.002f, 1.5f);
+                Effects.Flash(this, open.At * scale + Outward(open.At) * 0.2f, 0.45f + lost * 0.002f, 0.5f, 0.7f);
+                Effects.Debris(this, open.At * scale, 10, 1.2f, 0.02f);
+            }
         }
         open.Amount += lost;
         open.Heat = 1;
@@ -299,6 +304,8 @@ public partial class ShipView : Node3D
 
         var away = (Quaternion * Outward(center)).Normalized();
         for (var i = 0; i < 4; i++) Effects.Fireball(this, (stump.Lerp(center, i / 3f) + Effects.Any(0.15f)) * scale, 0.7f + i * 0.25f, 1.5f + i * 0.4f);
+        Effects.Flash(this, stump * scale, 1.4f, 0.8f);
+        Effects.Debris(this, stump * scale, 40, 1.8f, 0.035f);
         Effects.Sparks(this, stump * scale, Outward(center), 60, 5, 0.018f);
         Effects.SetAdrift(space, piece, ship.Velocity.ToUnits() * 0.92f + away * 1.6f, Effects.Any(0.8f));
     }
@@ -332,6 +339,8 @@ public partial class ShipView : Node3D
     {
         var at = ToLocal(Position + (other - Position).Normalized() * scale * 2);
         for (var i = 0; i < 3; i++) Effects.Fireball(this, at + Effects.Any(0.7f) * scale, (0.9f + force * 1.4f) * scale, 1.6f + i * 0.4f);
+        Effects.Flash(this, at, (1.2f + force) * scale, 0.9f);
+        Effects.Debris(this, at, 70, 2.5f + force, 0.04f);
         Effects.Sparks(this, at, at.Normalized(), 140, 7 + force * 6, 0.024f);
     }
 
@@ -415,11 +424,18 @@ public partial class ShipView : Node3D
         if (endAge < 0) return;
         endAge += dt;
         for (; blasts < 9 && endAge > blasts * 0.3f; blasts++)
-            Effects.Fireball(this, OnSkin(Effects.Any(2.5f)) * scale, 1.0f + blasts * 0.16f, 1.8f);
+        {
+            var place = OnSkin(Effects.Any(2.5f)) * scale;
+            Effects.Fireball(this, place, 1.0f + blasts * 0.16f, 1.8f);
+            Effects.Flash(this, place * 1.1f, 0.8f + blasts * 0.1f, 0.5f, 0.6f);
+        }
         if (endAge < 3.0f || pieces.Count == 0) return;
-        Effects.Fireball(this, Vector3.Zero, 6.5f * scale, 4.5f);
-        Effects.Fireball(this, Effects.Any(1), 4.2f * scale, 3.2f);
-        Effects.Sparks(this, Vector3.Zero, Vector3.Up, 160, 13, 0.028f);
+        // The reactor goes: one great flash, then fire rolling out in several clouds.
+        Effects.Flash(this, Vector3.Zero, 7 * scale, 2.2f, 1.6f);
+        Effects.Fireball(this, Vector3.Zero, 5.5f * scale, 7.0f);
+        for (var i = 0; i < 5; i++) Effects.Fireball(this, Effects.Any(1.8f) * scale, (2.0f + i * 0.4f) * scale, 4.5f + i * 0.6f);
+        Effects.Sparks(this, Vector3.Zero, Vector3.Up, 220, 13, 0.028f, 180);
+        Effects.Debris(this, Vector3.Zero, 260, 3.5f, 0.09f);
         ComeApart(GetParent<Node3D>());
     }
 }
