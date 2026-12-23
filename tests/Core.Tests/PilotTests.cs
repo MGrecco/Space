@@ -115,6 +115,16 @@ public class PilotTests
     }
 
     [Fact]
+    public void A_hunter_looks_where_it_last_saw_its_target()
+    {
+        var game = With(new(OrderKind.Attack, "us"), 60000).Run(2);
+        (game.Them().Part("sensor-mast").Condition, game.Them().Part("sensor-mast").Gone) = (0, true);
+        game.Run(2);
+        Assert.False(game.Them().Sees("us"));
+        game.Until(() => game.Them().Sees("us"), 120);
+    }
+
+    [Fact]
     public void A_pilot_waits_until_it_can_see_its_target()
     {
         var game = With(new(OrderKind.Attack, "us"), 200000).Run(20);

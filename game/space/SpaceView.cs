@@ -16,13 +16,13 @@ public enum CameraMode { Locked, Chase, Tactical }
 public partial class SpaceView : Node3D
 {
     /// <summary>The scene is drawn smaller than life, to keep numbers manageable.</summary>
-    public const float MetersPerUnit = 50;
+    public const float MetersPerUnit = 150;
 
     private readonly World world;
-    private readonly Camera3D camera = new() { Fov = 50, Near = 0.2f, Far = 20000 };
+    private readonly Camera3D camera = new() { Fov = 58, Near = 0.05f, Far = 20000 };
     private readonly Node3D sky = new(); // follows the camera, so it never gets nearer
     private readonly Dictionary<string, ShipView> ships = [];
-    private readonly Dictionary<int, MeshInstance3D> shots = [];
+    private readonly Dictionary<int, Node3D> shots = [];
     private MultiMeshInstance3D dust = null!;
     private Vector3[] dustPlaces = [];
     private int eventsShown;
@@ -135,14 +135,9 @@ public partial class SpaceView : Node3D
         {
             if (!shots.TryGetValue(p.Number, out var shot))
             {
-                var torpedo = p.Type == WeaponType.Torpedo;
-                var radius = torpedo ? 0.35f : 0.2f;
-                shots[p.Number] = shot = new MeshInstance3D
-                {
-                    Mesh = new SphereMesh { Radius = radius, Height = radius * 2, RadialSegments = 8, Rings = 4 },
-                    MaterialOverride = ShipModels.Glow(torpedo ? "#a98be8" : "#ffb868", 6), Scale = torpedo ? Vector3.One : new(0.7f, 0.7f, 5),
-                };
+                shots[p.Number] = shot = p.Type == WeaponType.Torpedo ? ShipModels.Dart() : ShipModels.Bolt();
                 AddChild(shot);
+                if (p.Type == WeaponType.Torpedo) AddChild(new Thread(shot, new Color("#8a5cff")));
             }
             // The next step is not known yet, so shots are drawn a step ahead.
             shot.Position = (p.Position - p.Velocity * (World.Step * (1 - part))).ToUnits();
@@ -159,6 +154,13 @@ public partial class SpaceView : Node3D
 
     private void MoveCamera(float dt)
     {
+        if (Portrait is { Id: "torpedo" } close && shots.Values.LastOrDefault() is { } dart)
+        {
+            camera.VOffset = 0;
+            camera.LookAtFromPosition(dart.ToGlobal(close.From), dart.Position);
+            sky.Position = camera.Position;
+            return;
+        }
         if (Portrait is { } portrait && ships.TryGetValue(portrait.Id, out var sitter))
         {
             var span = (float)world.FindShip(portrait.Id)!.Radius / MetersPerUnit * 2;
@@ -169,7 +171,7 @@ public partial class SpaceView : Node3D
         }
         var own = ships[Sandbox.Player];
         var size = (float)world.FindShip(Sandbox.Player)!.Radius / MetersPerUnit;
-        var distance = size * 4.5f * zoom;
+        var distance = size * 3.3f * zoom;
         sinceDrag += dt;
         if (Tracking && Watched is { } foe && foe.DistanceTo(own.Position) > 0.5f)
         {
@@ -247,7 +249,13 @@ public partial class SpaceView : Node3D
     private void AddBody(Body body)
     {
         var at = body.Position.ToUnits();
-        if (body.Radius > 1000) { AddChild(Ball("res://space/orr.gdshader", (float)body.Radius / MetersPerUnit, at)); return; }
+        if (body.Radius > 2000) 
+        {
+            var moon = Ball("res://space/orr.gdshader", (float)body.Radius / MetersPerUnit, at);
+            ((ShaderMaterial)moon.MaterialOverride).SetShaderParameter("radius", (float)body.Radius / MetersPerUnit);
+            AddChild(moon);
+            return;
+        }
         var wreck = ShipModels.Wreck();
         wreck.Position = at;
         wreck.Scale = Vector3.One * ((float)body.Radius / MetersPerUnit * 0.8f);
@@ -261,13 +269,13 @@ public partial class SpaceView : Node3D
     };
 
     // Specks drifting past, which make the ship's speed visible.
-    private const float DustBox = 120;
+    private const float DustBox = 60;
 
     private void AddDust()
     {
         var random = new Random(8);
-        dustPlaces = [.. Enumerable.Range(0, 350).Select(_ => new Vector3(random.NextSingle(), random.NextSingle(), random.NextSingle()) * DustBox)];
-        AddChild(dust = Dots(dustPlaces.Length, "#7f8ca3", i => (dustPlaces[i], 0.07f)));
+        dustPlaces = [.. Enumerable.Range(0, 700).Select(_ => new Vector3(random.NextSingle(), random.NextSingle(), random.NextSingle()) * DustBox)];
+        AddChild(dust = Dots(dustPlaces.Length, "#7f8ca3", i => (dustPlaces[i], 0.012f)));
     }
 
     private void MoveDust()
@@ -277,7 +285,7 @@ public partial class SpaceView : Node3D
         for (var i = 0; i < dustPlaces.Length; i++)
         {
             var at = corner + (dustPlaces[i] - corner).PosMod(DustBox);
-            dust.Multimesh.SetInstanceTransform(i, new Transform3D(Basis.Identity.Scaled(Vector3.One * 0.07f), at));
+            dust.Multimesh.SetInstanceTransform(i, new Transform3D(Basis.Identity.Scaled(Vector3.One * 0.012f), at));
         }
     }
 

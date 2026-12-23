@@ -34,10 +34,10 @@ public class FlightTests
     [Fact]
     public void The_helm_turns_the_ship_directly()
     {
-        var game = Setup.TwoShips(Far).Do(new TakeHelm("us", 0, 1, 0, 0.5)).Run(5);
+        var game = Setup.TwoShips(Far).Do(new TakeHelm("us", 0, 1, 0, 0.5)).Run(7);
         Assert.True(game.Us().Bow.X < -0.5, "positive yaw is to port");
-        Assert.Equal(Exact.Radians(18), game.Us().Turning.Y, 0.001);
-        game.Do(new TakeHelm("us", 1, 0, 0, 0)).Run(3);
+        Assert.Equal(Exact.Radians(Setup.Meridian.Engines!.TurnRate), game.Us().Turning.Y, 0.001);
+        game.Do(new TakeHelm("us", 1, 0, 0, 0)).Run(5);
         Assert.True(game.Us().Bow.Y > 0.3, "positive pitch is up");
     }
 

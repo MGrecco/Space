@@ -43,9 +43,16 @@ public partial class Main : Node
         AddChild(layer);
         layer.AddChild(root);
         root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        // On very dense screens the 3D is drawn a little smaller and sharpened,
+        // which keeps it smooth. The deck stays at full sharpness.
+        GetViewport().Scaling3DMode = Viewport.Scaling3DModeEnum.Fsr;
+        GetWindow().SizeChanged += FitDetail;
+        FitDetail();
         Start();
         Tour.StartIfAsked(this);
     }
+
+    private void FitDetail() => GetViewport().Scaling3DScale = Mathf.Clamp(2600f / Mathf.Max(GetWindow().Size.X, 1), 0.6f, 1);
 
     private void Start()
     {

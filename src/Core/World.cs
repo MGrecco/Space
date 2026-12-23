@@ -171,6 +171,9 @@ public sealed class Contact(string id)
     public bool InRange { get; internal set; }
     public bool Scanned { get; internal set; }
 
+    /// <summary>Where it was when last seen.</summary>
+    public Vec3 LastSeen { get; internal set; }
+
     /// <summary>What a completed scan of an object revealed.</summary>
     public string Findings { get; internal set; } = "";
 }

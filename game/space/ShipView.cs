@@ -30,6 +30,8 @@ public partial class ShipView : Node3D
     private readonly Dictionary<string, MeshInstance3D> pieces = [];
     private readonly Dictionary<string, Vector3[]> skin = [];
     private readonly List<Wound> wounds = [];
+    private readonly List<StandardMaterial3D> lights = [];
+    private float clock;
     private readonly Node3D model;
     private readonly Random chance;
     private readonly float scale;
@@ -76,11 +78,19 @@ public partial class ShipView : Node3D
             plumes.Add((engine, plume, shape));
             AddChild(shape);
         }
+        // Running lights: small, slow and steady, as on a great ship.
+        foreach (var (color, side) in new[] { ("#ff4030", -1f), ("#38ff7a", 1f) })
+        {
+            var glow = ShipModels.Glow(color, 0);
+            lights.Add(glow);
+            var edge = skin.Values.SelectMany(p => p).MaxBy(p => p.X * side);
+            AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.022f * scale, Height = 0.044f * scale }, MaterialOverride = glow, Position = edge * scale });
+        }
         foreach (var weapon in ship.Weapons.Where(w => w.Spec.Type == WeaponType.Beam))
         {
             var beam = new MeshInstance3D
             {
-                Mesh = new CylinderMesh { TopRadius = 0.035f, BottomRadius = 0.05f, Height = 1, RadialSegments = 8 },
+                Mesh = new CylinderMesh { TopRadius = 0.014f, BottomRadius = 0.022f, Height = 1, RadialSegments = 8 },
                 MaterialOverride = ShipModels.Glow(ship.Spec.Shields.Color, 5), TopLevel = true, Visible = false,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             };
@@ -163,7 +173,7 @@ public partial class ShipView : Node3D
             }
             openUntil = 14;
             Effects.Sparks(this, open.At * scale, Outward(open.At), lost > 20 ? 40 : 14, lost > 20 ? 5 : 2.5f);
-            if (lost > 20) Effects.Fireball(this, open.At * scale, 0.45f + lost * 0.0018f, 0.7f);
+            if (lost > 20) Effects.Fireball(this, open.At * scale, 0.40f + lost * 0.0018f, 1.3f);
         }
         open.Amount += lost;
         open.Heat = 1;
@@ -219,7 +229,7 @@ public partial class ShipView : Node3D
         cool.TweenMethod(Callable.From<float>(h => own.SetShaderParameter("heat", new[] { h, h * 0.6f })), 1f, 0.05f, 25);
 
         var away = (Quaternion * Outward(middle)).Normalized();
-        for (var i = 0; i < 4; i++) Effects.Fireball(this, (stump.Lerp(middle, i / 3f) + Effects.Any(0.15f)) * scale, 0.8f + i * 0.25f, 0.8f + i * 0.25f);
+        for (var i = 0; i < 4; i++) Effects.Fireball(this, (stump.Lerp(middle, i / 3f) + Effects.Any(0.15f)) * scale, 0.7f + i * 0.25f, 1.5f + i * 0.4f);
         Effects.Sparks(this, stump * scale, Outward(middle), 60, 5, 0.018f);
         Effects.SetAdrift(space, piece, ship.Velocity.ToUnits() * 0.92f + away * 1.6f, Effects.Any(0.8f));
     }
@@ -242,6 +252,8 @@ public partial class ShipView : Node3D
 
     public void Animate(float dt, Func<string, Vector3, Vector3?> aim)
     {
+        clock += dt;
+        foreach (var light in lights) light.EmissionEnergyMultiplier = !ship.Destroyed && clock % 2.4f < 0.35f ? 12 : 0.4f;
         flare = Mathf.MoveToward(flare, 0, dt * 1.6f);
         shield.SetShaderParameter("flare", flare);
         shield.SetShaderParameter("strength", ship.ShieldsRaised && !ship.Destroyed ? 0.035f : 0f);
@@ -273,7 +285,7 @@ public partial class ShipView : Node3D
         for (var i = 0; i < Math.Min(wounds.Count, MostHits); i++)
         {
             var w = wounds[i];
-            w.Heat = Mathf.MoveToward(w.Heat, 0.08f, dt * 0.07f);
+            w.Heat = Mathf.MoveToward(w.Heat, 0.08f, dt * 0.04f);
             (hits[i], heat[i]) = (new(w.At.X, w.At.Y, w.At.Z, w.Radius), w.Heat);
         }
         hull.SetShaderParameter("hits", hits);
@@ -282,11 +294,11 @@ public partial class ShipView : Node3D
 
         if (endAge < 0) return;
         endAge += dt;
-        for (; blasts < 9 && endAge > blasts * 0.16f; blasts++)
-            Effects.Fireball(this, OnSkin(Effects.Any(2.5f)) * scale, 1.1f + blasts * 0.16f, 0.9f);
-        if (endAge < 1.6f || pieces.Count == 0) return;
-        Effects.Fireball(this, Vector3.Zero, 6.5f * scale, 2.2f);
-        Effects.Fireball(this, Effects.Any(1), 4.2f * scale, 1.7f);
+        for (; blasts < 9 && endAge > blasts * 0.3f; blasts++)
+            Effects.Fireball(this, OnSkin(Effects.Any(2.5f)) * scale, 1.0f + blasts * 0.16f, 1.8f);
+        if (endAge < 3.0f || pieces.Count == 0) return;
+        Effects.Fireball(this, Vector3.Zero, 6.5f * scale, 4.5f);
+        Effects.Fireball(this, Effects.Any(1), 4.2f * scale, 3.2f);
         Effects.Sparks(this, Vector3.Zero, Vector3.Up, 160, 13, 0.028f);
         ComeApart(GetParent<Node3D>());
     }

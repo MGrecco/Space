@@ -71,13 +71,21 @@ void fragment() {
 		float soft = max(fwidth(p.x) + fwidth(p.y), 0.0001);
 		float far = clamp(1.0 - soft * 2.2, 0.0, 1.0); // fades fine detail in the distance
 		float seam = (1.0 - smoothstep(0.012, 0.03 + soft * 0.7, min(rim.x, rim.y))) * plated * far;
+		// Small fittings everywhere, close to the limit of what can be seen: this is
+		// most of what makes a hull look large.
+		vec2 s = p * vec2(9.0, 5.0);
+		float fitting = hash13(vec3(floor(s), 13.0));
+		vec2 sr = min(fract(s), 1.0 - fract(s));
+		float near_enough = clamp(1.0 - soft * 11.0, 0.0, 1.0) * plated;
+		float small = step(0.72, fitting) * step(0.12, min(sr.x, sr.y)) * near_enough;
 		float wear = noise3(at * vec3(6.0, 6.0, 1.6)) * 0.6 + noise3(at * 31.0) * 0.4;
 
 		vec3 color = paint * (1.0 + (tone - 0.5) * 0.20 * plated * far) * (0.82 + wear * 0.32);
-		color *= 1.0 - seam * 0.42;
+		color *= 1.0 - seam * 0.30;
+		color *= 1.0 + small * (fitting - 0.86) * 1.5;
 
 		// Rows of lit windows on some plates.
-		vec2 w = vec2(p.x * 17.0, p.y * 3.0);
+		vec2 w = vec2(p.x * 22.0, p.y * 4.0);
 		float row = step(1.0 - windows, hash13(vec3(floor(w.y), floor(p.x * 0.8), 5.0)));
 		vec2 pane = abs(fract(w) - 0.5);
 		float lit = row * step(pane.x, 0.26) * step(pane.y, 0.17) * step(0.35, hash13(vec3(floor(w), 11.0))) * step(0.5, plated) * far;

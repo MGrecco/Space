@@ -24,8 +24,9 @@ internal static class Sensors
             if (other.Id == ship.Id) return;
             var contact = ship.contacts.Find(c => c.Id == other.Id);
             var inRange = there && Gap(ship, other) <= range;
+            if (inRange && contact is not null) contact.LastSeen = other.Position;
             if (inRange == (contact?.InRange ?? false)) return;
-            if (contact is null) ship.contacts.Add(contact = new Contact(other.Id));
+            if (contact is null) ship.contacts.Add(contact = new Contact(other.Id) { LastSeen = other.Position });
             contact.InRange = inRange;
             w.Report(inRange ? EventKind.Detected : EventKind.LostContact, ship.Id, other.Id);
             if (inRange || ship.Target != other.Id) return;

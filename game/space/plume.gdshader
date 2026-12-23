@@ -11,7 +11,7 @@ uniform float power = 0.0;
 varying float along;
 
 void vertex() {
-	along = UV.y;
+	along = clamp(UV.y * 2.0, 0.0, 1.0); // the side of the cone uses half the texture
 }
 
 void fragment() {

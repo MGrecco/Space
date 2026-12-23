@@ -27,8 +27,12 @@ internal static class Pilot
         if (w.Find(order.Target) is not { } target || !ship.Sees(order.Target))
         {
             Stop();
-            Fly(new(ManeuverKind.FullStop));
             if (ship.Retreating) Escape();
+            var lost = ship.contacts.Find(c => c.Id == order.Target);
+            // A hunter goes to look where the enemy was last seen.
+            if (order.Kind == OrderKind.Attack && lost is not null && w.Find(order.Target) is not null && ship.Position.DistanceTo(lost.LastSeen) > 3000)
+                Fly(new(ManeuverKind.Course, (lost.LastSeen - ship.Position).Direction(), 0.8));
+            else Fly(new(ManeuverKind.FullStop));
             return;
         }
         switch (order.Kind)

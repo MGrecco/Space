@@ -18,7 +18,7 @@ public class ShipFileTests
     }
 
     [Theory]
-    [InlineData("\"scale\": 40", "\"scale\": 0", "scale: must be more than 0")]
+    [InlineData("\"scale\": 120", "\"scale\": 0", "scale: must be more than 0")]
     [InlineData("\"mass\"", "\"mas\"", "mas")]
     [InlineData("\"kind\": \"power\"", "\"kind\": \"powr\"", "line 2")]
     [InlineData("\"position\": [0, 0, 0.8]", "\"position\": [0, 0]", "expected three numbers")]
@@ -39,7 +39,7 @@ public class ShipFileTests
     [Fact]
     public void All_problems_are_reported_together()
     {
-        var error = Assert.Throws<ContentException>(() => ShipFile.Read(Text.Replace("\"scale\": 40", "\"scale\": -1").Replace("\"hull\": 3278", "\"hull\": 0")));
+        var error = Assert.Throws<ContentException>(() => ShipFile.Read(Text.Replace("\"scale\": 120", "\"scale\": -1").Replace("\"hull\": 2852", "\"hull\": 0")));
         Assert.Equal(2, error.Problems.Count);
     }
 }

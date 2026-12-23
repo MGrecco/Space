@@ -25,7 +25,7 @@ public static class ShipModels
 
     public static Node3D For(string model, out ShaderMaterial material)
     {
-        material = model == "gilded-oath.glb" ? HullMaterial(0.10f, "#ffc070", 0.30f) : HullMaterial(0.10f, "#cfeaff", 0.20f);
+        material = model == "gilded-oath.glb" ? HullMaterial(0.12f, "#ffc070", 0.17f) : HullMaterial(0.12f, "#cfeaff", 0.115f);
         var ship = new Node3D { Name = "Model" };
         var parts = model switch
         {
@@ -205,6 +205,33 @@ public static class ShipModels
             to.Box(at, new(0.05f + random.NextSingle() * 0.09f, 0.04f + random.NextSingle() * 0.03f, 0.06f + random.NextSingle() * 0.22f), new Basis(Vector3.Back, angle - Mathf.Pi / 2), 0.012f);
         }
     }
+
+    /// <summary>A torpedo: a slim polished dart with three fins and a bright tail.</summary>
+    public static Node3D Dart()
+    {
+        var chrome = new StandardMaterial3D { AlbedoColor = new Color("#e8edf6"), Metallic = 0.55f, Roughness = 0.16f, EmissionEnabled = true, Emission = new Color("#8f9dc4"), EmissionEnergyMultiplier = 0.35f, RimEnabled = true, Rim = 1, RimTint = 0.2f };
+        var dart = new Node3D();
+        dart.AddChild(Turned(new CylinderMesh { TopRadius = 0, BottomRadius = 0.026f, Height = 0.20f, RadialSegments = 16 }, chrome, -0.17f));
+        dart.AddChild(Turned(new CylinderMesh { TopRadius = 0.026f, BottomRadius = 0.017f, Height = 0.20f, RadialSegments = 16 }, chrome, 0.03f));
+        for (var i = 0; i < 3; i++)
+        {
+            var fin = new MeshInstance3D { Mesh = new PrismMesh { Size = new(0.09f, 0.10f, 0.006f), LeftToRight = 1 }, MaterialOverride = chrome };
+            fin.Transform = new Transform3D(new Basis(Vector3.Back, Mathf.Tau * i / 3) * new Basis(Vector3.Up, Mathf.Pi / 2), new Vector3(0, 0.055f, 0.09f).Rotated(Vector3.Back, Mathf.Tau * i / 3));
+            dart.AddChild(fin);
+        }
+        dart.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.019f, Height = 0.038f }, MaterialOverride = Glow("#c3a6ff", 8), Position = new(0, 0, 0.15f), Scale = new(1, 1, 1.8f) });
+        dart.AddChild(new OmniLight3D { LightColor = new Color("#a98be8"), LightEnergy = 0.7f, OmniRange = 2.2f, Position = new(0, 0, 0.2f) });
+        return dart;
+    }
+
+    /// <summary>A pulse gun's shot: a short streak.</summary>
+    public static Node3D Bolt() => new MeshInstance3D
+    {
+        Mesh = new SphereMesh { Radius = 0.035f, Height = 0.07f, RadialSegments = 10, Rings = 5 }, MaterialOverride = Glow("#ffb060", 7), Scale = new(1, 1, 11)
+    };
+
+    private static MeshInstance3D Turned(Mesh mesh, Material material, float z) =>
+        new() { Mesh = mesh, MaterialOverride = material, Rotation = new(-Mathf.Pi / 2, 0, 0), Position = new(0, 0, z) };
 
     /// <summary>The wreck on Orr: an old hull, broken open and long cold.</summary>
     public static Node3D Wreck()

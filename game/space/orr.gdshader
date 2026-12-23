@@ -7,6 +7,7 @@ shader_type spatial;
 // Orr: a small grey moon, cratered at every size.
 #include "noise.gdshaderinc"
 
+uniform float radius = 1.0;
 varying vec3 local;
 
 // Bowls with raised rims, scattered over the surface. Gives height, and how
@@ -28,11 +29,12 @@ vec2 craters(vec3 p, float seed) {
 	return vec2(height, bright);
 }
 
-vec2 surface(vec3 p) {
-	vec2 a = craters(p * 3.2, 1.0) * vec2(0.34, 1.0);
-	vec2 b = craters(p * 8.0, 2.0) * vec2(0.13, 0.7);
-	vec2 c = craters(p * 21.0, 3.0) * vec2(0.045, 0.3);
-	return vec2(a.x + b.x + c.x + fbm(p * 7.0, 5) * 0.05, a.y + b.y + c.y);
+// Detail too small to see from here is left out; it is costly to work out.
+vec2 surface(vec3 p, float pixel) {
+	vec2 sum = craters(p * 3.2, 1.0) * vec2(0.34, 1.0) + craters(p * 8.0, 2.0) * vec2(0.13, 0.7);
+	if (pixel < 0.012) sum += craters(p * 21.0, 3.0) * vec2(0.045, 0.3) * smoothstep(0.012, 0.007, pixel);
+	if (pixel < 0.004) sum += craters(p * 58.0, 4.0) * vec2(0.016, 0.2) * smoothstep(0.004, 0.0022, pixel);
+	return sum + vec2(fbm(p * 7.0, 5) * 0.05, 0.0);
 }
 
 void vertex() {
@@ -40,10 +42,16 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 s = surface(local);
-	float e = 0.0022;
-	vec3 slope = vec3(surface(local + vec3(e, 0, 0)).x, surface(local + vec3(0, e, 0)).x, surface(local + vec3(0, 0, e)).x) - s.x;
-	NORMAL = normalize(NORMAL - (VIEW_MATRIX * MODEL_MATRIX * vec4(slope / e, 0.0)).xyz / length(MODEL_MATRIX[0].xyz) * 0.62);
+	float pixel = length(fwidth(local));
+	vec2 s = surface(local, pixel);
+	// The slope comes from how the height changes between neighboring pixels, so
+	// the height is worked out only once.
+	float size = length(MODEL_MATRIX[0].xyz) * radius;
+	vec3 px = dFdx(VERTEX), py = dFdy(VERTEX);
+	vec3 r1 = cross(py, NORMAL), r2 = cross(NORMAL, px);
+	float area = dot(px, r1);
+	vec3 slope = sign(area) * (dFdx(s.x) * r1 + dFdy(s.x) * r2) * size * 0.62;
+	NORMAL = normalize(abs(area) * NORMAL - slope);
 	float plains = smoothstep(0.42, 0.62, fbm(local * 2.2 + 3.0, 4));
 	vec3 rock = mix(vec3(0.27, 0.25, 0.24), vec3(0.44, 0.42, 0.40), plains);
 	ALBEDO = rock * (0.75 + fbm(local * 40.0, 3) * 0.5) + s.y * 0.12;

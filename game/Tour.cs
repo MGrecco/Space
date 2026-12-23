@@ -46,6 +46,11 @@ public partial class Tour : Node
             "press:NEXT", "press:SKIRMISH", "press:SHIELDS", "press:BEAMS", "press:TORPEDOES", "until:section", "real:0.3", "portrait:gilded-oath -0.7,0.3,-0.75", "see:oath-damaged",
             "portrait:meridian -0.6,0.3,-0.8", "see:meridian-damaged", "portrait:", "press:PRACTICE", "press:HOLD STILL", "press:INTERCEPT", "until:destroyed", "portrait:gilded-oath 1.1,0.5,1.1", "real:0.7", "see:blast", "real:2.0", "see:apart", "real:4", "see:adrift",
         ],
+        ["speed"] = ["press:NEXT", "press:NEXT", "press:ORBIT", "run:20", "watch:8", "see:moon"],
+        ["torpedo"] =
+        [
+            "press:NEXT", "run:8", "press:INTERCEPT", "until:tube bears", "press:LAUNCH SALVO", "real:0.5", "portrait:meridian 0.55,0.22,0.5", "see:launch", "portrait:torpedo 0.42,0.20,-0.38", "real:1", "see:dart", "portrait:", "see:trails", "real:3", "see:hit",
+        ],
         ["orbit"] =
         [
             "press:NEXT", "press:NEXT", "press:ORBIT", "run:100", "see:orbit", "press:NEXT", "press:SCAN", "run:10", "check:scanned", "press:FINDINGS", "see:wreck",
@@ -98,7 +103,7 @@ public partial class Tour : Node
                     case "key": SendKey(Enum.Parse<Key>(what), true); SendKey(Enum.Parse<Key>(what), false); break;
                     case "hold": SendKey(Enum.Parse<Key>(what), true); await Seconds(1); SendKey(Enum.Parse<Key>(what), false); break;
                     case "run": Run(double.Parse(what), () => false); break;
-                    case "until": if (!Run(1200, () => Reached(what))) throw new InvalidOperationException("it never happened"); break;
+                    case "until": if (!Run(1200, () => Reached(what))) throw new InvalidOperationException($"it never happened. {State()}"); break;
                     case "real": timeBefore = World.Time; await Seconds(double.Parse(what)); break;
                     case "see": await See(what); break;
                     case "check": if (!Check(what)) throw new InvalidOperationException("not so"); break;
@@ -139,11 +144,16 @@ public partial class Tour : Node
     {
         "fight" => Us.Weapons.Any(w => w.FiringAt is not null),
         "destroyed" => Them.Destroyed,
+        "tube bears" => Us.Weapons.Any(w => w.Spec.Type == WeaponType.Torpedo && World.StateOf(Us, w) == WeaponState.Ready),
         "section" => World.Events.Count(e => e.Kind == EventKind.SectionLost) >= 2 || Over,
         "gun lost" => Us.Weapons.Any(w => w.Destroyed) || Over,
         "gun back" => Us.Weapons.Any(w => w.Wrecked && w.Works) || Over,
         _ => Over
     };
+
+    private string State() => string.Join("; ", World.Ships.Select(s => $"{s.Id}: hull {s.Hull:0}, {s.Maneuver.Kind}, {s.Velocity.Length:0} m/s, order {s.Order?.Kind}, target {s.Target}, "
+        + $"firing {string.Join("+", s.Firing)}, weapons {string.Join("+", s.Weapons.Select(w => World.StateOf(s, w)))}, out {string.Join("+", s.Parts.Where(p => !p.Works).Select(p => p.Id))}"))
+        + $"; apart {Us.Position.DistanceTo(Them.Position):0} m; at {World.Seconds:0} s";
 
     private bool Over => World.Events.Any(e => e.Kind == EventKind.Escaped) || Us.Destroyed || Them.Destroyed || Us.Surrendered || Them.Surrendered;
 
@@ -219,7 +229,7 @@ public partial class Tour : Node
     private async Task See(string what)
     {
         if (shots is null) return;
-        await Seconds(what is "blast" or "apart" ? 0.05 : 1.2); // lets the camera settle
+        await Seconds(what is "blast" or "apart" or "launch" or "dart" or "trails" ? 0.05 : 1.2); // lets the camera settle
         // Draw now: a hidden window would otherwise never draw another frame.
         RenderingServer.ForceDraw();
         RenderingServer.ForceDraw(); // the close-up viewer is drawn one frame behind
