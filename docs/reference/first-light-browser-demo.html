@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>First Light Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: an expedition journal laid over a ship's instrument deck.
+     Scene text reads like a voyage log; meters read like instruments. */
+  --abyss: #0a1120;
+  --hull: #111b2e;
+  --line: #24324d;
+  --ink: #e3e9f3;
+  --dim: #8a98b0;
+  --current: #5fd0c4;
+  --twilight: #e5a55a;
+  --alarm: #e5675c;
+  --display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--abyss); color: var(--ink); }
+body { font-family: var(--body); font-size: 16px; line-height: 1.55; }
+button { font: inherit; }
+:focus-visible { outline: 2px solid var(--current); outline-offset: 2px; }
+
+header { position: relative; border-bottom: 1px solid var(--line); }
+#sky { display: block; width: 100%; height: 190px; }
+.masthead { position: absolute; left: 24px; bottom: 18px; pointer-events: none; }
+.masthead h1 { font-family: var(--display); font-weight: 600; font-style: italic; font-size: 52px; line-height: 1; margin: 0; letter-spacing: 0.01em; text-wrap: balance; }
+.masthead p { margin: 6px 0 0; font-family: var(--mono); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
+
+.strip { display: flex; flex-wrap: wrap; gap: 8px 28px; padding: 10px 24px; border-bottom: 1px solid var(--line); background: var(--hull); font-family: var(--mono); font-size: 13px; color: var(--dim); }
+.strip b { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
+
+main { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 0; max-width: 1240px; margin: 0 auto; }
+@media (max-width: 880px) { main { grid-template-columns: 1fr; } aside { border-left: none; border-top: 1px solid var(--line); } }
+
+#scene { padding: 28px 32px 48px; min-width: 0; }
+@media (max-width: 500px) { #scene { padding: 20px 16px 40px; } .masthead h1 { font-size: 40px; } }
+.kicker { font-family: var(--mono); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--twilight); margin: 0 0 6px; }
+h2 { font-family: var(--display); font-weight: 600; font-size: 38px; line-height: 1.1; margin: 0 0 16px; text-wrap: balance; }
+h3 { font-family: var(--mono); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); font-weight: 500; margin: 26px 0 10px; }
+.prose { max-width: 66ch; }
+.prose p { margin: 0 0 12px; }
+.voice { border-left: 2px solid var(--line); padding: 2px 0 2px 14px; margin: 0 0 12px; max-width: 66ch; }
+.voice .who { font-family: var(--mono); font-size: 12px; color: var(--current); letter-spacing: 0.06em; display: block; }
+.voice.auric .who { color: var(--twilight); }
+.voice.alert { border-left-color: var(--alarm); }
+.voice.alert .who { color: var(--alarm); }
+.note { color: var(--dim); font-size: 14px; }
+
+.choices { display: grid; gap: 10px; margin: 14px 0 0; max-width: 70ch; }
+.choice { text-align: left; background: var(--hull); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; cursor: pointer; transition: border-color .15s, background .15s; }
+.choice:hover:not([disabled]) { border-color: var(--current); background: #14223a; }
+.choice[disabled] { opacity: 0.45; cursor: not-allowed; }
+.choice .t { font-weight: 600; display: block; }
+.choice .d { color: var(--dim); font-size: 14px; display: block; margin-top: 2px; }
+.choice.primary { border-color: var(--current); }
+.choice.danger { border-color: #5a2a2a; }
+.choice.danger:hover:not([disabled]) { border-color: var(--alarm); }
+.row { display: flex; flex-wrap: wrap; gap: 10px; }
+.row .choice { flex: 1 1 200px; }
+
+.orders { display: grid; gap: 14px; max-width: 70ch; }
+.order { border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; }
+.order .q { font-weight: 600; margin-bottom: 8px; display: block; }
+.seg { display: flex; flex-wrap: wrap; gap: 8px; }
+.seg button { background: transparent; color: var(--dim); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--abyss); background: var(--current); border-color: var(--current); font-weight: 600; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-top: 10px; }
+.card { border: 1px solid var(--line); border-radius: 8px; padding: 14px; background: var(--hull); display: flex; flex-direction: column; gap: 8px; }
+.card .by { font-family: var(--mono); font-size: 12px; color: var(--current); }
+.card .title { font-family: var(--display); font-size: 22px; font-weight: 600; line-height: 1.15; }
+.card .meta { font-family: var(--mono); font-size: 12px; color: var(--dim); display: flex; gap: 12px; flex-wrap: wrap; }
+.card .objection { font-size: 14px; color: var(--dim); border-top: 1px dashed var(--line); padding-top: 8px; }
+.card .objection b { color: var(--twilight); font-weight: 500; }
+.card .choice { margin-top: auto; text-align: center; }
+
+.facts { display: grid; gap: 6px; max-width: 70ch; }
+.fact { font-size: 14px; display: flex; gap: 10px; }
+.fact::before { content: ""; flex: 0 0 6px; height: 6px; margin-top: 8px; border-radius: 50%; background: var(--current); }
+.fact.unknown::before { background: transparent; border: 1px solid var(--dim); }
+.fact.unknown { color: var(--dim); }
+
+.board { display: grid; gap: 10px; margin-top: 8px; max-width: 74ch; }
+.obs { border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; align-items: center; }
+.obs .phrase { display: flex; gap: 8px; }
+.obs .ctx { font-size: 14px; color: var(--dim); }
+.obs .tr { grid-column: 2; font-family: var(--mono); font-size: 13px; color: var(--current); }
+.glyph { width: 26px; height: 26px; display: inline-block; filter: drop-shadow(0 0 5px currentColor); }
+.key { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; max-width: 74ch; }
+.keycell { border: 1px solid var(--line); border-radius: 6px; padding: 10px; display: flex; align-items: center; gap: 10px; }
+.keycell select { background: var(--abyss); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 4px 6px; font: inherit; font-size: 14px; flex: 1; min-width: 0; }
+.keycell.locked { border-color: var(--current); }
+.keycell .lock { font-family: var(--mono); font-size: 12px; color: var(--current); }
+
+.console { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 6px; }
+.panel { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: var(--hull); }
+.panel h4 { margin: 0 0 10px; font-family: var(--mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); font-weight: 500; display: flex; justify-content: space-between; }
+.power { display: grid; grid-template-columns: 82px 28px 1fr 28px; gap: 6px 8px; align-items: center; font-family: var(--mono); font-size: 13px; }
+.power button { background: var(--abyss); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; height: 26px; cursor: pointer; }
+.power button[disabled] { opacity: .35; cursor: not-allowed; }
+.pips { display: flex; gap: 3px; }
+.pip { flex: 1; height: 10px; border-radius: 2px; background: var(--line); }
+.pip.on { background: var(--current); }
+.ladder { display: grid; gap: 6px; }
+.ladder button { text-align: left; background: var(--abyss); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 7px 10px; cursor: pointer; font-size: 14px; }
+.ladder button.active { border-color: var(--twilight); color: var(--twilight); }
+.ladder button.hot:hover:not([disabled]) { border-color: var(--alarm); }
+.ladder button[disabled] { opacity: .4; cursor: not-allowed; }
+.feed { max-height: 360px; overflow-y: auto; padding-right: 4px; }
+.timer { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 14px; }
+.timer .clock { font-family: var(--mono); font-size: 22px; font-variant-numeric: tabular-nums; }
+.pause { background: var(--current); color: var(--abyss); border: none; border-radius: 999px; padding: 7px 18px; font-weight: 600; cursor: pointer; }
+.pause.running { background: transparent; color: var(--current); border: 1px solid var(--current); }
+
+.hold { border: 1px solid var(--twilight); border-radius: 8px; padding: 14px; margin: 0 0 14px; background: #1d1a14; max-width: 74ch; }
+
+.outcome { display: grid; gap: 10px; max-width: 70ch; margin-top: 6px; }
+.outcome .line { display: grid; grid-template-columns: 120px 1fr; gap: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.outcome .line span:first-child { font-family: var(--mono); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); padding-top: 3px; }
+@media (max-width: 500px) { .outcome .line { grid-template-columns: 1fr; gap: 2px; } }
+.journal { font-family: var(--display); font-style: italic; font-size: 21px; line-height: 1.45; max-width: 60ch; border-left: 2px solid var(--twilight); padding-left: 18px; margin: 18px 0; }
+
+aside { border-left: 1px solid var(--line); padding: 22px 20px 40px; display: grid; gap: 22px; align-content: start; background: #0d1626; }
+aside h5 { margin: 0 0 10px; font-family: var(--mono); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); font-weight: 500; }
+.meter { display: grid; grid-template-columns: 1fr 34px; gap: 2px 8px; align-items: center; margin-bottom: 8px; font-size: 13px; }
+.meter .lbl { display: flex; justify-content: space-between; gap: 8px; }
+.meter .lbl small { color: var(--dim); font-size: 12px; }
+.meter .val { font-family: var(--mono); text-align: right; font-variant-numeric: tabular-nums; color: var(--dim); font-size: 12px; }
+.bar { grid-column: 1 / -1; height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--current); }
+.bar.warm i { background: var(--twilight); }
+.bar.red i { background: var(--alarm); }
+.clue { font-size: 13px; padding: 6px 0; border-top: 1px solid var(--line); }
+.clue:first-of-type { border-top: none; }
+.clue.unfound { color: var(--dim); font-style: italic; }
+.logline { font-size: 13px; padding: 5px 0; border-top: 1px solid var(--line); }
+.logline time { font-family: var(--mono); color: var(--dim); font-size: 12px; margin-right: 6px; }
+.tools { display: grid; gap: 8px; }
+.tools button { background: transparent; color: var(--dim); border: 1px solid var(--line); border-radius: 4px; padding: 7px 10px; cursor: pointer; font-size: 13px; text-align: left; }
+.tools button:hover { color: var(--ink); border-color: var(--current); }
+.toast { font-family: var(--mono); font-size: 12px; color: var(--current); min-height: 1em; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <div class="masthead">
+    <h1>First Light</h1>
+    <p>Concord survey vessel Meridian · Episode 1 · playable demo</p>
+  </div>
+</header>
+<div class="strip" id="strip"></div>
+<main>
+  <section id="scene" aria-live="polite"></section>
+  <aside id="side"></aside>
+</main>
+
+<script>
+/* ==========================================================
+   SIMULATION CORE
+   All game rules live here. The interface below only reads
+   state and sends commands. Every command is recorded, so the
+   whole episode can be replayed from the log (save files,
+   replays and future multiplayer all rest on this).
+   ========================================================== */
+
+const OFFICERS = {
+  ilsk:   { name: "Dr. Ama Ilsk",     role: "Mission Director" },
+  vance:  { name: "Cmdr. Teodora Vance", role: "First Officer" },
+  oduya:  { name: "Lt. Cmdr. Mattias Oduya", role: "Engineering" },
+  calder: { name: "Lt. Yusra Calder", role: "Tactical" },
+  arvo:   { name: "Dr. Pell Arvo",    role: "Medicine" },
+  desmet: { name: "Kiran Desmet",     role: "Contact specialist" }
+};
+
+const CLUES = {
+  turbulence:  "Slight turbulence on the approach current, within tolerance",
+  drive:       "The wreck left the Aether violently; failure pattern unknown",
+  slowmessage: "The message to the Council took six times longer than normal",
+  logs:        "The wreck's logs read like streams of navigation data",
+  dropout:     "A current dropped out for an instant; logged as instrument error"
+};
+const CLUE_ORDER = ["turbulence", "drive", "slowmessage", "logs", "dropout"];
+
+const GLYPHS = {
+  A: { shape: "diamond",  color: "#e5a55a", truth: "star" },
+  B: { shape: "circle",   color: "#5fd0c4", truth: "share" },
+  C: { shape: "triangle", color: "#a98be8", truth: "hidden" },
+  D: { shape: "square",   color: "#d9e2ee", truth: "city" }
+};
+const MEANINGS = ["star", "share", "hidden", "city", "water", "night"];
+
+const SITES = {
+  market:  { name: "Varo market", cost: 40, risk: 5, close: false,
+             phrase: ["D", "B", "D"],
+             context: "Traders from two cities flash this as goods change hands." },
+  rooftop: { name: "Varo rooftops at dusk", cost: 30, risk: 3, close: false,
+             phrase: ["A", "A", "D"],
+             context: "Children point at the sky, then down at their own city." },
+  plaza:   { name: "The Chorus plaza in Sael", cost: 60, risk: 20, close: true, fact: "fallenStar",
+             phrase: ["A", "C", "D"],
+             context: "A Sael elder gestures toward Ithren's towers. The crowd dims its skin in disapproval." },
+  envoy:   { name: "Shadow an Ithren official", cost: 50, risk: 25, close: true, fact: "medicine",
+             phrase: ["C", "B"],
+             context: "An Ithren official, skin darkened, passes a sealed case to another. Inside are vials that are not Seliri-made." }
+};
+
+const PROPOSALS = {
+  orbit:  { by: "ilsk",  title: "Watch from orbit only", info: "Low", risk: "None",
+            text: "Telescopes and passive sensors. We learn what we can without setting foot on Selir.",
+            objector: "desmet", objection: "We'll learn their sky, not their minds." },
+  away:   { by: "desmet", title: "A small team in the cities", info: "High", risk: "High",
+            text: "Two of us, disguised, in Varo and Sael. Their language lives in light; you have to stand in it.",
+            objector: "ilsk", objection: "One glimpse and we've made first contact by accident." },
+  strict: { by: "vance", title: "Away team with hard extraction rules", info: "Medium", risk: "Medium",
+            text: "Same team, but with a fixed exposure limit. Cross it and we pull them out, no debate.",
+            objector: "desmet", objection: "Rules won't help if we don't understand what we're seeing." },
+  drones: { by: "oduya", title: "Sensor drones in the cities", info: "Medium", risk: "Low",
+            text: "Palm-sized drones with light sensors. Nobody's life at risk if one is spotted.",
+            objector: "calder", objection: "Drones get found. Then they look for whoever sent them." }
+};
+const APPROACH_MULT = { orbit: 0, drones: 0.6, strict: 0.8, away: 1.2 };
+
+const ASKS = {
+  ilsk:   { fact: "charter", text: "Charter, Article Four: no contact with a people who have not reached the Aether by their own means. The Seliri have not." },
+  desmet: { fact: "lightSpeech", text: "Their radio carries routine traffic. The meaning is in modulated light. That's the language we need." },
+  oduya:  { fact: "turbulence2", text: "The approach current was a bit choppy last night. Within tolerance. Probably nothing." },
+  vance:  { fact: "rules", text: "If we go down there, I want a hard exposure limit and an extraction trigger the team can't argue with." },
+  calder: { fact: "wreckHint", text: "Something reflective on the outer moon, Orr. Metallic. Not natural, and not Seliri." }
+};
+
+function clamp(v, lo = 0, hi = 100) { return Math.max(lo, Math.min(hi, v)); }
+
+function initialState() {
+  return {
+    scene: "orders",
+    clock: 0,
+    orders: { signal: "wake", vessel: "hail", sensors: "longrange" },
+    trust: { ilsk: 50, vance: 50, oduya: 50, calder: 50, arvo: 50, desmet: 50 },
+    morale: 60,
+    clues: [],
+    facts: {},
+    log: [],
+    asked: {},
+    budget: 240,
+    approach: null,
+    exposure: 0,
+    seen: false,
+    extracted: false,
+    observed: [],
+    guess: {},
+    locked: {},
+    lang: 0,
+    st: null,
+    plan: null,
+    defensive: false,
+    exec: null,
+    charterBreach: false,
+    ending: null,
+    decisions: []
+  };
+}
+
+function note(s, text) { s.log.push({ t: s.clock, text }); }
+function clue(s, id) { if (!s.clues.includes(id)) s.clues.push(id); }
+function trust(s, who, d) { s.trust[who] = clamp(s.trust[who] + d); }
+function ev(s, who, text, kind) { s.st.events.push({ t: s.st.t, who, text, kind: kind || "" }); }
+
+function apply(s, c) {
+  switch (c.type) {
+    case "SET_ORDER":
+      if (s.scene === "orders") s.orders[c.key] = c.value;
+      break;
+
+    case "BEGIN_WATCH":
+      s.scene = "watch";
+      clue(s, "turbulence");
+      if (s.orders.signal === "log") { s.clock += 95; s.budget = 180; }
+      else { s.clock += 5; }
+      s.decisions.push("Standing orders: " + (s.orders.signal === "wake" ? "wake the captain for unknown signals" : "log unknown signals until morning") +
+        "; " + (s.orders.vessel === "shields" ? "raise shields for unknown vessels" : "hail unknown vessels first") +
+        "; sensors on " + (s.orders.sensors === "longrange" ? "long-range watch" : "survey sweep") + ".");
+      note(s, "Watch detects structured light and radio from Selir.");
+      break;
+
+    case "TO_BRIEFING":
+      s.scene = "briefing";
+      break;
+
+    case "ASK":
+      if (s.scene !== "briefing" || s.asked[c.who] || s.budget < 15) break;
+      s.asked[c.who] = true;
+      s.budget -= 15; s.clock += 15;
+      s.facts[ASKS[c.who].fact] = true;
+      break;
+
+    case "CHOOSE_PROPOSAL": {
+      if (s.scene !== "briefing") break;
+      const p = PROPOSALS[c.id];
+      s.approach = c.id;
+      trust(s, p.by, 8); trust(s, p.objector, -5);
+      s.clock += 10;
+      s.decisions.push("Chose " + OFFICERS[p.by].name.split(" ").pop() + "'s plan: " + p.title.toLowerCase() + ", over " + OFFICERS[p.objector].name.split(" ").pop() + "'s objection.");
+      note(s, "Plan adopted: " + p.title + ".");
+      s.scene = "away";
+      break;
+    }
+
+    case "OBSERVE": {
+      if (s.scene !== "away" || s.observed.includes(c.site)) break;
+      const site = SITES[c.site];
+      if (site.close && (s.approach === "orbit" || s.extracted)) break;
+      const cost = s.approach === "away" ? Math.round(site.cost * 0.8) : site.cost;
+      if (s.budget < cost) break;
+      s.budget -= cost; s.clock += cost;
+      s.observed.push(c.site);
+      s.exposure = clamp(s.exposure + site.risk * APPROACH_MULT[s.approach] * (site.close ? 1 : 1));
+      if (site.fact) s.facts[site.fact] = true;
+      note(s, "Observed: " + site.name + ".");
+      if (s.approach === "strict" && s.exposure >= 70 && !s.extracted) {
+        s.extracted = true;
+        note(s, "Exposure limit reached. Vance's rule pulls the team back from the inner city.");
+      }
+      if (s.exposure >= 100 && !s.seen) {
+        s.seen = true; s.morale = clamp(s.morale - 5);
+        note(s, "A Seliri child saw the team's outline in the dusk. Word will reach Sael.");
+      }
+      break;
+    }
+
+    case "GUESS":
+      if (s.scene === "away" && !s.locked[c.glyph]) s.guess[c.glyph] = c.meaning;
+      break;
+
+    case "CHECK": {
+      if (s.scene !== "away" || s.budget < 10) break;
+      s.budget -= 10; s.clock += 10;
+      const seen = seenGlyphs(s);
+      for (const g of Object.keys(GLYPHS)) {
+        if (s.locked[g]) continue;
+        if (!seen.includes(g)) continue;
+        if (s.guess[g] === GLYPHS[g].truth) s.locked[g] = true;
+        else delete s.guess[g];
+      }
+      s.lang = Object.keys(s.locked).length * 25;
+      note(s, "Hypothesis board checked: " + s.lang + "% of observed glyphs understood.");
+      break;
+    }
+
+    case "LEAVE_AWAY": {
+      if (s.scene !== "away") break;
+      s.scene = "standoff";
+      s.decisions.push("Away work ended with exposure at " + Math.round(s.exposure) + "%" + (s.seen ? ", and the team was seen" : "") + "; light-language " + s.lang + "% decoded.");
+      const shieldsFirst = s.orders.vessel === "shields";
+      s.st = {
+        t: 0,
+        power: s.orders.sensors === "survey" ? { shields: 3, sensors: 4, comms: 2, tactical: 3 } : { shields: 3, sensors: 3, comms: 3, tactical: 3 },
+        posture: 0,
+        fear: shieldsFirst ? 40 : 20,
+        atrust: shieldsFirst ? 20 : 35,
+        face: 60,
+        dravec: s.orders.sensors === "longrange" ? 10 : 20,
+        hails: {},
+        accordOpen: false,
+        hold: null,
+        holdUsed: false,
+        armed: false,
+        armedT: 0,
+        warnedSensors: false,
+        partial: false,
+        decided: false,
+        events: []
+      };
+      ev(s, "Calder", "Contact. An Auric vessel is dropping out of the current near Orr. Transponder reads the Gilded Oath." + (s.orders.sensors === "longrange" ? " Long-range watch caught her early; we have a few minutes in hand." : ""), "alert");
+      if (shieldsFirst) ev(s, "Vance", "Shields raised automatically under standing orders. They will have seen that.");
+      break;
+    }
+
+    case "POWER": {
+      const st = s.st; if (!st || st.decided) break;
+      const total = Object.values(st.power).reduce((a, b) => a + b, 0);
+      const v = st.power[c.sys] + c.d;
+      if (v < 0 || v > 6) break;
+      if (c.d > 0 && total >= 12) break;
+      st.power[c.sys] = v;
+      break;
+    }
+
+    case "TICK": tick(s); break;
+
+    case "HAIL": {
+      const st = s.st; if (!st || st.decided || st.hold || st.hails[c.tone]) break;
+      st.hails[c.tone] = true;
+      if (c.tone === "courteous") {
+        st.atrust = clamp(st.atrust + 8); st.face = clamp(st.face + 5);
+        ev(s, "You", "Margrave, this is the captain of the Meridian. We would be glad to conduct our business without inconvenience to anyone.");
+        ev(s, "Hask", "Courtesy noted, Captain. It is rarer out here than it should be.", "auric");
+      } else if (c.tone === "purpose") {
+        st.atrust = clamp(st.atrust + 3);
+        ev(s, "You", "May I ask what brings the Throne to so quiet a moon?");
+        ev(s, "Hask", "A derelict of uncertain origin. The Throne's interests are its own affair. I will say this much: it is not greed that brings me.", "auric");
+      } else if (c.tone === "claim") {
+        st.fear = clamp(st.fear + 8); st.face = clamp(st.face - 8); st.atrust = clamp(st.atrust - 6); st.dravec = clamp(st.dravec + 6);
+        ev(s, "You", "This system is under Concord survey. I must ask you to stand off from Orr.");
+        ev(s, "Hask", "The Concord claims a great many things it cannot hold.", "auric");
+      } else if (c.tone === "accord") {
+        ev(s, "You", "Margrave, I propose we put our terms in writing before either of us touches that wreck.");
+        if (st.atrust >= 40) {
+          st.accordOpen = true; st.atrust = clamp(st.atrust + 5);
+          ev(s, "Hask", "A written accord. Yes. Words bind, Captain, where ships merely threaten. Name your terms when you are ready.", "auric");
+        } else {
+          st.face = clamp(st.face - 5);
+          ev(s, "Hask", "We have barely exchanged names. Accords come after trust, not before.", "auric");
+          st.hails.accord = false;
+        }
+      }
+      break;
+    }
+
+    case "POSTURE": {
+      const st = s.st; if (!st || st.decided || st.hold) break;
+      if (c.level === 1 && st.posture < 1) {
+        st.posture = 1; st.fear = clamp(st.fear + 10); st.atrust = clamp(st.atrust + 2); st.dravec = clamp(st.dravec + 5);
+        ev(s, "Calder", "Helm has us between the Oath and the moon. Shields steady.");
+      } else if (c.level === 2 && st.posture < 2) {
+        st.posture = 2; st.fear = clamp(st.fear + 20); st.atrust = clamp(st.atrust - 10); st.face = clamp(st.face - 10); st.dravec = clamp(st.dravec + 10);
+        ev(s, "You", "Gilded Oath, any approach to the wreck will be treated as hostile.");
+        ev(s, "Hask", "A warning. How very Concordian, to threaten while speaking of law.", "auric");
+      } else if (c.level === 3) {
+        if (st.power.tactical < 4) break;
+        if (!st.holdUsed) {
+          st.hold = { level: 3 }; st.holdUsed = true;
+          ev(s, "Ilsk", "Captain, I am invoking a Charter hold. Firing on a ship over a pre-contact world waits for the Council.", "alert");
+          ev(s, "Vance", "The Council can't hear us right now, Director.");
+        } else decide(s, "force");
+      }
+      break;
+    }
+
+    case "RESPECT_HOLD": {
+      const st = s.st; if (!st || !st.hold) break;
+      st.hold = null;
+      trust(s, "ilsk", 8); trust(s, "calder", 4); trust(s, "vance", -3);
+      s.decisions.push("Respected Ilsk's Charter hold.");
+      ev(s, "Ilsk", "Thank you, Captain. I know what it cost.");
+      break;
+    }
+
+    case "OVERRIDE_HOLD": {
+      const st = s.st; if (!st || !st.hold) break;
+      st.hold = null;
+      s.charterBreach = true;
+      trust(s, "ilsk", -20); trust(s, "vance", 5); s.morale = clamp(s.morale - 3);
+      s.decisions.push("Overrode Ilsk's Charter hold. A formal breach goes into the log.");
+      ev(s, "Ilsk", "So noted. It will be in my report, Captain. All of it.", "alert");
+      decide(s, "force");
+      break;
+    }
+
+    case "DECIDE": {
+      const st = s.st; if (!st || st.decided || st.hold) break;
+      if (!approachAvailable(s, c.ap).ok) break;
+      decide(s, c.ap);
+      break;
+    }
+
+    case "EXEC": {
+      if (s.scene !== "execute") break;
+      const opt = execOptions(s).find(o => o.id === c.choice);
+      if (!opt || opt.disabled) break;
+      s.exec = c.choice;
+      s.decisions.push("Execution: " + opt.title.toLowerCase() + ".");
+      resolve(s);
+      s.scene = "resolution";
+      break;
+    }
+
+    case "TO_TAG":
+      if (s.scene !== "resolution") break;
+      s.scene = "tag";
+      clue(s, "dropout");
+      break;
+  }
+}
+
+function seenGlyphs(s) {
+  const set = new Set();
+  for (const id of s.observed) SITES[id].phrase.forEach(g => set.add(g));
+  return [...set];
+}
+
+function tick(s) {
+  const st = s.st;
+  if (!st || st.decided || st.hold || s.scene !== "standoff") return;
+  st.t += 1; s.clock += 1;
+
+  if (st.t === 1) ev(s, "Vance", "Message to the Council is on its way. Round trip should be under twenty minutes.");
+  if (st.t === 4) ev(s, "Hask", "Concord vessel. I am Severin Hask, Margrave of the Outer Marches, aboard the Gilded Oath. We have business at this moon. I trust we may conduct ours without inconvenience.", "auric");
+
+  if (st.t >= 12 && !s.clues.includes("drive")) {
+    if (st.power.sensors >= 3) {
+      clue(s, "drive");
+      ev(s, "Ilsk", "Survey lab report. The object on Orr is a ship, and it left the Aether violently. I don't recognize the failure pattern. Nobody here does.");
+    } else if (!st.warnedSensors) {
+      st.warnedSensors = true;
+      ev(s, "Ilsk", "The lab needs more sensor power to read the wreck.");
+    }
+  }
+
+  if (st.t >= 24 && !s.facts.secretDeal) {
+    const need = st.power.comms >= 4 ? 25 : 50;
+    if (s.lang >= need) {
+      s.facts.secretDeal = true;
+      ev(s, "Desmet", "I've decoded an Ithren channel. The Lantern Council has an agreement with the Throne, and the Chorus doesn't know. For the Seliri, that's about the worst thing a city can do.", "alert");
+    } else if (!st.partial) {
+      st.partial = true;
+      ev(s, "Desmet", "There's light-traffic between Ithren and the Oath I can't read. Either my model of the language is too thin, or I need more power on comms.");
+    }
+  }
+
+  if (st.t === 30) {
+    clue(s, "slowmessage");
+    ev(s, "Vance", "No reply from the Council. The relay shows our message still in transit. Aether latency is six times normal.");
+    ev(s, "Oduya", "Six times? The currents out here were clean on the last survey.");
+  }
+
+  let inc = 0.5;
+  if (st.fear > 60) inc += 0.8;
+  if (st.face < 40) inc += 1;
+  if (st.atrust > 50) inc -= 0.4;
+  if (st.posture >= 2) inc += 0.5;
+  st.dravec = clamp(st.dravec + inc);
+
+  if (st.dravec >= 100 && !st.armed) {
+    st.armed = true; st.armedT = st.t;
+    ev(s, "Calder", "Their weapons are charging. Dravec has the deck, or near enough. Ten seconds, Captain.", "alert");
+  }
+  if (st.armed && st.t - st.armedT >= 10) {
+    ev(s, "Calder", "They've fired on us.", "alert");
+    s.morale = clamp(s.morale - (st.power.shields >= 4 ? 3 : 10));
+    s.defensive = true;
+    s.decisions.push("Let the standoff drift until the Gilded Oath opened fire (shields at " + st.power.shields + ").");
+    decide(s, "force");
+  }
+}
+
+function approachAvailable(s, ap) {
+  const st = s.st;
+  if (!st || st.t < 15) return { ok: false, why: "Hold until the situation develops" };
+  if (ap === "hidden" || ap === "sanctioned") return { ok: true };
+  if (ap === "expose") return s.facts.secretDeal ? { ok: true } : { ok: false, why: "Needs proof of a hidden deal" };
+  if (ap === "accord") {
+    if (!st.accordOpen) return { ok: false, why: "Hask must first agree to talk terms" };
+    if (st.atrust < 40 || st.face < 40) return { ok: false, why: "Needs Auric trust and Hask's standing at 40 or more" };
+    return { ok: true };
+  }
+  return { ok: false };
+}
+
+function decide(s, ap) {
+  const st = s.st;
+  st.decided = true;
+  s.plan = ap;
+  const labels = { hidden: "stay hidden and act quietly", sanctioned: "make sanctioned contact on the captain's authority", expose: "expose Ithren's secret", accord: "negotiate a written accord with Hask", force: s.defensive ? "answer the Gilded Oath's attack" : "use force against the Gilded Oath" };
+  s.decisions.push("Approach: " + labels[ap] + ".");
+  if (ap === "hidden") { trust(s, "ilsk", 6); trust(s, "desmet", -6); }
+  if (ap === "sanctioned") { trust(s, "desmet", 8); trust(s, "ilsk", -6); trust(s, "vance", -2); }
+  if (ap === "expose") { trust(s, "desmet", 6); trust(s, "vance", -4); }
+  if (ap === "accord") { trust(s, "vance", 4); trust(s, "calder", 4); trust(s, "ilsk", 2); }
+  if (ap === "force") {
+    if (s.defensive) { trust(s, "calder", 4); }
+    else { trust(s, "calder", -4); trust(s, "vance", 4); trust(s, "arvo", -4); }
+  }
+  note(s, "Approach decided: " + labels[ap] + ".");
+  s.scene = "execute";
+}
+
+function execOptions(s) {
+  const st = s.st;
+  switch (s.plan) {
+    case "hidden": return [
+      { id: "scan", title: "Scan the wreck covertly", text: "Slip a probe onto Orr while the Oath's crew is busy. Sensors at " + st.power.sensors + ".", disabled: st.power.sensors < 3, why: "Needs sensors at 3 or more" },
+      { id: "watch", title: "Watch and do nothing", text: "Let the Seliri and the Throne play this out. Record everything." }
+    ];
+    case "sanctioned": return [
+      { id: "chorus", title: "Desmet addresses the Chorus in light", text: "Open contact before all four cities at once. Nothing hidden." },
+      { id: "ithren", title: "Approach Ithren's Lantern Council privately", text: "Quieter, faster, and done in the dark." }
+    ];
+    case "expose": return [
+      { id: "open", title: "Desmet tells the Chorus openly", text: "Reveal the deal in light, in Sael's plaza, as a guest who will not hide." },
+      { id: "evidence", title: "Leave the evidence where Sael will find it", text: "No contact. Exposure so far: " + Math.round(s.exposure) + "%." }
+    ];
+    case "accord": return [
+      { id: "neither", title: "Neither side touches the wreck", text: "Seal it until the Chorus decides what it is." },
+      { id: "shared", title: "A joint survey, data shared", text: "Both ships study the wreck together under written terms." },
+      { id: "withdraw", title: "The Oath withdraws; the Concord shares data later", text: "Asks a great deal of Hask's trust.", disabled: st.atrust < 55 && st.face < 55, why: "Needs Auric trust or Hask's standing at 55 or more" }
+    ];
+    case "force": return s.defensive ? [
+      { id: "return", title: "Return fire and secure the wreck", text: "Calder's targeting solution is ready. Shields at " + st.power.shields + "." },
+      { id: "retreat", title: "Withdraw under fire", text: "Concede the moon and save the ship." }
+    ] : [
+      { id: "disable", title: "Disable the Oath's drive", text: "Precise fire at the drive housing. Tactical at " + st.power.tactical + "." }
+    ];
+  }
+  return [];
+}
+
+function resolve(s) {
+  const e = { title: "", seliri: "", auric: "", charter: "Kept to the letter.", wreck: false };
+  const k = s.plan + "/" + s.exec;
+  switch (k) {
+    case "hidden/scan":
+    case "hidden/watch":
+      e.title = "The Long Watch";
+      e.seliri = "The Seliri never learn you were there. Ithren's deal with the Throne goes ahead, and the Chorus begins to fracture quietly.";
+      e.auric = "Hask works the wreck at his leisure. He noticed you, and noticed that you did nothing.";
+      e.wreck = k === "hidden/scan";
+      s.morale = clamp(s.morale - 2); trust(s, "desmet", -4);
+      break;
+    case "sanctioned/chorus":
+      e.title = "First Light";
+      e.seliri = s.seen
+        ? "The Chorus meets the Concord in open light, but Sael already knows strangers watched in secret. Trust starts in the red, and you will have to earn it."
+        : "The Chorus meets the Concord in open light. Sael honors the gesture. Ithren is forced to disclose its dealings with the Throne.";
+      e.auric = "With all four cities watching, Hask withdraws with formal courtesy. He will remember who changed the board.";
+      e.charter = "Bent, on the captain's authority, without the Council's answer.";
+      e.wreck = true;
+      s.morale = clamp(s.morale + 6);
+      break;
+    case "sanctioned/ithren":
+      e.title = "A Second Patron";
+      e.seliri = "You dealt with Ithren in the dark, as the Throne did. When the Chorus learns of it, and it will, both outsiders stand condemned.";
+      e.auric = "Hask finds in you a rival he understands, which is not a compliment.";
+      e.charter = "Bent, and in secret.";
+      e.wreck = true;
+      s.morale = clamp(s.morale - 4); trust(s, "desmet", -8); trust(s, "ilsk", -6);
+      break;
+    case "expose/open":
+      e.title = "The Truth in the Light";
+      e.seliri = "Ithren's secret falls before the Chorus. The Seliri come out united, and wary of every outsider, the Concord included.";
+      e.auric = "The Chorus expels Hask. The Throne records a grievance against the Concord by name.";
+      e.charter = "Bent: you intervened in their politics.";
+      s.morale = clamp(s.morale + 3);
+      break;
+    case "expose/evidence":
+      if (s.exposure >= 60 || s.seen) {
+        e.title = "Shadows on Shadows";
+        e.seliri = "Sael finds the evidence, and traces of whoever left it. Two hidden outsiders instead of one. The Chorus closes the sky to everyone.";
+        e.auric = "Hask leaves, and makes sure the Throne's account of events reaches the Concord Council before yours does.";
+      } else {
+        e.title = "The Quiet Truth";
+        e.seliri = "Sael brings Ithren's deal before the Chorus on its own. The Seliri never learn the Concord's part.";
+        e.auric = "Hask departs. He suspects you, and cannot prove it.";
+      }
+      e.charter = "Bent, in secret.";
+      trust(s, "desmet", -2);
+      break;
+    case "accord/neither":
+      e.title = "The Quiet Ally";
+      e.seliri = "The wreck is sealed until the Chorus decides what it is. The Seliri keep their autonomy without ever knowing why.";
+      e.auric = "Hask leaves under a written accord. He owes you a debt of honor, and Auric debts are paid.";
+      s.morale = clamp(s.morale + 5); trust(s, "ilsk", 4);
+      break;
+    case "accord/shared":
+      e.title = "The Pragmatic Trade";
+      e.seliri = "Ithren's dominance stands, and the Throne's medicine keeps flowing. Sael will hear that the Concord sat at the same table.";
+      e.auric = "The Throne becomes a cautious partner. Hask shares his survey openly, and watches yours closely.";
+      e.wreck = true;
+      s.morale = clamp(s.morale + 2); trust(s, "desmet", -6);
+      break;
+    case "accord/withdraw":
+      e.title = "The Margrave's Debt";
+      e.seliri = "With the Oath gone, the Chorus deals with Ithren's secret on its own terms.";
+      e.auric = "Hask withdraws on your word alone. The Concord now owes him the wreck's data, and he owes you a debt of honor.";
+      e.wreck = true;
+      s.morale = clamp(s.morale + 4);
+      break;
+    case "force/disable":
+      e.title = "A Show of Force";
+      e.seliri = "The Seliri watched lights fight over their moon. Their sky has changed, and their stories will say so.";
+      e.auric = "The Oath limps home with Hask shamed before his crew. Dravec's star rises. The Throne becomes an enemy at the worst possible moment.";
+      e.wreck = true;
+      s.morale = clamp(s.morale - 6);
+      break;
+    case "force/return":
+      e.title = "Fire Over Orr";
+      e.seliri = "The Seliri watched lights fight over their moon. Their sky has changed, and their stories will say so.";
+      e.auric = "Driven off after firing first, Hask loses his command to Dravec. The Throne calls it a Concord ambush.";
+      e.wreck = true;
+      s.morale = clamp(s.morale - 2);
+      break;
+    case "force/retreat":
+      e.title = "Withdrawal Under Fire";
+      e.seliri = "The Seliri saw a light flee their moon. Ithren's patrons now stand unopposed.";
+      e.auric = "The Oath holds Orr. Hask has lost his grip on Dravec, and the Throne learns the Concord can be pushed.";
+      s.morale = clamp(s.morale - 8);
+      break;
+  }
+  if (s.charterBreach) e.charter = "Formally breached: you overrode the Director's Charter hold.";
+  if (e.wreck) clue(s, "logs");
+  const m = s.morale;
+  e.crew = m >= 65 ? "The crew's proud of this one, Captain. Quietly, but proud."
+        : m >= 45 ? "Mixed feelings below decks. They'll follow you, but they're talking."
+        : "Honest answer? They're rattled. Some think we got lucky.";
+  s.ending = e;
+  note(s, "Episode resolved: " + e.title + ".");
+}
+
+/* ==========================================================
+   INTERFACE
+   ========================================================== */
+
+let state = initialState();
+let cmds = [];
+let paused = true;
+let toastMsg = "";
+
+function dispatch(c) {
+  cmds.push(c);
+  apply(state, c);
+  render();
+}
+
+function replayAll(list) {
+  const s = initialState();
+  for (const c of list) apply(s, c);
+  return s;
+}
+
+const esc = v => String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const cmdAttr = c => 'data-cmd="' + esc(JSON.stringify(c)) + '"';
+function clockStr(m) { const t = 120 + m; return String(Math.floor(t / 60) % 24).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0"); }
+function last(n) { return OFFICERS[n].name.split(" ").pop(); }
+
+function glyphSvg(g) {
+  const { shape, color } = GLYPHS[g];
+  let body = "";
+  if (shape === "diamond") body = '<path d="M13 2 L24 13 L13 24 L2 13 Z" fill="' + color + '"/>';
+  if (shape === "circle") body = '<circle cx="13" cy="13" r="10" fill="' + color + '"/>';
+  if (shape === "triangle") body = '<path d="M13 3 L24 23 L2 23 Z" fill="' + color + '"/>';
+  if (shape === "square") body = '<rect x="4" y="4" width="18" height="18" rx="2" fill="' + color + '"/>';
+  return '<svg class="glyph" viewBox="0 0 26 26" style="color:' + color + '" role="img" aria-label="glyph ' + g + '">' + body + "</svg>";
+}
+
+function voice(who, text, kind) {
+  return '<div class="voice ' + (kind || "") + '"><span class="who">' + esc(who) + "</span>" + esc(text) + "</div>";
+}
+
+function choice(title, desc, cmd, opts = {}) {
+  return '<button class="choice ' + (opts.cls || "") + '" ' + cmdAttr(cmd) + (opts.disabled ? " disabled" : "") + '><span class="t">' + esc(title) + '</span>' + (desc ? '<span class="d">' + esc(desc) + "</span>" : "") + "</button>";
+}
+
+const SCENE_NAMES = {
+  orders: "Standing orders", watch: "Night watch", briefing: "The wardroom", away: "Twilight streets",
+  standoff: "The Gilded Oath", execute: "Execution", resolution: "Resolution", tag: "Edge of charted space"
+};
+
+function renderScene() {
+  const s = state;
+  switch (s.scene) {
+    case "orders": {
+      const seg = (key, opts) => '<div class="seg">' + opts.map(([v, l]) =>
+        '<button ' + cmdAttr({ type: "SET_ORDER", key, value: v }) + ' aria-pressed="' + (s.orders[key] === v) + '">' + esc(l) + "</button>").join("") + "</div>";
+      return '<p class="kicker">Before the episode</p><h2>Write your standing orders</h2>' +
+        '<div class="prose"><p>The captain cannot stand every watch. Tonight the <i>Meridian</i> surveys an unremarkable system at the edge of Concord space while you sleep. Whoever holds the bridge will follow these orders until you arrive.</p></div>' +
+        '<div class="orders">' +
+        '<div class="order"><span class="q">If the watch detects an unknown signal</span>' + seg("signal", [["wake", "Wake the captain"], ["log", "Log it until morning"]]) + "</div>" +
+        '<div class="order"><span class="q">If an unknown vessel appears</span>' + seg("vessel", [["hail", "Hail first, shields on standby"], ["shields", "Raise shields immediately"]]) + "</div>" +
+        '<div class="order"><span class="q">Sensor priority overnight</span>' + seg("sensors", [["longrange", "Long-range watch"], ["survey", "Survey sweep"]]) + "</div>" +
+        "</div>" +
+        '<div class="choices">' + choice("Turn in for the night", "Hand the bridge to the watch.", { type: "BEGIN_WATCH" }, { cls: "primary" }) + "</div>";
+    }
+
+    case "watch":
+      return '<p class="kicker">' + clockStr(s.clock) + " · Bridge</p><h2>Night watch</h2>" +
+        voice("Oduya, engineering", "Slight turbulence on the approach current. Well within tolerance. I'll log it.") +
+        voice("Vance, officer of the watch", s.orders.signal === "wake"
+          ? "Captain to the bridge. We have structured transmissions from the fourth planet. Radio, and something else: modulated light, in patterns."
+          : "Morning, Captain. Per your orders we logged it overnight. Structured transmissions from the fourth planet, radio and modulated light. We've lost a few hours of observation.") +
+        '<div class="prose"><p>The fourth planet is tidally locked: one face burns in permanent day, the other lies in endless night. Along the ring of twilight between them, something is talking in light.</p></div>' +
+        '<div class="choices">' + choice("Call the senior staff to the wardroom", null, { type: "TO_BRIEFING" }, { cls: "primary" }) + "</div>";
+
+    case "briefing": {
+      const known = [
+        ["The fourth planet is inhabited. The Seliri live along its twilight band.", true],
+        ["They have reached their own outer planets, but not the Aether.", true],
+        ["What their light-signals mean.", false],
+        ["Whether anything else is in this system.", !!s.facts.wreckHint]
+      ];
+      let html = '<p class="kicker">' + clockStr(s.clock) + " · Wardroom · " + s.budget + " minutes of observation left</p><h2>The wardroom</h2>" +
+        voice("Ilsk, Mission Director", "Before anyone proposes anything: these people have not reached the Aether. The Charter is unambiguous. We observe. We do not touch.") +
+        "<h3>Situation</h3><div class=\"facts\">" +
+        known.map(([t, k]) => '<div class="fact' + (k ? "" : " unknown") + '">' + (k ? esc(t) : "Unknown: " + esc(t)) + "</div>").join("") + "</div>" +
+        "<h3>Ask before deciding · 15 minutes each</h3><div class=\"row\">" +
+        Object.keys(ASKS).map(w => choice("Ask " + last(w), OFFICERS[w].role, { type: "ASK", who: w }, { disabled: s.asked[w] || s.budget < 15 })).join("") + "</div>";
+      const answers = Object.keys(ASKS).filter(w => s.asked[w]);
+      if (answers.length) html += '<div style="margin-top:14px">' + answers.map(w => voice(last(w), ASKS[w].text)).join("") + "</div>";
+      html += "<h3>Proposals</h3><div class=\"cards\">" + Object.entries(PROPOSALS).map(([id, p]) =>
+        '<div class="card"><span class="by">' + esc(OFFICERS[p.by].name) + " · " + esc(OFFICERS[p.by].role) + '</span><span class="title">' + esc(p.title) + "</span>" +
+        '<span class="meta"><span>Information: ' + p.info + "</span><span>Risk of being seen: " + p.risk + "</span></span>" +
+        "<span>" + esc(p.text) + "</span>" +
+        '<span class="objection"><b>' + esc(last(p.objector)) + " objects:</b> " + esc(p.objection) + "</span>" +
+        choice("Adopt this plan", null, { type: "CHOOSE_PROPOSAL", id }) + "</div>").join("") + "</div>";
+      return html;
+    }
+
+    case "away": {
+      const mult = APPROACH_MULT[s.approach];
+      const seen = seenGlyphs(s);
+      let html = '<p class="kicker">' + clockStr(s.clock) + " · " + (s.approach === "orbit" ? "Orbit" : s.approach === "drones" ? "Drone feeds" : "Away team") + " · " + s.budget + ' minutes left</p><h2>Twilight streets</h2>' +
+        '<div class="prose"><p>Selir\'s cities hang along the twilight ring: Varo trading on the bright edge, Sael old and watchful, Ithren rising, Nhem poor in the cold. Each phrase of their light-speech is a sequence of glyphs. Watch, guess what each glyph means, then test your hypothesis.</p></div>';
+      if (s.extracted) html += voice("Vance", "Exposure limit reached. The team is back in the outer districts. Inner-city sites are off the table.", "alert");
+      if (s.seen) html += voice("Calder", "We were seen. A child, at dusk. It will reach Sael by morning.", "alert");
+      html += "<h3>Where to observe</h3><div class=\"row\">" + Object.entries(SITES).map(([id, site]) => {
+        const cost = s.approach === "away" ? Math.round(site.cost * 0.8) : site.cost;
+        const blocked = site.close && (s.approach === "orbit" || s.extracted);
+        const risk = Math.round(site.risk * mult);
+        return choice(site.name, blocked ? "Out of reach with this plan" : cost + " min · exposure +" + risk + "%", { type: "OBSERVE", site: id },
+          { disabled: s.observed.includes(id) || blocked || s.budget < cost });
+      }).join("") + "</div>";
+      if (s.observed.length) {
+        html += '<h3>Hypothesis board</h3><div class="board">' + s.observed.map(id => {
+          const site = SITES[id];
+          const allLocked = site.phrase.every(g => s.locked[g]);
+          return '<div class="obs"><span class="phrase">' + site.phrase.map(glyphSvg).join("") + '</span><span class="ctx"><b>' + esc(site.name) + ".</b> " + esc(site.context) + "</span>" +
+            (allLocked ? '<span class="tr">Decoded: ' + esc(site.phrase.map(g => GLYPHS[g].truth).join(" · ")) + (id === "plaza" ? "  (the star the city hides: their Fallen Star)" : "") + "</span>" : "") + "</div>";
+        }).join("") + "</div>";
+        html += '<div class="key">' + Object.keys(GLYPHS).filter(g => seen.includes(g)).map(g =>
+          '<div class="keycell' + (s.locked[g] ? " locked" : "") + '">' + glyphSvg(g) +
+          (s.locked[g] ? '<span class="lock">' + GLYPHS[g].truth + " · confirmed</span>"
+            : '<select id="guess-' + g + '" data-glyph="' + g + '" aria-label="Meaning of glyph ' + g + '"><option value="">Meaning?</option>' +
+              MEANINGS.map(m => '<option value="' + m + '"' + (s.guess[g] === m ? " selected" : "") + ">" + m + "</option>").join("") + "</select>") + "</div>").join("") + "</div>";
+        html += '<div class="choices">' + choice("Test the hypothesis", "10 minutes. Correct meanings lock in; wrong ones are cleared.", { type: "CHECK" }, { disabled: s.budget < 10 }) + "</div>";
+      }
+      html += '<div class="choices">' + choice("Return to the ship", "Light-language understood: " + s.lang + "%. Exposure: " + Math.round(s.exposure) + "%.", { type: "LEAVE_AWAY" }, { cls: "primary" }) + "</div>";
+      return html;
+    }
+
+    case "standoff": {
+      const st = s.st;
+      const total = Object.values(st.power).reduce((a, b) => a + b, 0);
+      let html = '<p class="kicker">Bridge · above Orr</p><h2>The Gilded Oath</h2>' +
+        '<div class="timer"><span class="clock">T+' + String(st.t).padStart(2, "0") + '</span><button class="pause ' + (paused ? "" : "running") + '" id="pausebtn">' + (paused ? "Resume" : "Pause") + '</button><span class="note">Real time with pause. Space bar toggles. New facts will arrive while you act.</span></div>';
+      if (st.hold) {
+        html += '<div class="hold">' + voice("Ilsk, Mission Director", "A Charter hold stands until the Council reviews this action. You may proceed anyway; it will be recorded as a formal breach.", "alert") +
+          '<div class="row">' + choice("Respect the hold", "Stand down from firing.", { type: "RESPECT_HOLD" }) + choice("Override the hold", "Fire anyway. A formal Charter breach.", { type: "OVERRIDE_HOLD" }, { cls: "danger" }) + "</div></div>";
+      }
+      const pw = sys => '<span>' + sys + '</span><button ' + cmdAttr({ type: "POWER", sys, d: -1 }) + (st.power[sys] <= 0 ? " disabled" : "") + ' aria-label="Less power to ' + sys + '">−</button>' +
+        '<span class="pips">' + [1, 2, 3, 4, 5, 6].map(i => '<span class="pip' + (i <= st.power[sys] ? " on" : "") + '"></span>').join("") + "</span>" +
+        '<button ' + cmdAttr({ type: "POWER", sys, d: 1 }) + (st.power[sys] >= 6 || total >= 12 ? " disabled" : "") + ' aria-label="More power to ' + sys + '">+</button>';
+      html += '<div class="console">' +
+        '<div class="panel"><h4><span>Power routing</span><span>' + total + '/12</span></h4><div class="power">' + ["shields", "sensors", "comms", "tactical"].map(pw).join("") + "</div>" +
+        '<p class="note" style="margin:10px 0 0">Sensors 3+ read the wreck. Comms 4+ helps decode intercepts. Tactical 4+ allows firing.</p></div>' +
+        '<div class="panel"><h4><span>Communications</span></h4><div class="ladder">' +
+        [["courteous", "Courteous greeting"], ["purpose", "Ask his purpose"], ["claim", "Assert the Concord's survey claim"], ["accord", "Propose a written accord"]].map(([t, l]) =>
+          '<button ' + cmdAttr({ type: "HAIL", tone: t }) + (st.hails[t] || st.hold ? " disabled" : "") + ">" + l + "</button>").join("") + "</div></div>" +
+        '<div class="panel"><h4><span>Posture</span><span>escalation</span></h4><div class="ladder">' +
+        '<button class="' + (st.posture === 0 ? "active" : "") + '" disabled>Hold distance</button>' +
+        '<button class="' + (st.posture === 1 ? "active" : "") + '" ' + cmdAttr({ type: "POSTURE", level: 1 }) + (st.posture >= 1 || st.hold ? " disabled" : "") + ">Move between the Oath and the wreck</button>" +
+        '<button class="hot ' + (st.posture === 2 ? "active" : "") + '" ' + cmdAttr({ type: "POSTURE", level: 2 }) + (st.posture >= 2 || st.hold ? " disabled" : "") + ">Issue a formal warning</button>" +
+        '<button class="hot" ' + cmdAttr({ type: "POSTURE", level: 3 }) + (st.power.tactical < 4 || st.hold ? " disabled" : "") + ">Fire on the Oath's drive</button>" +
+        "</div></div></div>";
+      html += "<h3>Choose an approach" + (st.t < 15 ? " · available from T+15" : "") + '</h3><div class="row">' +
+        [["hidden", "Stay hidden, act quietly", "Keep the Charter's letter."], ["sanctioned", "Sanctioned contact", "The Council is silent; act on its intent."], ["expose", "Expose Ithren's secret", "Honest by Seliri standards."], ["accord", "Negotiate an accord", "Words that bind Hask."]].map(([ap, t, d]) => {
+          const a = approachAvailable(s, ap);
+          return choice(t, a.ok ? d : a.why, { type: "DECIDE", ap }, { disabled: !a.ok || !!st.hold });
+        }).join("") + "</div>";
+      html += '<h3>Bridge</h3><div class="feed" id="feed">' + st.events.slice().reverse().map(e =>
+        voice((e.who === "Hask" ? "Hask, Gilded Oath" : e.who) + " · T+" + String(e.t).padStart(2, "0"), e.text, e.kind === "auric" ? "auric" : e.kind)).join("") + "</div>";
+      return html;
+    }
+
+    case "execute": {
+      const opts = execOptions(s);
+      const titles = { hidden: "Stay hidden", sanctioned: "Sanctioned contact", expose: "Expose the secret", accord: "The accord", force: s.defensive ? "Under fire" : "Force" };
+      return '<p class="kicker">' + clockStr(s.clock) + ' · Execution</p><h2>' + titles[s.plan] + "</h2>" +
+        '<div class="prose"><p>The plan is set. How you carry it out decides what the Seliri, the Throne and your own crew remember.</p></div>' +
+        '<div class="choices">' + opts.map(o => choice(o.title, o.disabled ? o.why : o.text, { type: "EXEC", choice: o.id }, { disabled: o.disabled })).join("") + "</div>";
+    }
+
+    case "resolution": {
+      const e = s.ending;
+      const logText = "Captain's log. " + s.decisions.join(" ") + " Outcome: " + e.title + ".";
+      return '<p class="kicker">' + clockStr(s.clock) + ' · Resolution</p><h2>' + esc(e.title) + "</h2>" +
+        '<div class="outcome">' +
+        '<div class="line"><span>The Seliri</span><span>' + esc(e.seliri) + "</span></div>" +
+        '<div class="line"><span>The Throne</span><span>' + esc(e.auric) + "</span></div>" +
+        '<div class="line"><span>The Charter</span><span>' + esc(e.charter) + "</span></div>" +
+        '<div class="line"><span>The wreck</span><span>' + (e.wreck ? "You hold part of its data. The logs read like streams of navigation coordinates, and no one can make sense of them." : "Its data stays out of your reach.") + "</span></div>" +
+        "</div>" +
+        voice("Senior Chief Holt", e.crew) +
+        '<p class="journal">' + esc(logText) + "</p>" +
+        '<div class="choices">' + choice("Resume the survey", null, { type: "TO_TAG" }, { cls: "primary" }) + "</div>";
+    }
+
+    case "tag":
+      return '<p class="kicker">' + clockStr(s.clock + 600) + " · Bridge</p><h2>Edge of charted space</h2>" +
+        voice("Calder", "Long-range contacts at the edge of charted space. Many of them. Drive signatures I don't recognize.") +
+        voice("Oduya", "And the Hadal current just dropped out. A fraction of a second, then back. Instruments, probably. I'll log it.") +
+        '<div class="prose"><p>End of episode 1. You found ' + s.clues.length + " of 5 unexplained readings. Each path through the episode reveals different ones.</p></div>" +
+        '<div class="choices">' + choice("Play the episode again", "Start over with new standing orders.", { type: "__RESET" }, { cls: "primary" }) + "</div>";
+  }
+  return "";
+}
+
+function meter(label, sub, v, cls) {
+  return '<div class="meter"><span class="lbl">' + esc(label) + (sub ? "<small>" + esc(sub) + "</small>" : "") + '</span><span class="val">' + Math.round(v) + '</span><span class="bar ' + (cls || "") + '"><i style="width:' + clamp(v) + '%"></i></span></div>';
+}
+
+function renderSide() {
+  const s = state;
+  let html = "<section><h5>Senior staff · trust</h5>" + Object.entries(OFFICERS).map(([k, o]) => meter(last(k), o.role, s.trust[k])).join("") +
+    meter("Crew morale", "Holt", s.morale, "warm") + "</section>";
+  if (s.approach) html += "<section><h5>Selir</h5>" + meter("Exposure", s.seen ? "seen" : "unseen", s.exposure, s.exposure >= 60 ? "red" : "warm") + meter("Light-language", "decoded", s.lang) + "</section>";
+  if (s.st) html += "<section><h5>Gilded Oath</h5>" + meter("Fear of you", "", s.st.fear, "warm") + meter("Trust in you", "", s.st.atrust) + meter("Hask's standing", "face", s.st.face) + meter("Dravec's pressure", "force", s.st.dravec, "red") + "</section>";
+  html += "<section><h5>Unexplained readings</h5>" + CLUE_ORDER.map(id => s.clues.includes(id) ? '<div class="clue">' + esc(CLUES[id]) + "</div>" : '<div class="clue unfound">Not yet observed</div>').join("") + "</section>";
+  html += "<section><h5>Ship's log</h5>" + (s.log.length ? s.log.slice(-6).reverse().map(l => '<div class="logline"><time>' + clockStr(l.t) + "</time>" + esc(l.text) + "</div>").join("") : '<div class="logline">No entries yet.</div>') + "</section>";
+  html += '<section><h5>Command log</h5><div class="tools"><span class="note">' + cmds.length + ' commands recorded. The simulation rebuilds every state from them.</span><button id="replaybtn">Verify replay from the log</button><button id="resetbtn">Restart the episode</button><span class="toast">' + esc(toastMsg) + "</span></div></section>";
+  return html;
+}
+
+function renderStrip() {
+  const s = state;
+  return '<span>Ship time <b>' + clockStr(s.scene === "tag" ? s.clock + 600 : s.clock) + '</b></span><span>Scene <b>' + SCENE_NAMES[s.scene] + '</b></span><span>Readings <b>' + s.clues.length + '/5</b></span><span>Morale <b>' + s.morale + "</b></span>" + (s.charterBreach ? '<span>Charter <b style="color:var(--alarm)">breached</b></span>' : "");
+}
+
+let lastScene = null;
+function render() {
+  const feed = document.getElementById("feed");
+  const feedScroll = feed ? feed.scrollTop : 0;
+  document.getElementById("scene").innerHTML = renderScene();
+  document.getElementById("side").innerHTML = renderSide();
+  document.getElementById("strip").innerHTML = renderStrip();
+  const nf = document.getElementById("feed"); if (nf) nf.scrollTop = feedScroll;
+  if (state.scene !== lastScene) { lastScene = state.scene; window.scrollTo({ top: 0 }); drawSky(true); }
+}
+
+function reset() { state = initialState(); cmds = []; paused = true; toastMsg = ""; render(); }
+
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-cmd]");
+  if (b && !b.disabled) {
+    const c = JSON.parse(b.dataset.cmd);
+    if (c.type === "__RESET") { reset(); return; }
+    dispatch(c);
+    return;
+  }
+  if (ev.target.id === "pausebtn") { paused = !paused; render(); }
+  if (ev.target.id === "resetbtn") reset();
+  if (ev.target.id === "replaybtn") {
+    const rebuilt = replayAll(cmds);
+    const same = JSON.stringify(rebuilt) === JSON.stringify(state);
+    toastMsg = same ? "Replayed " + cmds.length + " commands. Rebuilt state matches exactly." : "Replay mismatch: the simulation is not deterministic.";
+    render();
+  }
+});
+document.addEventListener("change", ev => {
+  const g = ev.target.dataset && ev.target.dataset.glyph;
+  if (g) dispatch({ type: "GUESS", glyph: g, meaning: ev.target.value });
+});
+document.addEventListener("keydown", ev => {
+  if (ev.code === "Space" && state.scene === "standoff" && !/SELECT|BUTTON|INPUT/.test(ev.target.tagName)) {
+    ev.preventDefault(); paused = !paused; render();
+  }
+});
+setInterval(() => {
+  if (state.scene === "standoff" && !paused && state.st && !state.st.hold && !state.st.decided) dispatch({ type: "TICK" });
+}, 1000);
+
+/* Header: Selir's twilight ring and the Aether currents */
+const sky = document.getElementById("sky");
+const ctx = sky.getContext("2d");
+const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const stars = Array.from({ length: 140 }, (_, i) => ({ x: (i * 97.13) % 1, y: (i * 61.7 % 100) / 100, r: (i % 7 === 0) ? 1.4 : 0.7 }));
+let phase = 0;
+function drawSky(force) {
+  const w = sky.clientWidth, h = sky.clientHeight, dpr = window.devicePixelRatio || 1;
+  if (sky.width !== w * dpr || sky.height !== h * dpr) { sky.width = w * dpr; sky.height = h * dpr; }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#0a1120"; ctx.fillRect(0, 0, w, h);
+  for (const st of stars) { ctx.fillStyle = "rgba(220,230,245," + (0.35 + 0.4 * ((st.x * 13) % 1)) + ")"; ctx.fillRect(st.x * w, st.y * h, st.r, st.r); }
+  const tag = state.scene === "tag";
+  const flick = tag && Math.floor(phase * 2) % 5 === 0;
+  for (let k = 0; k < 4; k++) {
+    ctx.beginPath();
+    for (let x = 0; x <= w; x += 8) {
+      const y = h * (0.28 + k * 0.14) + Math.sin(x / 140 + phase + k) * 10 + Math.sin(x / 47 + k * 2) * 3;
+      x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = (flick && k === 2) ? "rgba(95,208,196,0.02)" : "rgba(95,208,196," + (0.10 + k * 0.04) + ")";
+    ctx.lineWidth = 1; ctx.stroke();
+  }
+  const cx = w - Math.min(170, w * 0.22), cy = h * 0.55, r = Math.min(70, h * 0.36);
+  const g = ctx.createLinearGradient(cx - r, cy, cx + r, cy);
+  g.addColorStop(0, "#f2d29b"); g.addColorStop(0.42, "#e5a55a"); g.addColorStop(0.5, "#6b4d6e"); g.addColorStop(0.58, "#1d2a44"); g.addColorStop(1, "#0d1424");
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip();
+  for (let i = 0; i < 9; i++) {
+    const yy = cy - r + (i + 0.5) * (2 * r / 9);
+    const pulse = 0.5 + 0.5 * Math.sin(phase * 3 + i * 1.7);
+    ctx.fillStyle = "rgba(170,240,230," + (0.25 + 0.5 * pulse) + ")";
+    ctx.beginPath(); ctx.arc(cx + 2, yy, 1.6, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+  ctx.beginPath(); ctx.arc(cx, cy, r + 3, 0, Math.PI * 2); ctx.strokeStyle = "rgba(229,165,90,0.25)"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx + r * 1.7, cy - r * 0.9, 5, 0, Math.PI * 2); ctx.fillStyle = "#8a98b0"; ctx.fill();
+  if (tag) {
+    for (let i = 0; i < 40; i++) {
+      const sx = 12 + ((i * 37) % 120), sy = 20 + ((i * 53) % (h - 40));
+      ctx.fillStyle = "rgba(229,103,92," + (0.4 + 0.5 * Math.abs(Math.sin(phase + i))) + ")";
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+  }
+}
+function loop() { phase += 0.008; drawSky(); requestAnimationFrame(loop); }
+window.addEventListener("resize", () => drawSky(true));
+
+/* Keep the player's place if the page is republished while open */
+function start(data) {
+  if (data && Array.isArray(data.cmds)) { cmds = data.cmds.slice(); state = replayAll(cmds); }
+  render();
+  if (reduced) drawSky(true); else loop();
+}
+window.claude?.hot?.snapshot?.(() => ({ cmds }));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
