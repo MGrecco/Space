@@ -13,7 +13,7 @@ public static class Callouts
     /// <summary>What an officer says about an event, or null if no one would.</summary>
     public static (string Who, string Text, Color Color)? For(World w, SimEvent e)
     {
-        var ours = e.Ship == Sandbox.Player;
+        var ours = e.Ship == Cast.Player;
         var ship = Name(w, e.Ship);
         var other = Name(w, e.Other);
         var part = PartName(w, e.Ship, e.Detail);
@@ -25,9 +25,17 @@ public static class Callouts
             EventKind.ScanStarted when ours => Say("Ilsk", $"Scanning {other}."),
             EventKind.ScanCompleted when ours => Say("Ilsk", w.BodyById(e.Other) is { } body ? body.Findings : $"Scan of {other} complete."),
             EventKind.ScanBroken when ours => Say("Ilsk", $"We've lost the scan of {other}."),
+            EventKind.Hailed when ours && Words(w, e.Detail) is { } words => Say("You", words, Ui.Ink),
+            EventKind.CrewOrdered => Say("You", Words(w, e.Detail) ?? "", Ui.Ink),
+            EventKind.Said => Say(e.Other!, e.Detail!, e.Amount > 0 ? Ui.Alarm : IsStranger(w, e.Other!) ? Ui.Twilight : Ui.Current),
+            EventKind.Reported => Say(e.Other!, $"Report: {e.Detail}. It's under MISSION."),
+            EventKind.ObjectiveChanged => Say("Objective", $"{(e.Other == "Open" ? "New" : e.Other)}: {e.Detail}.", e.Other == "Failed" ? Ui.Alarm : Ui.Ink),
+            EventKind.HoldRaised => Say(e.Other!, e.Detail!, Ui.Alarm),
+            EventKind.HoldAnswered => Say("You", e.Detail!, Ui.Ink),
             EventKind.Hailed when ours => Say("Desmet", $"Message sent to {other}."),
-            EventKind.Hailed when e.Other == Sandbox.Player => Say("Desmet", $"{ship} is hailing us."),
-            EventKind.Answered when e.Other == Sandbox.Player => Say(ship, e.Detail switch
+            EventKind.Hailed when e.Other == Cast.Player => Say("Desmet", $"{ship} is hailing us."),
+            EventKind.Answered when HasSpoken(w, e) => null,
+            EventKind.Answered when e.Other == Cast.Player => Say(ship, e.Detail switch
             {
                 "Accepted" => "Agrees.", "Refused" => "Refuses.", _ => "Acknowledges."
             }, Ui.Twilight),
@@ -73,6 +81,17 @@ public static class Callouts
 
         static (string, string, Color)? Say(string who, string text, Color? color = null) => (who, text, color ?? Ui.Current);
     }
+
+    /// <summary>The words of something the mission lets the player say or order.</summary>
+    private static string? Words(World w, string? topic) => w.Mission?.Mission.Topics?.FirstOrDefault(t => t.Id == topic)?.Words + "." is { Length: > 1 } words ? words : null;
+
+    /// <summary>True for the captains of other ships and their seconds.</summary>
+    private static bool IsStranger(World w, string who) => w.Mission?.Mission.Ships.Any(s =>
+        s.Id != w.Mission.Mission.Player && s.Captain is { } c && (c.Name.Contains(who) || c.Second?.Name.Contains(who) == true)) == true;
+
+    /// <summary>True if the mission has given the ship's answer in words already.</summary>
+    private static bool HasSpoken(World w, SimEvent e) => e.Detail == "Heard" && w.FindShip(e.Ship)?.Captain is { } captain
+        && w.Events.Reverse().TakeWhile(x => x.Tick > e.Tick - 4 * World.TicksPerSecond).Any(x => x.Kind == EventKind.Said && captain.Name.Contains(x.Other!));
 
     private static string Near(string part) => part == "" ? "" : $", making for the {part.ToLowerInvariant()}";
 

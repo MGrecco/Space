@@ -63,7 +63,7 @@ public partial class ShipView : Node3D
         chance = new Random(ship.Spec.Name.Length * 31);
         scale = (float)ship.Spec.RadiusInMeters / ShipLoader.Reach / SpaceView.MetersPerUnit;
         look = ship.Spec.Look ?? new();
-        (pieces, hull) = ShipLoader.Load(Sandbox.PackageOf(ship.Id));
+        (pieces, hull) = ShipLoader.Load(Cast.PackageOf(ship.Id));
         model = new Node3D { Name = "Model", Scale = Vector3.One * scale };
         AddChild(model);
         foreach (var piece in pieces.Values)

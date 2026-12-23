@@ -23,7 +23,8 @@ dotnet test --project tests/Core.Tests/Core.Tests.csproj
 ```
 
 To run the game, open `game/project.godot` in Godot and press Play. You command
-the *Meridian* on a practice range with the *Gilded Oath*, a moon and a wreck.
+the *Meridian*. Choose a mission, or the practice range, on the opening screen.
+`docs/MISSION-FORMAT.md` explains how to write a mission of your own.
 
 Everything is on the command deck at the bottom: press a tile to give an order,
 and it stays lit while the order stands. Press or drag the upright scales to set

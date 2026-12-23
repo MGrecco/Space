@@ -65,7 +65,7 @@ internal static class Comms
         StanceOf(w, captain, actor.Id).Take(gesture, values.TryGetValue(gesture, out var shift) ? shift : default);
     }
 
-    private static Stance StanceOf(World w, Ship captain, string other)
+    internal static Stance StanceOf(World w, Ship captain, string other)
     {
         if (!captain.stances.TryGetValue(other, out var stance))
             captain.stances[other] = stance = new Stance(w.factions[captain.Faction].FirstStance);

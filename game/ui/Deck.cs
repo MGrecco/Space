@@ -24,7 +24,7 @@ public partial class Deck : Control
     private Vec3 heading;
 
     private World World => session.World;
-    private Ship Us => World.FindShip(Sandbox.Player)!;
+    private Ship Us => World.FindShip(Cast.Player)!;
     private Ship? TargetShip => World.FindShip(Us.Target);
 
     public Deck(Session session, Action<ICommand> send, SpaceView space, Drawers drawers, Action nextTarget)

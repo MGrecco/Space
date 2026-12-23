@@ -83,9 +83,20 @@ public static class Collisions
 
     /// <summary>Turns a heading away from anything that would be hit. People at the
     /// helm do this by themselves; it is only left out when steering by hand.</summary>
+    private static bool StopsShortOf(World w, Ship ship, Body body)
+    {
+        // A ship on its way to stop near something will not reach what lies behind it.
+        if (ship.Maneuver is not { Kind: ManeuverKind.Intercept, Distance: > 0 } m || w.Find(m.Target) is not { } target) return false;
+        var back = ship.Position - target.Position;
+        if (back.Length <= m.Distance) return false;
+        var (stop, way) = (target.Position + back.Direction() * m.Distance, back.Direction());
+        var nearest = stop + way * Math.Clamp((body.Position - stop).Dot(way), 0, back.Length - m.Distance);
+        return nearest.DistanceTo(body.Position) > body.Radius + ship.Radius * 2;
+    }
+
     internal static Vec3 Clear(World w, Ship ship, Vec3 heading)
     {
-        foreach (var body in w.bodies) heading = Around(body, Vec3.Zero, heading);
+        foreach (var body in w.bodies) if (!StopsShortOf(w, ship, body)) heading = Around(body, Vec3.Zero, heading);
         foreach (var other in w.ships) if (other != ship && !other.Destroyed) heading = Around(other, other.Velocity, heading);
         return heading;
 

@@ -135,6 +135,7 @@ public partial class Sounds : Node
             case EventKind.Collided: Play("crash", near, 1, 800); break;
             case EventKind.Boarded: Play("strike-team", 1); break;
             case EventKind.Hailed or EventKind.Answered or EventKind.Surrendered when ours || e.Other == us.Id || e.Kind == EventKind.Surrendered: Play("message", 1, 1, 600); break;
+            case EventKind.Said or EventKind.HoldRaised or EventKind.Reported: Play("message", 0.8f, 1, 900); break;
             case EventKind.ScanStarted when ours: Play("scan"); break;
             case EventKind.ScanCompleted when ours: Play("done", 1, 1, 600); break;
             case EventKind.DrillDone when ours: Play("engines-surge"); break;

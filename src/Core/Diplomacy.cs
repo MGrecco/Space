@@ -10,11 +10,12 @@ namespace FirstLight.Core;
 public enum Gesture { Courtesy, Question, Request, Offer, Warning, Demand, ShieldsRaised, WeaponsLocked, Attack }
 
 /// <summary>Something particular a mission lets the player say to one ship: its
-/// words, and the tone it is taken in.</summary>
+/// words, and the tone it is taken in. With an empty Ship it is an order to the
+/// player's own crew.</summary>
 public sealed record Topic(string Id, string Ship, string Words, Gesture Tone);
 
 /// <summary>How a gesture changes a captain's stance.</summary>
-public readonly record struct Shift(int Fear, int Trust, int Standing);
+public readonly record struct Shift(int Fear = 0, int Trust = 0, int Standing = 0);
 
 /// <summary>
 /// A people and what they value: how each gesture lands with them, and how much
@@ -42,6 +43,9 @@ public sealed class Stance
     /// <summary>How often each gesture has been made. Repeating one halves its
     /// effect each time.</summary>
     public IReadOnlyDictionary<Gesture, int> Seen => seen;
+
+    internal void Move(StanceChange by) =>
+        (Fear, Trust, Standing) = (Math.Clamp(Fear + by.Fear, 0, 100), Math.Clamp(Trust + by.Trust, 0, 100), Math.Clamp(Standing + by.Standing, 0, 100));
 
     internal void Take(Gesture gesture, Shift shift)
     {

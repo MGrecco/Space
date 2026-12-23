@@ -2,39 +2,16 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-using System.Text.Json;
-using System.Text.Json.Serialization;
-
 namespace FirstLight.Core;
 
 /// <summary>Reads ship.json files and says exactly what is wrong with a bad one.</summary>
 public static class ShipFile
 {
-    internal static readonly JsonSerializerOptions Json = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-        RespectRequiredConstructorParameters = true,
-        RespectNullableAnnotations = true,
-        ReadCommentHandling = JsonCommentHandling.Skip,
-        AllowTrailingCommas = true,
-    };
-
     /// <summary>Reads a ship from the text of a ship.json file. The name is used
     /// in error messages.</summary>
     public static ShipSpec Read(string text, string fileName = "ship.json")
     {
-        ShipSpec ship;
-        try
-        {
-            ship = JsonSerializer.Deserialize<ShipSpec>(text, Json) ?? throw new JsonException("the file is empty");
-        }
-        catch (JsonException e)
-        {
-            var place = e.LineNumber is { } line ? $", line {line + 1}" : "";
-            throw new ContentException(fileName + place, [e.Message]);
-        }
+        var ship = ContentFile.Read<ShipSpec>(text, fileName);
         var problems = Check(ship);
         return problems.Count == 0 ? ship : throw new ContentException(fileName, problems);
     }

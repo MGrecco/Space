@@ -17,6 +17,10 @@ namespace FirstLight.Core;
 [JsonDerivedType(typeof(AddBody), "addBody")]
 [JsonDerivedType(typeof(AddTopic), "addTopic")]
 [JsonDerivedType(typeof(RemoveTopic), "removeTopic")]
+[JsonDerivedType(typeof(StartMission), "startMission")]
+[JsonDerivedType(typeof(TakeCommand), "takeCommand")]
+[JsonDerivedType(typeof(OrderCrew), "orderCrew")]
+[JsonDerivedType(typeof(AnswerHold), "answerHold")]
 [JsonDerivedType(typeof(Tick), "tick")]
 [JsonDerivedType(typeof(SetCourse), "setCourse")]
 [JsonDerivedType(typeof(SetManeuver), "setManeuver")]
@@ -54,6 +58,14 @@ public sealed record AddBody(string Id, string Name, Vec3 Position, double Radiu
 public sealed record AddTopic(Topic Topic) : ICommand;
 
 public sealed record RemoveTopic(string Id) : ICommand;
+
+/// <summary>Sets up a whole mission. The ships it uses, by package, and the captain's
+/// standing orders come with it, so that a recorded game needs nothing else.</summary>
+public sealed record StartMission(
+    Mission Mission, IReadOnlyDictionary<string, ShipSpec> Packages, IReadOnlyDictionary<string, string>? StandingOrders = null) : ICommand;
+
+/// <summary>Puts the player in command of a ship.</summary>
+public sealed record TakeCommand(string Ship) : IShipCommand;
 
 /// <summary>Moves time on by one step. Nothing else does.</summary>
 public sealed record Tick : ICommand;
@@ -113,6 +125,12 @@ public sealed record Scan(string Ship, string Target) : IShipCommand;
 /// <summary>Speaks to a ship in a tone, or about a topic, which sets the tone.</summary>
 public sealed record Hail(string Ship, string Target, Gesture Tone, string? Topic = null) : IShipCommand;
 
+/// <summary>Gives the crew an order that the mission offers, by its topic.</summary>
+public sealed record OrderCrew(string Ship, string Topic) : IShipCommand;
+
+/// <summary>Answers an officer who has stopped an attack: stand down, or go ahead.</summary>
+public sealed record AnswerHold(string Ship, bool GoAhead) : IShipCommand;
+
 /// <summary>Gives up. Only a ship with no way left to defend itself can. It
 /// stops, lowers its shields and takes no more orders.</summary>
 public sealed record Surrender(string Ship) : IShipCommand;
@@ -124,7 +142,8 @@ public enum PowerSystem { Engines, Shields, Sensors, Weapons }
 
 public enum ManeuverKind { FullStop, Course, Helm, Intercept, Follow, KeepDistance, Orbit, Skirmish, Evade, Ram }
 
-public enum OrderKind { Hold, Approach, Orbit, Attack, Flee, Hail }
+public enum OrderKind { Hold, Approach, Orbit, Attack, Flee, Hail, Leave }
 
-/// <summary>What a self-flying ship is trying to do. Tone is used by Hail.</summary>
+/// <summary>What a self-flying ship is trying to do. Tone is used by Hail.
+/// Leave goes away from the target in peace; Flee runs from it behind shields.</summary>
 public sealed record Order(OrderKind Kind, string? Target = null, double Distance = 0, Gesture Tone = Gesture.Courtesy);

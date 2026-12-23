@@ -16,18 +16,22 @@ public static class ShipLoader
 {
     /// <summary>Where packages are looked for: a folder named with --content=, the
     /// player's own folder, and the game's.</summary>
-    public static IReadOnlyList<string> Folders()
+    public static IReadOnlyList<string> Folders() => Folders("packages", "--content=");
+
+    /// <summary>Where mission files are looked for.</summary>
+    public static IReadOnlyList<string> MissionFolders() => Folders("missions", "--missions=");
+
+    private static List<string> Folders(string kind, string option)
     {
-        const string option = "--content=";
         var folders = OS.GetCmdlineUserArgs().Where(a => a.StartsWith(option)).Select(a => a[option.Length..]).ToList();
-        folders.Add(OS.GetUserDataDir().PathJoin("packages"));
+        folders.Add(OS.GetUserDataDir().PathJoin(kind));
         if (OS.HasFeature("editor"))
         {
             var project = ProjectSettings.GlobalizePath("res://").PathJoin("..");
-            folders.Add(Path.GetFullPath(project.PathJoin("content/packages")));
-            folders.Add(Path.GetFullPath(project.PathJoin("local-test-models")));
+            folders.Add(Path.GetFullPath(project.PathJoin($"content/{kind}")));
+            if (kind == "packages") folders.Add(Path.GetFullPath(project.PathJoin("local-test-models")));
         }
-        else folders.Add(OS.GetExecutablePath().GetBaseDir().PathJoin("content/packages"));
+        else folders.Add(OS.GetExecutablePath().GetBaseDir().PathJoin($"content/{kind}"));
         return folders;
     }
 

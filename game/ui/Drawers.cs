@@ -21,7 +21,7 @@ public partial class Drawers : Control
     private readonly VBoxContainer tabs = Ui.Column(5);
 
     private World World => session.World;
-    private Ship Us => World.FindShip(Sandbox.Player)!;
+    private Ship Us => World.FindShip(Cast.Player)!;
     private Ship? TargetShip => World.FindShip(Us.Target);
 
     /// <summary>The name of the open drawer, or empty.</summary>
@@ -38,7 +38,8 @@ public partial class Drawers : Control
         Add("REPAIRS", "U", Repairs());
         Add("FINDINGS", "J", Findings());
         Add("LOG", "P", Ui.Scroll(log));
-        Add("PRACTICE", "0", Practice(restart));
+        if (World.Mission is null) Add("PRACTICE", "0", Practice(restart));
+        else Add("MISSION", "0", Mission(World.Mission));
 
         void Add(string name, string key, Control content)
         {
@@ -114,6 +115,8 @@ public partial class Drawers : Control
             else if (!them.Stances.TryGetValue(Us.Id, out var view)) stance.AddChild(Ui.Text("They have formed no view of us yet.", Ui.Dim, 13));
             else
             {
+                // The escalation ladder: how far we have gone against them.
+                stance.AddChild(Ui.Row(4, [.. Ladder.Select(step => { var rung = Ui.Small(step.Words, Missions.EscalationWith(World, them.Id) >= step.Is ? step.Is >= Escalation.Threat ? Ui.Alarm : Ui.Current : Ui.Line); rung.SizeFlagsHorizontal = SizeFlags.ExpandFill; return (Control)rung; })]));
                 if (them.Captain is { } captain) stance.AddChild(Ui.Text($"Captain {captain.Name}{(captain.Second is { } second ? $". Second in command: {second.Name}" : "")}", size: 14));
                 stance.AddChild(Ui.Meter("Fear of us", "", view.Fear, Ui.Alarm));
                 stance.AddChild(Ui.Meter("Trust in us", "", view.Trust, Ui.Current));
@@ -127,6 +130,37 @@ public partial class Drawers : Control
         column.AddChild(stance);
         column.AddChild(surrender);
         return column;
+    }
+
+    private static readonly (Escalation Is, string Words)[] Ladder = [(Escalation.Talk, "TALK"), (Escalation.ShieldsUp, "SHIELDS UP"), (Escalation.Threat, "THREAT"), (Escalation.Force, "FORCE")];
+
+    /// <summary>What we are here to do, what the crew can be told to do about it, and
+    /// what they have found out.</summary>
+    private Control Mission(MissionState mission)
+    {
+        var (goals, orders, reports) = (Ui.Column(4), Ui.Column(6), Ui.Column(10));
+        var shown = "";
+        updates.Add(() =>
+        {
+            var crew = World.Topics.Where(t => t.Ship == "").ToList();
+            var now = string.Join("|", mission.Objectives.Select(o => o.Value.ToString()).Concat(crew.Select(t => t.Id)).Append($"{mission.Reports.Count}"));
+            if (now == shown) return;
+            shown = now;
+            Ui.Clear(goals);
+            foreach (var goal in mission.Mission.Objectives ?? [])
+            {
+                var state = mission.Objectives[goal.Id];
+                if (state == ObjectiveState.Hidden) continue;
+                var color = state == ObjectiveState.Failed ? Ui.Alarm : state == ObjectiveState.Done ? Ui.Current : Ui.Ink;
+                goals.AddChild(Ui.Row(8, Ui.Inline(Ui.Small(state.ToString().ToUpperInvariant().PadRight(6), color)), Ui.Text(goal.Text, color, 14)));
+            }
+            Ui.Clear(orders);
+            if (crew.Count == 0) orders.AddChild(Ui.Text("None for now.", Ui.Dim, 13));
+            foreach (var topic in crew) orders.AddChild(new Tile(topic.Words.ToUpperInvariant(), Ui.Current, () => send(new OrderCrew(Us.Id, topic.Id)), height: 40));
+            Ui.Clear(reports);
+            foreach (var report in mission.Reports.Reverse()) reports.AddChild(Ui.Column(2, Ui.Strong(report.Title, size: 15), Ui.Voice(report.Who, report.Text, Ui.Current, 14)));
+        });
+        return Ui.Scroll(Ui.Column(12, Ui.Section("Objectives"), goals, Ui.Section("Orders to the crew"), orders, Ui.Section("Reports"), reports));
     }
 
     private Control Repairs()

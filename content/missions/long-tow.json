@@ -1,0 +1,73 @@
+{
+  // A short rescue without a shot fired. It shows tractor beams and time limits.
+  "id": "long-tow",
+  "title": "The Long Tow",
+  "author": "First Light project",
+  "summary": "A Throne ship lies dead above the moon with her power plant failing. Her captain would rather die than ask.",
+  "player": "meridian",
+  "briefing": [
+    { "who": "Calder", "text": "The Patient Hand. Engines gone, shields gone, and her plant is running away. She'll go up in about five minutes." },
+    { "who": "Oduya", "text": "There's old ordnance in that wreck beside her. If she blows there, it all does. Get her twelve kilometers clear and her crew can vent the plant safely." },
+    { "who": "Vance", "text": "It is a Throne ship. They have to let us. Talk to the captain first, or our tractor beam is an attack." }
+  ],
+  "factions": [
+    { "id": "concord", "name": "The Concord", "firstStance": { "trust": 40 }, "values": {} },
+    { "id": "throne", "name": "The Throne", "firstStance": { "fear": 25, "trust": 30, "standing": 40 }, "weaponColor": "#b366ff", "trustToAccept": 40,
+      "values": { "courtesy": { "trust": 8, "standing": 5 }, "question": { "trust": 6 }, "offer": { "trust": 3 }, "demand": { "fear": 8, "trust": -10 }, "warning": { "fear": 10, "trust": -5 }, "weaponsLocked": { "trust": -10 }, "attack": { "fear": 30, "trust": -40 } } }
+  ],
+  "bodies": [
+    { "id": "orr", "name": "Orr", "position": [-30761, -26776, -42332], "radius": 45000, "findings": "A small grey moon. No air, no water." },
+    { "id": "wreck", "name": "Wreck", "position": [-6000, -2500, -9000], "radius": 350, "findings": "A freighter, long dead. Her holds are full of old ordnance." }
+  ],
+  "ships": [
+    { "id": "meridian", "package": "meridian", "faction": "concord", "position": [0, 0, 6000], "heading": [-0.4, -0.1, -1] },
+    { "id": "hand", "package": "gilded-oath", "name": "Patient Hand", "faction": "throne", "near": "wreck", "position": [1500, 300, 1500], "heading": [1, 0, 0.3],
+      "hull": 0.5, "out": ["drive-port", "drive-starboard"],
+      "order": { "kind": "hold" },
+      "captain": { "name": "Ysolde Marrek", "resolve": 25, "pride": 30, "care": 90 } }
+  ],
+  "objectives": [
+    { "id": "leave", "text": "Persuade the captain of the Patient Hand to accept a tow" },
+    { "id": "tow", "text": "Tow her twelve kilometers from the wreck", "hidden": true }
+  ],
+  "topics": [
+    { "id": "offer-tow", "to": "hand", "tone": "offer", "words": "Offer a tow", "again": true, "when": { "not": { "fired": "agreed" } } }
+  ],
+  "triggers": [
+    { "id": "start", "when": {}, "do": [
+      { "after": 3, "say": { "who": "Desmet", "text": "She's not calling for help. Greet her, ask how they are. Then offer the tow." } }
+    ] },
+    { "id": "greeted", "when": { "hailed": { "to": "hand", "tone": "courtesy" } }, "do": [ { "after": 2, "say": { "who": "Marrek", "text": "A Concord ship. You find us at a disadvantage, Captain." } } ] },
+    { "id": "asked", "when": { "hailed": { "to": "hand", "tone": "question" } }, "do": [ { "after": 2, "say": { "who": "Marrek", "text": "Two hundred and ninety souls, and a plant I cannot shut down. Since you ask." } } ] },
+    { "id": "agreed", "when": { "said": "offer-tow", "stance": { "of": "hand", "trust": { "atLeast": 40 } } }, "do": [
+      { "objectives": { "leave": "done", "tow": "open" } },
+      { "tow": { "ship": "hand", "by": "player" } },
+      { "after": 2, "say": { "who": "Marrek", "text": "My pride is not worth their lives. Take us in tow, Captain. Quickly." } },
+      { "after": 6, "say": { "who": "Vance", "text": "Intercept her, put the tractor beam on, then steer away from the wreck. Gently, or we'll lose her." } }
+    ] },
+    { "id": "not-yet", "every": 4, "when": { "said": "offer-tow", "not": { "fired": "agreed" } }, "do": [ { "after": 2, "say": { "who": "Marrek", "text": "The Throne does not take charity from strangers." } } ] },
+    { "id": "one-minute", "when": { "after": 300 }, "do": [ { "say": { "who": "Oduya", "text": "One minute, Captain. After that I'd want to be somewhere else.", "alarm": true } } ] },
+    { "id": "clear", "when": { "distance": { "from": "hand", "to": "wreck", "over": 12000 }, "fired": "agreed" }, "do": [
+      { "objectives": { "tow": "done" } },
+      { "say": { "who": "Marrek", "text": "We are venting. ... It is done. We will remember the name of your ship, Captain." } },
+      { "after": 7, "end": "clear" }
+    ] },
+    { "id": "too-late", "when": { "after": 360, "not": { "fired": "clear" } }, "do": [ { "objectives": { "tow": "failed", "leave": "failed" } }, { "end": "too-late" } ] },
+    { "id": "attacked", "when": { "attacked": { "ship": "hand", "by": "player" }, "not": { "fired": "clear" } }, "do": [ { "say": { "who": "Marrek", "text": "You would fire on us now?", "alarm": true } }, { "after": 5, "end": "shame" } ] },
+    { "id": "lost", "when": { "ship": { "id": "player", "destroyed": true } }, "do": [ { "after": 5, "end": "too-late" } ] }
+  ],
+  "endings": [
+    { "id": "clear", "title": "A Debt of Honor", "lines": [
+      { "about": "The Patient Hand", "text": "All two hundred and ninety come home. In the Outer Marches they tell it quietly, and they tell it often." },
+      { "about": "The Throne", "text": "Says nothing officially. Auric debts are paid." }
+    ] },
+    { "id": "too-late", "title": "Two Suns over Orr", "lines": [
+      { "about": "The Patient Hand", "text": "The plant went before she was clear, and the wreck went with it." },
+      { "about": "The Throne", "text": "Asks what a Concord ship was doing beside her when she died." }
+    ] },
+    { "id": "shame", "title": "On the Helpless", "lines": [
+      { "about": "The Patient Hand", "text": "She had no engines and no shields, and you fired on her." },
+      { "about": "The Concord", "text": "Relieves you of command. The inquiry is short." }
+    ] }
+  ]
+}

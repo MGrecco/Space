@@ -2,8 +2,6 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-using System.Text.Json;
-
 namespace FirstLight.Core;
 
 /// <summary>What a content package says about itself, in package.json.</summary>
@@ -51,11 +49,6 @@ public sealed record ShipPackage(PackageInfo Info, ShipSpec Ship, string ModelPa
     private static PackageInfo ReadInfo(string folder)
     {
         var file = $"{Path.GetFileName(folder)}/package.json";
-        try
-        {
-            return JsonSerializer.Deserialize<PackageInfo>(File.ReadAllText(Path.Combine(folder, "package.json")), ShipFile.Json)
-                ?? throw new ContentException(file, ["the file is empty"]);
-        }
-        catch (JsonException e) { throw new ContentException(file, [e.Message]); }
+        return ContentFile.Read<PackageInfo>(File.ReadAllText(Path.Combine(folder, "package.json")), file);
     }
 }

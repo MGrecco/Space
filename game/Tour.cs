@@ -66,6 +66,18 @@ public partial class Tour : Node
             "until:open", "press:SEND TEAM", "real:0.9", "see:pods", "press:BEAM SETTING", "until:fight", "real:0.3", "see:disabling", "press:BEAM SETTING", "until:fight", "real:0.3", "see:at-crew", "press:BEAM SETTING",
             "until:captured", "see:captured", "target:other", "press:HAIL", "see:orders", "press:TAKE COMMAND", "real:0.5", "check:in command", "steer:90", "run:15", "see:prize",
         ],
+        // These start on the opening screen.
+        ["mission"] =
+        [
+            "see:missions", "press:BROKEN.JSON HAS MISTAKES", "see:mistakes", "press:THE LONG TOW", "see:tow-briefing", "press:FIRST LIGHT", "press:RAISE SHIELDS FIRST", "see:briefing", "press:HAIL FIRST", "press:BEGIN", "real:0.5", "run:12", "target:wreck", "press:SCAN", "run:9", "until:trigger scanned",
+            "until:trigger greeting", "real:0.4", "see:greeting", "target:oath", "press:HAIL", "press:GREET", "run:4", "see:courtesy", "press:MISSION", "until:trigger light", "press:DESMET: LISTEN TO THE LIGHT FROM ITHREN", "set:SENS=125",
+            "press:HAIL", "press:OFFER TERMS", "run:4", "until:trigger terms", "run:5", "see:terms", "press:MISSION", "see:mission", "press:BEAMS", "run:1", "see:hold", "press:RESPECT THE HOLD", "run:1",
+            "press:HAIL", "press:LEAVE NOW, AND HAVE OUR SCANS LATER", "until:mission over", "real:0.5", "see:ending", "press:PLAY AGAIN", "real:0.5", "check:restarted", "press:MISSIONS", "real:0.5", "press:PRACTICE RANGE", "press:BEGIN", "real:0.5", "press:PRACTICE",
+        ],
+        ["mission-fight"] =
+        [
+            "press:FIRST LIGHT", "press:BEGIN", "real:0.5", "until:trigger at-the-wreck", "target:oath", "press:SHIELDS", "press:SKIRMISH", "press:BEAMS", "run:1", "press:OVERRIDE IT. FIRE.", "press:TORPEDOES", "until:fight", "real:0.5", "see:fight", "until:mission over", "real:0.5", "see:ending", "press:STAY HERE",
+        ],
         ["engines"] =
         [
             "press:NEXT", "press:INTERCEPT", "run:12", "see:chase", "portrait:player 0.45,0.35,0.95", "see:stern", "portrait:player 0.9,0.2,0.4", "see:side", "portrait:player 0,0.05,1.1", "see:astern",
@@ -105,8 +117,12 @@ public partial class Tour : Node
     private Tour(Main main, string name, string? shots) => (this.main, this.name, this.shots) = (main, name, shots);
 
     private World World => main.Session.World;
-    private Ship Us => World.FindShip(Sandbox.Player)!;
-    private Ship Them => World.FindShip(Sandbox.Other)!;
+    private Ship Us => World.FindShip(Cast.Player)!;
+    private Ship Them => World.FindShip(Sandbox.Other) ?? World.Ships.First(s => s != Us);
+
+    /// <summary>Most tours are of the practice range. Those of missions start on the
+    /// opening screen, as the game does.</summary>
+    public static bool StartsInPractice => OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--tour=") && !a.StartsWith("--tour=mission"));
 
     public static void StartIfAsked(Main main)
     {
@@ -152,7 +168,7 @@ public partial class Tour : Node
                 }
             }
             foreach (var taken in World.Ships.Where(s => s.Captor is not null)) GD.Print($"Tour {name}: {taken.Id} was taken by {taken.Captor}");
-        GD.Print($"Tour {name}: {Sounds.Played} sounds played");
+            GD.Print($"Tour {name}: {Sounds.Played} sounds played");
             GD.Print($"Tour {name}: done, {World.Seconds:0} s simulated, {main.Session.Commands.Count} commands");
             var same = Session.Replay(main.Session.Commands).DescribeWorld() == main.Session.DescribeWorld();
             GD.Print($"Tour {name}: replay {(same ? "matches" : "DIFFERS")}");
@@ -191,6 +207,8 @@ public partial class Tour : Node
 
     private bool Reached(string what) => what switch
     {
+        _ when what.StartsWith("trigger ") => World.Mission!.Fired.ContainsKey(what[8..]),
+        "mission over" => World.Mission!.Ending is not null,
         "fight" => Us.Weapons.Any(w => w.FiringAt is not null),
         "struck" => Them.Weapons.Any(w => w.FiringAt is not null),
         "danger" => Collisions.Ahead(World, Us) is { Seconds: < 4 },
@@ -218,7 +236,7 @@ public partial class Tour : Node
 
     private string State() => string.Join("; ", World.Ships.Select(s => $"{s.Id}: hull {s.Hull:0}, {s.Maneuver.Kind}, {s.Velocity.Length:0} m/s, order {s.Order?.Kind}, target {s.Target}, "
         + $"firing {string.Join("+", s.Firing)}, weapons {string.Join("+", s.Weapons.Select(w => World.StateOf(s, w)))}, out {string.Join("+", s.Parts.Where(p => !p.Works).Select(p => p.Id))}"))
-        + $"; apart {Us.Position.DistanceTo(Them.Position):0} m; at {World.Seconds:0} s";
+        + $"; at {World.Seconds:0} s";
 
     private bool Over => World.Events.Any(e => e.Kind == EventKind.Escaped) || Us.Destroyed || Them.Destroyed || Us.Surrendered || Them.Surrendered || World.Ships.Any(s => s.Captor is not null);
 

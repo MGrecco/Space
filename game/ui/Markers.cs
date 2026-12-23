@@ -22,7 +22,7 @@ public partial class Markers(SpaceView space, World world) : Control
 
     private IEnumerable<ISpaceObject> Contacts()
     {
-        var us = world.FindShip(Sandbox.Player)!;
+        var us = world.FindShip(Cast.Player)!;
         return us.Contacts.Where(c => c.InRange).Select(c => world.Find(c.Id)).OfType<ISpaceObject>();
     }
 
@@ -31,7 +31,7 @@ public partial class Markers(SpaceView space, World world) : Control
 
     public override void _Draw()
     {
-        var us = world.FindShip(Sandbox.Player)!;
+        var us = world.FindShip(Cast.Player)!;
         if (us.Destroyed) return;
         var font = ThemeDB.FallbackFont;
         foreach (var thing in Contacts())

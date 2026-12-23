@@ -39,7 +39,7 @@ public partial class SpaceView : Node3D
 
     /// <summary>True while the camera is holding a target in view.</summary>
     public bool Tracking => Mode == CameraMode.Locked && Watched is not null;
-    private Vector3? Watched => PlaceOf(world.FindShip(Sandbox.Player)!.Target);
+    private Vector3? Watched => PlaceOf(world.FindShip(Cast.Player)!.Target);
     public Camera3D Camera => camera;
 
     /// <summary>A click on the view that was not a drag.</summary>
@@ -85,9 +85,14 @@ public partial class SpaceView : Node3D
         sky.AddChild(Ball("res://space/selir.gdshader", 2100, selir));
         sky.AddChild(Ball("res://space/air.gdshader", 2100 * 1.035f, selir));
         foreach (var body in world.Bodies) AddBody(body);
-        foreach (var ship in world.Ships) colors[ship.Id] = world.Factions[ship.Faction].WeaponColor;
-        foreach (var ship in world.Ships) AddChild(ships[ship.Id] = new ShipView(ship, world.Factions[ship.Faction].WeaponColor));
+        foreach (var ship in world.Ships) Add(ship);
         AddDust();
+    }
+
+    private void Add(Ship ship)
+    {
+        colors[ship.Id] = world.Factions[ship.Faction].WeaponColor;
+        AddChild(ships[ship.Id] = new ShipView(ship, colors[ship.Id]));
     }
 
     public Vector3? PlaceOf(string? id) =>
@@ -122,6 +127,7 @@ public partial class SpaceView : Node3D
 
     private void Show(SimEvent e)
     {
+        if (e.Kind == EventKind.ShipArrived && !ships.ContainsKey(e.Ship)) Add(world.FindShip(e.Ship)!);
         if (!ships.TryGetValue(e.Ship, out var ship)) return;
         switch (e.Kind)
         {
@@ -132,7 +138,7 @@ public partial class SpaceView : Node3D
             case EventKind.Collided:
                 ship.AttackedFrom(PlaceOf(e.Other) ?? Vector3.Zero);
                 ship.Crash(PlaceOf(e.Other) ?? Vector3.Zero, Mathf.Clamp((float)e.Amount / 700, 0.1f, 1.5f));
-                if (e.Ship == Sandbox.Player) shake = Mathf.Clamp((float)e.Amount / 300, 0.2f, 1.6f);
+                if (e.Ship == Cast.Player) shake = Mathf.Clamp((float)e.Amount / 300, 0.2f, 1.6f);
                 break;
             case EventKind.Boarded when ships.TryGetValue(e.Other ?? "", out var sender): AddChild(new StrikePods(sender, ship)); break;
         }
@@ -198,8 +204,8 @@ public partial class SpaceView : Node3D
             sky.Position = camera.Position;
             return;
         }
-        var own = ships[Sandbox.Player];
-        var size = (float)world.FindShip(Sandbox.Player)!.Radius / MetersPerUnit;
+        var own = ships[Cast.Player];
+        var size = (float)world.FindShip(Cast.Player)!.Radius / MetersPerUnit;
         var distance = size * 3.3f * zoom;
         sinceDrag += dt;
         if (Tracking && Watched is { } foe && foe.DistanceTo(own.Position) > 0.5f)
@@ -235,7 +241,7 @@ public partial class SpaceView : Node3D
     /// <summary>Goes back to holding the target when a new one is chosen.</summary>
     public void Track()
     {
-        var target = world.FindShip(Sandbox.Player)!.Target;
+        var target = world.FindShip(Cast.Player)!.Target;
         if (target is not null && target != lastTarget && Mode == CameraMode.Chase) Mode = CameraMode.Locked;
         lastTarget = target;
     }

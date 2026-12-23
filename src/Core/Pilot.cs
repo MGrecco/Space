@@ -44,6 +44,7 @@ internal static class Pilot
                 Raise();
                 Fly(new(ManeuverKind.Evade, Target: target.Id));
                 break;
+            case OrderKind.Leave: Fly(new(ManeuverKind.Course, (ship.Position - target.Position).Direction(Vec3.Ahead), 0.7)); break;
             case OrderKind.Hail:
                 if (ship.OrderDone) break;
                 ship.OrderDone = true;

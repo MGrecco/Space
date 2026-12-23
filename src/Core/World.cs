@@ -12,7 +12,8 @@ public enum EventKind
     Hailed, Answered, WeaponFired, ShieldHit, ShieldDown, HullHit, PartDisabled, PartDestroyed, PartRepaired,
     PowerShort, SectionLost, ShipDestroyed, Surrendered, BrokeOff, Escaped,
     Wavering, Mutiny, Boarded, BoardersLost, Captured, DrillDone, Shaken,
-    CollisionAhead, Collided, Ramming
+    CollisionAhead, Collided, Ramming,
+    Said, Reported, CrewOrdered, ObjectiveChanged, HoldRaised, HoldAnswered, MissionEnded
 }
 
 /// <summary>Something that happened, for callouts, logs and mission triggers.
@@ -39,6 +40,12 @@ public sealed class World
 
     public int Time { get; internal set; }
     [JsonIgnore] public double Seconds => Time * Step;
+
+    /// <summary>The ship the player commands, if there is a player.</summary>
+    public string? Player { get; internal set; }
+
+    /// <summary>The mission being played, if there is one.</summary>
+    public MissionState? Mission { get; internal set; }
 
     public IReadOnlyDictionary<string, Faction> Factions => factions;
     public IReadOnlyList<Ship> Ships => ships;

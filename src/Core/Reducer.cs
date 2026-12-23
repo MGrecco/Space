@@ -22,9 +22,13 @@ internal static class Reducer
                 w.topics.RemoveAll(t => t.Id == c.Topic.Id);
                 w.topics.Add(c.Topic);
                 break;
+            case StartMission c:
+                if (Missions.Start(w, c) is { } wrong) w.Report(EventKind.Refused, c.Mission.Id, detail: wrong);
+                break;
             case RemoveTopic c: w.topics.RemoveAll(t => t.Id == c.Id); break;
             case IShipCommand c:
                 if (w.FindShip(c.Ship) is not { Destroyed: false } ship) w.Report(EventKind.Refused, c.Ship, detail: "no such ship");
+                else if (Missions.Stops(w, ship, c)) break;
                 else if ((ship.Surrendered ? "the ship has surrendered" : Obey(w, ship, c)) is { } reason) w.Report(EventKind.Refused, ship.Id, detail: reason);
                 break;
             default: throw new ArgumentException($"Unknown command {command.GetType().Name}");
@@ -47,6 +51,7 @@ internal static class Reducer
         foreach (var ship in w.ships) if (!ship.Destroyed) Crews.FightAboard(w, ship);
         foreach (var ship in w.ships) if (!ship.Destroyed) Morale.Settle(w, ship);
         Comms.Answer(w);
+        Missions.Run(w);
     }
 
     private static void Add(World w, AddShip c)
@@ -119,13 +124,14 @@ internal static class Reducer
                 if (c.Part is not null && w.FindShip(c.Target)?.Parts.Any(p => p.Id == c.Part) != true) return $"the target has no part \"{c.Part}\"";
                 var changed = ship.Target != c.Target;
                 (ship.Target, ship.TargetPart) = (c.Target, c.Part);
-                if (changed && w.FindShip(c.Target) is { } target) Comms.React(w, target, ship, Gesture.WeaponsLocked);
+                // Looking at a ship is no threat. Aiming at a part of it is.
+                if ((c.Part is not null || changed && ship.firing.Count > 0) && w.FindShip(c.Target) is { } target) Lock(w, ship, target);
                 return null;
 
             case OpenFire c:
                 if (ship.Target is null) return "no target";
                 if (!ship.weapons.Exists(weapon => weapon.Spec.Type == c.Weapons)) return $"no {c.Weapons.ToString().ToLowerInvariant()} weapons";
-                ship.firing.Add(c.Weapons);
+                if (ship.firing.Add(c.Weapons) && c.Weapons != WeaponType.Tractor && w.FindShip(ship.Target) is { } aimedAt) Lock(w, ship, aimedAt);
                 return null;
 
             case CeaseFire c:
@@ -153,7 +159,19 @@ internal static class Reducer
 
             case SetOrder c:
                 (ship.Order, ship.OrderDone, ship.Retreating) = (c.Order, false, false);
+                if (c.Order is { Kind: not OrderKind.Attack }) ship.firing.Clear();
                 return null;
+
+            case TakeCommand _:
+                w.Player = ship.Id;
+                return null;
+
+            case OrderCrew c:
+                if (!w.topics.Exists(t => t.Id == c.Topic && t.Ship == "")) return "there is no such order to give now";
+                w.Report(EventKind.CrewOrdered, ship.Id, detail: c.Topic);
+                return null;
+
+            case AnswerHold c: return Missions.Answer(w, ship, c.GoAhead);
 
             case Surrender _:
                 if (ship.CanFight) return "the ship can still fight";
@@ -162,6 +180,14 @@ internal static class Reducer
                 return null;
         }
         throw new ArgumentException($"Unknown command {command.GetType().Name}");
+    }
+
+    /// <summary>A captain sees weapons locked on their ship. Doing it again to the
+    /// same ship is not news.</summary>
+    private static void Lock(World w, Ship ship, Ship target)
+    {
+        if (Comms.StanceOf(w, target, ship.Id).seen.ContainsKey(Gesture.WeaponsLocked)) return;
+        Comms.React(w, target, ship, Gesture.WeaponsLocked);
     }
 
     public static void GiveUp(World w, Ship ship)
