@@ -82,6 +82,17 @@ internal static class Flight
                 var speed = Math.Min(topSpeed * 0.75, Exact.Radians(engines.TurnRate) * 0.6 * distance);
                 return ((side + direction * lean).Direction(side), speed);
             }
+            case ManeuverKind.Skirmish:
+            {
+                // Keep moving with our own guns bearing: more directly toward the
+                // target when far, across it when near, and slower when very
+                // close, so that it cannot sit on our stern.
+                var across = Vec3.Up.Cross(direction).Direction(Vec3.Starboard);
+                // Change sides now and then, but never swing across it when close.
+                if (away < distance * 0.8 ? across.Dot(ship.Bow) < 0 : Exact.Sin(w.Seconds * 0.22) < 0) across = -across;
+                var off = Exact.Radians(Math.Clamp(130 - 95 * away / distance, 15, 50));
+                return ((direction * Exact.Cos(off) + across * Exact.Sin(off)).Direction(direction), topSpeed * (away < distance * 0.4 ? 0.3 : 0.7));
+            }
             default: // Evade: run, weaving from side to side
             {
                 var across = Vec3.Up.Cross(direction).Direction(Vec3.Starboard);
@@ -95,6 +106,7 @@ internal static class Flight
     private static double UsualDistance(ManeuverKind kind, Ship ship, ISpaceObject target) => kind switch
     {
         ManeuverKind.Follow => 1500, ManeuverKind.KeepDistance => 8000,
+        ManeuverKind.Skirmish => 7000,
         ManeuverKind.Orbit => target is Ship ? 4000 : 3000 + target.Radius * 0.2, _ => 2000
     };
 

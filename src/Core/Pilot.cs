@@ -11,6 +11,13 @@ internal static class Pilot
     /// <summary>It looks around twice a second, as a crew would.</summary>
     private const int Pause = World.TicksPerSecond / 2;
 
+    /// <summary>A ship flying itself on a peaceful order fights back when attacked.</summary>
+    public static void Provoke(Ship ship, Ship attacker)
+    {
+        if (ship.Order is { Kind: not (OrderKind.Attack or OrderKind.Flee) } && !ship.Surrendered)
+            (ship.Order, ship.OrderDone) = (new Order(OrderKind.Attack, attacker.Id), false);
+    }
+
     public static void Think(World w, Ship ship)
     {
         if (ship.Order is not { } order || w.Time % Pause != 0) return;
@@ -70,12 +77,8 @@ internal static class Pilot
             // Close enough for the guns; torpedoes reach much further.
             var reach = guns > 0 ? guns : tubes;
 
-            // With the forward shield nearly gone, circle to show another side.
-            var front = ship.shields[(int)Facing.Front];
-            var full = ship.Spec.Shields.Strength.Front;
-            var circling = ship.Maneuver.Kind == ManeuverKind.Orbit;
             var distance = order.Distance > 0 ? order.Distance : reach * 0.4;
-            Fly(new(front < full * (circling ? 0.6 : 0.25) ? ManeuverKind.Orbit : ManeuverKind.Intercept, Target: enemy.Id, Distance: distance));
+            Fly(new(ManeuverKind.Skirmish, Target: enemy.Id, Distance: distance));
         }
 
         void Retreat(Ship enemy)

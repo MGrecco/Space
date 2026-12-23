@@ -108,7 +108,10 @@ internal static class Combat
         w.Report(EventKind.WeaponFired, ship.Id, target.Id, weapon.Id);
         // Only the first shot is news to the other captain.
         if (!(target.stances.TryGetValue(ship.Id, out var stance) && stance.seen.ContainsKey(Gesture.Attack)))
+        {
             Comms.React(w, target, ship, Gesture.Attack);
+            Pilot.Provoke(target, ship);
+        }
     }
 
     /// <summary>In range, inside the firing arc, and with no moon in the way.</summary>
@@ -181,7 +184,8 @@ internal static class Combat
     // ---- Damage ----
 
     /// <summary>The shield facing the shot takes the damage first. What gets
-    /// through hurts the hull and one part: the one aimed at, or the nearest.</summary>
+    /// through hurts the hull and one part: the one aimed at, or the nearest.
+    /// Critical parts are deep inside, so stray hits reach them last.</summary>
     private static void Hit(World w, Ship ship, string by, Vec3 from, double damage, string? aimedAt)
     {
         if (ship.Destroyed || damage <= 0) return;
@@ -205,7 +209,7 @@ internal static class Combat
         w.ReportHit(EventKind.HullHit, ship.Id, by, null, damage);
         var place = direction * ship.Radius;
         var part = ship.Parts.FirstOrDefault(p => p.Id == aimedAt && !p.Destroyed)
-            ?? ship.Parts.Where(p => !p.Destroyed).MinBy(p => p.Place.DistanceTo(place));
+            ?? ship.Parts.Where(p => !p.Destroyed).OrderBy(p => p is Subsystem { Spec.Critical: true }).ThenBy(p => p.Place.DistanceTo(place)).FirstOrDefault();
         var critical = false;
         if (part is not null)
         {

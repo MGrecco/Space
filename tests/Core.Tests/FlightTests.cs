@@ -89,6 +89,21 @@ public class FlightTests
     }
 
     [Fact]
+    public void Skirmish_keeps_moving_near_the_target_with_guns_bearing()
+    {
+        var game = Setup.TwoShips(new(0, 0, -20000)).Do(new SetManeuver("us", ManeuverKind.Skirmish, "them", 7000)).Run(40);
+        int bearing = 0, seconds = 120;
+        for (var i = 0; i < seconds; i++)
+        {
+            game.Run(1);
+            Assert.True(game.Apart() < 11000);
+            Assert.True(game.Us().Velocity.Length > 100);
+            if (Combat.CanHit(game.World, game.Us(), game.Us().Weapons[0], game.Them()) || Combat.CanHit(game.World, game.Us(), game.Us().Weapons[1], game.Them())) bearing++;
+        }
+        Assert.True(bearing > seconds * 0.8, $"guns bore for {bearing} of {seconds} seconds");
+    }
+
+    [Fact]
     public void Evade_opens_the_distance_while_weaving()
     {
         var game = Setup.TwoShips(new(0, 0, -4000)).Do(new SetManeuver("us", ManeuverKind.Evade, "them")).Run(60);

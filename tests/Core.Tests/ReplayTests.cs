@@ -24,7 +24,7 @@ public class ReplayTests
     public void Replaying_the_log_rebuilds_the_same_world()
     {
         var game = Battle();
-        Assert.True(game.Us().Hull < 3000 || game.Them().Hull < 4200, "the battle should do some damage");
+        Assert.True(game.Us().Hull < Setup.Meridian.Hull || game.Them().Hull < Setup.Oath.Hull, "the battle should do some damage");
         Assert.DoesNotContain(game.World.Events, e => e.Kind == EventKind.Refused);
         Assert.Equal(game.DescribeWorld(), Session.Replay(game.Commands).DescribeWorld());
     }
@@ -50,6 +50,6 @@ public class ReplayTests
     public void The_battle_is_identical_on_every_machine()
     {
         var mark = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Battle().DescribeWorld())))[..16];
-        Assert.Equal("2A33A5199852EBBE", mark);
+        Assert.Equal("071BAB14257F93B9", mark);
     }
 }

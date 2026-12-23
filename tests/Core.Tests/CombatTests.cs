@@ -15,9 +15,9 @@ public class CombatTests
     {
         var game = Setup.TwoShips(Near).Do(new SetShields("them", true), new SetTarget("us", "them"), new OpenFire("us", WeaponType.Beam)).Run(2);
         var them = game.Them();
-        Assert.True(them.Shields[(int)Facing.Front] < 2200);
-        Assert.Equal(1200, them.Shields[(int)Facing.Rear]);
-        Assert.Equal(4200, them.Hull);
+        Assert.True(them.Shields[(int)Facing.Front] < Setup.Oath.Shields.Strength.Front);
+        Assert.Equal(Setup.Oath.Shields.Strength.Rear, them.Shields[(int)Facing.Rear]);
+        Assert.Equal(Setup.Oath.Hull, them.Hull);
         Assert.InRange(game.World.Events.Count(e => e.Kind == EventKind.ShieldHit), 1, 3);
     }
 
@@ -38,18 +38,18 @@ public class CombatTests
         game.Them().shields[(int)Facing.Front] = 50;
         game.Run(3).Do(new CeaseFire("us", WeaponType.Beam));
         Assert.True(game.Them().ShieldsDown[(int)Facing.Front]);
-        Assert.True(game.Them().Hull < 4200);
+        Assert.True(game.Them().Hull < Setup.Oath.Hull);
         Assert.Single(game.World.Events, e => e.Kind == EventKind.ShieldDown);
-        game.Run(20);
+        game.Run(90);
         Assert.False(game.Them().ShieldsDown[(int)Facing.Front]);
     }
 
     [Fact]
     public void Without_shields_the_hull_and_the_targeted_part_are_hurt()
     {
-        var game = Setup.TwoShips(Near).Do(new SetTarget("us", "them", "sensor-mast"), new OpenFire("us", WeaponType.Beam)).Run(3);
-        Assert.True(game.Them().Hull < 4200);
-        Assert.True(game.Them().Part("sensor-mast").Condition < 450);
+        var game = Setup.TwoShips(Near).Do(new SetTarget("us", "them", "sensor-mast"), new OpenFire("us", WeaponType.Beam)).Run(11);
+        Assert.True(game.Them().Hull < Setup.Oath.Hull);
+        Assert.True(game.Them().Part("sensor-mast").Condition < 518);
         Assert.True(game.Happened(EventKind.PartDisabled, "them", "sensor-mast"));
         Assert.Equal(0, game.Them().Effect(PowerSystem.Sensors));
         Assert.False(game.Run(1).Them().Sees("us"));
@@ -92,7 +92,7 @@ public class CombatTests
         Assert.True(game.Happened(EventKind.Refused, "us", "no tube can fire at the target"));
         Assert.Equal(2, game.World.Projectiles.Count);
         game.Until(() => game.World.Projectiles.Count == 0, 30);
-        Assert.Equal(4200 - 480, game.Them().Hull);
+        Assert.Equal(Setup.Oath.Hull - 2 * Setup.Meridian.Weapons[2].Damage, game.Them().Hull);
         game.Run(30);
         var tube = (Weapon)game.Us().Part("tube-bow");
         Assert.Equal((2, 20), (tube.Ready, tube.Aboard));
@@ -118,8 +118,30 @@ public class CombatTests
         Assert.Null(game.Run(1).Us().Target);
     }
 
+    /// <summary>Simply closing in and firing everything should not be a sure win.</summary>
+    [Fact]
+    public void A_careless_brawl_is_a_risk_and_not_over_at_once()
+    {
+        var times = new List<double>();
+        var wins = 0;
+        for (var i = 0; i < 24; i++)
+        {
+            var (angle, distance) = (i * Exact.Pi / 12, 12000 + i % 4 * 8000);
+            var game = Setup.TwoShips(new(Exact.Sin(angle) * distance, (i % 5 - 2) * 2000, -Exact.Cos(angle) * distance), new Order(OrderKind.Attack, "us"))
+                .Do(new SetShields("us", true), new SetTarget("us", "them"), new OpenFire("us", WeaponType.Beam),
+                    new OpenFire("us", WeaponType.Torpedo), new SetManeuver("us", ManeuverKind.Intercept, "them"));
+            times.Add(game.Until(() => game.Us().Destroyed || !game.Us().CanFight || game.Them().Destroyed || game.Them().Surrendered, 1200));
+            if (!game.Us().Destroyed && game.Us().CanFight) wins++;
+        }
+        times.Sort();
+        var report = $"Meridian won {wins} of 24 brawls; seconds: {string.Join(" ", times.Select(t => Math.Round(t)))}";
+        Assert.True(times[12] > 180, report);
+        Assert.True(wins is >= 4 and <= 14, report);
+    }
+
     /// <summary>Miguel's target: a duel between the two ships, both flying
-    /// themselves, normally takes 5 to 6 minutes, and either can win. Measured
+    /// themselves, normally takes 5 to 6 minutes, and either can win.
+    /// It ends when one is destroyed, surrenders or gets away. Measured
     /// from 24 places around the Meridian at four distances.</summary>
     [Fact]
     public void A_typical_duel_takes_five_to_six_minutes_and_either_ship_can_win()
@@ -131,13 +153,15 @@ public class CombatTests
             var (angle, distance) = (i * Exact.Pi / 12, 12000 + i % 4 * 8000);
             var game = Setup.TwoShips(new(Exact.Sin(angle) * distance, (i % 5 - 2) * 2000, -Exact.Cos(angle) * distance), new Order(OrderKind.Attack, "us"))
                 .Do(new SetOrder("us", new Order(OrderKind.Attack, "them")));
-            times.Add(game.Until(() => game.Us().Destroyed || game.Them().Destroyed, 1200));
-            if (game.Them().Destroyed) wins++;
+            times.Add(game.Until(() => Out(game.Us()) || Out(game.Them()), 1200));
+            if (Out(game.Them())) wins++;
         }
         times.Sort();
         var report = $"Meridian won {wins} of 24; seconds: {string.Join(" ", times.Select(t => Math.Round(t)))}";
         TestContext.Current.TestOutputHelper?.WriteLine(report);
         Assert.True((times[11] + times[12]) / 2 is >= 300 and <= 360, report);
         Assert.True(wins is > 2 and < 22, report);
+
+        static bool Out(Ship ship) => ship.Destroyed || ship.Surrendered || ship.Order!.Kind == OrderKind.Hold;
     }
 }

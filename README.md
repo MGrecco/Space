@@ -22,7 +22,27 @@ dotnet build FirstLight.sln
 dotnet test --project tests/Core.Tests/Core.Tests.csproj
 ```
 
-To run the game, open `game/project.godot` in Godot and press Play.
+To run the game, open `game/project.godot` in Godot and press Play. You command
+the *Meridian* on a practice range with the *Gilded Oath*, a moon and a wreck.
+
+| Control | What it does |
+| --- | --- |
+| Drag, scroll | Look around, zoom |
+| Click a contact, or Tab | Choose a target |
+| Right-click | Turn toward that point |
+| W S, A D, Q E | Pitch, turn and roll by hand |
+| R, F | Faster, slower |
+| G, B, X, T | Shields, beams, one torpedo salvo, scan |
+| 1 to 7 | Open a station |
+| C | Change the camera |
+| Space, = and - | Pause, speed time up, slow it down |
+
+The game can also play itself to check that everything works. The routes are in
+`game/Tour.cs`:
+
+```
+godot --path game -- --tour=battle --shots=/a/folder/for/screenshots
+```
 
 | Folder | Contents |
 | --- | --- |

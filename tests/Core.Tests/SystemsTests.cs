@@ -32,8 +32,8 @@ public class SystemsTests
             game.Us().shields[(int)Facing.Left] = 0;
             return game.Run(10).Us().Shields[(int)Facing.Left];
         }
-        Assert.Equal(100, Recovered(1), 1);
-        Assert.Equal(50, Recovered(0.5), 1);
+        Assert.Equal(25, Recovered(1), 0.5);
+        Assert.Equal(12.5, Recovered(0.5), 0.5);
     }
 
     [Fact]

@@ -45,7 +45,16 @@ public class PilotTests
     {
         var game = With(new(OrderKind.Attack, "us"), 40000);
         game.Until(() => game.Us().Destroyed, 400);
-        Assert.Equal(4200, game.Them().Hull);
+        Assert.Equal(Setup.Oath.Hull, game.Them().Hull);
+    }
+
+    [Theory]
+    [InlineData(OrderKind.Hold, OrderKind.Attack)]
+    [InlineData(OrderKind.Flee, OrderKind.Flee)]
+    public void A_ship_that_is_attacked_fights_back_unless_told_to_flee(OrderKind before, OrderKind after)
+    {
+        var game = With(new(before, "us"), 8000).Do(new SetTarget("us", "them"), new OpenFire("us", WeaponType.Beam)).Run(1);
+        Assert.Equal(after, game.Them().Order!.Kind);
     }
 
     private static void Break(Ship ship, bool weapons, bool shields)
