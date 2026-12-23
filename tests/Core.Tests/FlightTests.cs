@@ -128,6 +128,16 @@ public class FlightTests
     }
 
     [Fact]
+    public void A_ship_whose_engines_are_lost_drifts_to_a_stop()
+    {
+        var game = Setup.TwoShips(new(0, 0, -30000), us: Setup.Meridian.Unrepaired()).Do(new SetCourse("us", Vec3.Ahead, 1)).Run(60);
+        var before = game.Us().Velocity.Length;
+        foreach (var part in game.Us().Subsystems.Where(p => p.Spec.Kind == SubsystemKind.Engines)) part.Condition = 0;
+        Assert.InRange(game.Run(30).Us().Velocity.Length, before * 0.4, before * 0.7);
+        Assert.True(game.Run(300).Us().Velocity.Length < 5);
+    }
+
+    [Fact]
     public void A_station_without_engines_stays_put()
     {
         var station = Setup.Oath with { Engines = null };

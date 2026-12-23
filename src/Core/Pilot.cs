@@ -32,7 +32,7 @@ internal static class Pilot
             var lost = ship.contacts.Find(c => c.Id == order.Target);
             // A hunter goes to look where the enemy was last seen.
             if (order.Kind == OrderKind.Attack && lost is not null && w.Find(order.Target) is not null && ship.Position.DistanceTo(lost.LastSeen) > 3000)
-                Fly(new(ManeuverKind.Course, (lost.LastSeen - ship.Position).Direction(), 0.8));
+                Fly(new(ManeuverKind.Course, (lost.LastSeen - ship.Position).Direction(), 1));
             else Fly(new(ManeuverKind.FullStop));
             return;
         }

@@ -110,8 +110,8 @@ public partial class Deck : Control
     {
         var salvo = new Tile("LAUNCH SALVO", GunColor, () => send(new Launch(Us.Id)), "X", 30);
         updates.Add(() => salvo.Show(false, Us.Weapons.Any(w => w.Spec.Type == WeaponType.Torpedo && World.StateOf(Us, w) == WeaponState.Ready)));
-        var setting = new Tile("FULL POWER", GunColor, ToggleBeams, "5", 30) { AccessibilityName = "BEAM SETTING", TooltipText = "Disabling beams knock parts out and spare the ship and its crew" };
-        updates.Add(() => setting.Show(Us.Disabling, true, Us.Disabling ? "TO DISABLE" : "FULL POWER"));
+        var setting = new Tile("FULL POWER", GunColor, ToggleBeams, "5", 30) { AccessibilityName = "BEAM SETTING", TooltipText = "Full power destroys. Disabling beams knock parts out and spare the ship. Beams against the crew spare the ship and leave few to defend it." };
+        updates.Add(() => setting.Show(Us.Beams != BeamSetting.Full, true, Us.Beams switch { BeamSetting.Disable => "TO DISABLE", BeamSetting.Crew => "AT CREW", _ => "FULL POWER" }));
         var board = new Tile("SEND TEAM", GunColor, () => send(new Board(Us.Id)), "4", 30) { TooltipText = "Send a strike team across: near them, where their shield is down. Aim at a part and they wreck it first." };
         updates.Add(() => board.Show(false, Crews.WhyNotBoard(World, Us) is null));
 
@@ -260,15 +260,17 @@ public partial class Deck : Control
             });
             lamps.AddChild(lamp);
         }
-        var (hull, crew) = (new Lamp("Hull"), new Lamp("Crew"));
+        var (hull, crew, morale) = (new Lamp("Hull"), new Lamp("Crew"), new Lamp("Morale"));
         lamps.AddChild(hull);
         lamps.AddChild(crew);
+        lamps.AddChild(morale);
         updates.Add(() =>
         {
             picture.Show(Us);
             shields.Show(Us.ShieldsRaised, !Us.Surrendered, Us.ShieldsRaised ? "SHIELDS UP" : "SHIELDS DOWN");
             var left = Us.Hull / Us.Spec.Hull;
             hull.Show($"{left * 100:0}%", left > 0.6 ? Ui.Current : left > 0.3 ? Ui.Twilight : Ui.Alarm);
+            morale.Show(Spirit(Us.Morale), Us.Shaken ? Ui.Alarm : Us.Morale < 45 ? Ui.Twilight : Ui.Current);
             var aboard = Us.Boarders.Sum(b => b.People);
             crew.Show(aboard > 0 ? $"{Us.Crew:0} · {aboard:0} BOARDERS" : $"{Us.Crew:0} · {Us.StrikeTeam:0} team", aboard > 0 ? Ui.Alarm : Ui.Current);
         });
@@ -293,8 +295,11 @@ public partial class Deck : Control
         return Ui.Column(6, Ui.Row(8, left, lamps), drills);
     }
 
+    /// <summary>Morale in a word.</summary>
+    public static string Spirit(double morale) => morale switch { < 15 => "broken", < 30 => "shaken", < 45 => "low", < 75 => "steady", _ => "high" };
+
     public void Do(Drill drill) => send(new DoDrill(Us.Id, drill));
-    public void ToggleBeams() => send(new SetBeams(Us.Id, !Us.Disabling));
+    public void ToggleBeams() => send(new SetBeams(Us.Id, (BeamSetting)(((int)Us.Beams + 1) % 3)));
 
     public void ToggleShields() => send(new SetShields(Us.Id, !Us.ShieldsRaised));
 

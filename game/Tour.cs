@@ -32,7 +32,7 @@ public partial class Tour : Node
             "set:SHLD=125", "check:shield power", "press:SCAN", "run:12", "check:scanned", "press:Aim: ENGINES", "check:aiming", "see:scanned",
             "press:HAIL", "press:GREET", "press:ASK ABOUT THE WRECK", "press:OFFER TERMS", "run:4", "see:hail", "press:REPAIRS", "press:Repair Bridge", "see:repairs",
             "press:FINDINGS", "see:findings", "press:LOG", "see:log", "press:LOG", "press:CAMERA", "real:1", "see:chase", "press:CAMERA", "see:tactical",
-            "hold:A", "check:by hand", "press:PRACTICE", "press:HOLD STILL", "see:practice", "press:Fly gilded-oath", "real:0.5", "check:flying the other", "press:PRACTICE", "press:Face meridian", "real:0.5", "check:swapped",
+            "hold:A", "check:by hand", "press:PRACTICE", "press:HOLD STILL", "press:LET US TOW THEM", "press:TRACTOR", "run:2", "check:towed", "see:practice", "press:Fly gilded-oath", "real:0.5", "check:flying the other", "press:PRACTICE", "press:Face meridian", "real:0.5", "check:swapped",
         ],
         ["battle"] =
         [
@@ -63,7 +63,7 @@ public partial class Tour : Node
         [
             "press:NEXT", "press:SKIRMISH", "press:SHIELDS", "press:BEAMS", "press:TORPEDOES",
             "press:TRACTOR", "until:held", "real:0.2", "see:tractor", "portrait:other -1.2,0.7,-1.6", "see:cone", "portrait:",
-            "until:open", "press:SEND TEAM", "real:0.9", "see:pods", "press:BEAM SETTING", "until:fight", "real:0.3", "see:disabling", "press:BEAM SETTING",
+            "until:open", "press:SEND TEAM", "real:0.9", "see:pods", "press:BEAM SETTING", "until:fight", "real:0.3", "see:disabling", "press:BEAM SETTING", "until:fight", "real:0.3", "see:at-crew", "press:BEAM SETTING",
             "until:captured", "see:captured", "target:other", "press:HAIL", "see:orders", "press:TAKE COMMAND", "real:0.5", "check:in command", "steer:90", "run:15", "see:prize",
         ],
         ["ships"] = ["portrait:player -0.62,0.42,-0.75", "see:player-bow", "portrait:player 0.6,0.4,0.8", "see:player-stern", "portrait:other -0.62,0.42,-0.75", "see:other-bow", "portrait:other 0.6,0.4,0.8", "see:other-stern"],
@@ -134,7 +134,8 @@ public partial class Tour : Node
                     case "check": if (!Check(what)) throw new InvalidOperationException($"not so. {State()}"); break;
                 }
             }
-            GD.Print($"Tour {name}: done, {World.Seconds:0} s simulated, {main.Session.Commands.Count} commands");
+            foreach (var taken in World.Ships.Where(s => s.Captor is not null)) GD.Print($"Tour {name}: {taken.Id} was taken by {taken.Captor}");
+        GD.Print($"Tour {name}: done, {World.Seconds:0} s simulated, {main.Session.Commands.Count} commands");
             var same = Session.Replay(main.Session.Commands).DescribeWorld() == main.Session.DescribeWorld();
             GD.Print($"Tour {name}: replay {(same ? "matches" : "DIFFERS")}");
             GetTree().Quit(same ? 0 : 1);
@@ -164,6 +165,7 @@ public partial class Tour : Node
         "flying the other" => Us.Spec.Name == "Gilded Oath" && World.Seconds < 5,
         "swapped" => Us.Spec.Name == "Gilded Oath" && Them.Spec.Name == "Meridian",
         "in command" => Us.Id == Sandbox.Other && Us.Order is null && World.FindShip(Sandbox.Own)!.Order?.Kind == OrderKind.Approach,
+        "towed" => Them.Held && Them.Order?.Kind == OrderKind.Hold,
         "restarted" => World.Seconds < 5 && !Us.Destroyed,
         _ => throw new ArgumentException($"unknown check {what}")
     };
@@ -196,7 +198,7 @@ public partial class Tour : Node
         + $"firing {string.Join("+", s.Firing)}, weapons {string.Join("+", s.Weapons.Select(w => World.StateOf(s, w)))}, out {string.Join("+", s.Parts.Where(p => !p.Works).Select(p => p.Id))}"))
         + $"; apart {Us.Position.DistanceTo(Them.Position):0} m; at {World.Seconds:0} s";
 
-    private bool Over => World.Events.Any(e => e.Kind == EventKind.Escaped) || Us.Destroyed || Them.Destroyed || Us.Surrendered || Them.Surrendered;
+    private bool Over => World.Events.Any(e => e.Kind == EventKind.Escaped) || Us.Destroyed || Them.Destroyed || Us.Surrendered || Them.Surrendered || World.Ships.Any(s => s.Captor is not null);
 
     /// <summary>Lets the game run by itself, checking every frame whether a
     /// person could see the target.</summary>
@@ -270,7 +272,7 @@ public partial class Tour : Node
     private async Task See(string what)
     {
         if (shots is null) return;
-        await Seconds(what is "blast" or "apart" or "launch" or "dart" or "trails" or "pods" or "disabling" or "tractor" or "cone" ? 0.05 : 1.2); // lets the camera settle
+        await Seconds(what is "blast" or "apart" or "launch" or "dart" or "trails" or "pods" or "disabling" or "at-crew" or "tractor" or "cone" ? 0.05 : 1.2); // lets the camera settle
         // Draw now: a hidden window would otherwise never draw another frame.
         RenderingServer.ForceDraw();
         RenderingServer.ForceDraw(); // the close-up viewer is drawn one frame behind

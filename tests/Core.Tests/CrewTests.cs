@@ -106,7 +106,7 @@ public class CrewTests
     {
         (double Hull, double Part, double Crew) After(bool disable)
         {
-            var game = Facing(null, order: new Order(OrderKind.Hold)).Do(new SetBeams("us", disable), new SetTarget("us", "them", "beam-prow"), new OpenFire("us", WeaponType.Beam));
+            var game = Facing(null, order: new Order(OrderKind.Hold)).Do(new SetBeams("us", disable ? BeamSetting.Disable : BeamSetting.Full), new SetTarget("us", "them", "beam-prow"), new OpenFire("us", WeaponType.Beam));
             game.Them().Order = null; // it does not fight back
             game.Run(60);
             var part = game.Them().Part("beam-prow");
@@ -122,7 +122,7 @@ public class CrewTests
     [Fact]
     public void Disabling_beams_never_destroy_a_ship()
     {
-        var game = Facing(null).Do(new SetBeams("us", true), new SetTarget("us", "them", "plant"), new OpenFire("us", WeaponType.Beam));
+        var game = Facing(null).Do(new SetBeams("us", BeamSetting.Disable), new SetTarget("us", "them", "plant"), new OpenFire("us", WeaponType.Beam));
         game.Them().Order = null;
         game.Them().Hull = 300;
         game.Run(300);
@@ -145,6 +145,73 @@ public class CrewTests
         }
         Assert.True(Apart(shields: false) < 4500);
         Assert.True(Apart(shields: true) > 9000);
+    }
+
+    [Fact]
+    public void Seizing_a_stranger_is_an_attack_but_a_welcome_tow_is_not()
+    {
+        Session Tow(bool welcome)
+        {
+            var game = Facing(new Captain("Usual"), order: new Order(OrderKind.Hold)).Do(new SetShields("them", welcome), new SetTarget("us", "them"));
+            if (welcome) game.Do(new AcceptTow("them", "us"));
+            return game.Do(new OpenFire("us", WeaponType.Tractor)).Run(2);
+        }
+        Assert.Equal(OrderKind.Attack, Tow(welcome: false).Them().Order!.Kind);
+        var towed = Tow(welcome: true);
+        Assert.Equal(OrderKind.Hold, towed.Them().Order!.Kind);
+        Assert.True(towed.Them().Held && towed.Them().ShieldsRaised);
+        Assert.True(Setup.TwoShips(Near).Do(new AcceptTow("them", "nobody")).Happened(EventKind.Refused, "them", "no such ship to be towed by"));
+    }
+
+    [Fact]
+    public void A_ship_that_has_surrendered_can_be_towed()
+    {
+        var game = Hopeless(new Captain("Usual")).Run(15).Do(new SetTarget("us", "them"), new OpenFire("us", WeaponType.Tractor)).Run(2);
+        Assert.True(game.Them().Surrendered && game.Them().Held);
+        Assert.Null(game.Them().Order);
+    }
+
+    // ---- Beams against the crew, and morale ----
+
+    [Fact]
+    public void Beams_set_against_the_crew_spare_the_ship()
+    {
+        Ship After(BeamSetting setting)
+        {
+            var game = Facing(null, order: new Order(OrderKind.Hold)).Do(new SetBeams("us", setting), new SetTarget("us", "them"), new OpenFire("us", WeaponType.Beam));
+            game.Them().Order = null;
+            return game.Run(30).Them();
+        }
+        var (crew, full) = (After(BeamSetting.Crew), After(BeamSetting.Full));
+        Assert.True(crew.Crew < full.Crew * 0.85, $"{crew.Crew} {full.Crew}");
+        Assert.True(crew.Hull > crew.Spec.Hull * 0.9 && full.Hull < full.Spec.Hull * 0.7);
+        Assert.All(crew.Parts, p => Assert.True(p.Works));
+    }
+
+    [Fact]
+    public void Morale_falls_with_losses_lifts_the_other_side_and_settles()
+    {
+        var game = Facing(null, order: new Order(OrderKind.Hold)).Do(new SetTarget("us", "them"), new OpenFire("us", WeaponType.Beam));
+        game.Them().Order = null;
+        game.Run(35);
+        Assert.True(game.Them().Morale < 45, $"{game.Them().Morale}");
+        Assert.True(game.Us().Morale > 65, $"{game.Us().Morale}");
+        var low = game.Do(new CeaseFire("us", WeaponType.Beam)).Run(1).Them().Morale;
+        Assert.Equal(low + 3, game.Run(60).Them().Morale, 0.1);
+        game.Run(1500);
+        Assert.Equal(Morale.Steady, game.Them().Morale, 0.01);
+        Assert.Equal(Morale.Steady, game.Us().Morale, 0.01);
+    }
+
+    [Fact]
+    public void A_shaken_crew_brings_surrender_and_mutiny_nearer_and_works_slower()
+    {
+        var game = Hopeless(new Captain("Hask", Second: Hardliner));
+        double Yields() => Command.YieldsBelow(game.World, game.Them(), game.Us(), 50, 50, 50);
+        double Grip() => Command.GripOf(game.World, game.Them(), game.Us());
+        var (yields, grip, skill) = (Yields(), Grip(), Crews.Skill(game.Them()));
+        game.Them().Morale = 20;
+        Assert.True(Yields() > yields && Grip() < grip && Crews.Skill(game.Them()) < skill);
     }
 
     // ---- Boarding ----

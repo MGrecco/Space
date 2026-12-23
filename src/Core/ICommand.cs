@@ -28,6 +28,7 @@ namespace FirstLight.Core;
 [JsonDerivedType(typeof(OpenFire), "openFire")]
 [JsonDerivedType(typeof(CeaseFire), "ceaseFire")]
 [JsonDerivedType(typeof(SetBeams), "setBeams")]
+[JsonDerivedType(typeof(AcceptTow), "acceptTow")]
 [JsonDerivedType(typeof(Board), "board")]
 [JsonDerivedType(typeof(DoDrill), "doDrill")]
 [JsonDerivedType(typeof(Launch), "launch")]
@@ -91,7 +92,11 @@ public sealed record CeaseFire(string Ship, WeaponType Weapons) : IShipCommand;
 
 /// <summary>Sets the beams to disable, which knocks systems out and spares the
 /// hull and crew, or back to full power.</summary>
-public sealed record SetBeams(string Ship, bool Disable) : IShipCommand;
+public sealed record SetBeams(string Ship, BeamSetting Setting) : IShipCommand;
+
+/// <summary>Says which ship may take this one in tow, or that none may. For
+/// missions: a rescue, or a prisoner to bring in.</summary>
+public sealed record AcceptTow(string Ship, string? By) : IShipCommand;
 
 /// <summary>Sends a strike team across to the target. If a part is targeted they
 /// wreck it as well. The shield on that side must be down.</summary>

@@ -118,6 +118,7 @@ public partial class Drawers : Control
                 stance.AddChild(Ui.Meter("Fear of us", "", view.Fear, Ui.Alarm));
                 stance.AddChild(Ui.Meter("Trust in us", "", view.Trust, Ui.Current));
                 stance.AddChild(Ui.Meter("Their captain's standing", "with their crew", view.Standing, Ui.Twilight));
+                if (Us.Contacts.Any(c => c.Id == them.Id && c.Scanned)) stance.AddChild(Ui.Meter("Their crew's morale", Deck.Spirit(them.Morale), them.Morale, Ui.Twilight));
             }
         });
         var surrender = new Tile("SURRENDER OUR SHIP", Ui.Alarm, () => send(new Surrender(Us.Id)), height: 38) { SizeFlagsVertical = SizeFlags.ShrinkEnd, TooltipText = "Possible only with no working weapons and no shields" };
@@ -162,7 +163,7 @@ public partial class Drawers : Control
         if (!contact.Scanned) return $"{Callouts.Name(World, contact.Id)} has not been scanned. Scans reach {Markers.Kilometers(Us.Spec.Sensors.ScanRange)}.";
         if (TargetShip is not { } ship) return contact.Findings;
         var parts = ship.Parts.Select(p => $"{p.Name}: {(p.Destroyed ? "destroyed" : !p.Works ? "out" : $"{p.Condition / p.Strength * 100:0}%")}");
-        return $"{ship.Spec.Name}, {ship.Spec.Class}. Top speed {ship.Spec.Engines?.MaxSpeed ?? 0:0} m/s.\nCrew {ship.Crew:0}, {Crews.Rank(ship.Experience)}; {Crews.Defenders(ship):0} can bear arms.\n\n{string.Join("\n", parts)}";
+        return $"{ship.Spec.Name}, {ship.Spec.Class}. Top speed {ship.Spec.Engines?.MaxSpeed ?? 0:0} m/s.\nCrew {ship.Crew:0}, {Crews.Rank(ship.Experience)}; {Crews.Defenders(ship):0} can bear arms. Morale: {Deck.Spirit(ship.Morale)}.\n\n{string.Join("\n", parts)}";
     }
 
     /// <summary>Tells the other ship what to do, for trying things out.</summary>
@@ -177,6 +178,9 @@ public partial class Drawers : Control
             updates.Add(() => tile.Show(World.FindShip(Sandbox.Other)?.Order?.Kind == kind));
             column.AddChild(tile);
         }
+        var tow = new Tile("LET US TOW THEM", Color, () => send(new AcceptTow(Sandbox.Other, World.FindShip(Sandbox.Other)?.TowedBy is null ? Us.Id : null)), height: 30) { TooltipText = "As a mission can: our tractor beam is welcome and is no attack" };
+        updates.Add(() => tow.Show(World.FindShip(Sandbox.Other)?.TowedBy is not null, Us.Id != Sandbox.Other));
+        column.AddChild(tow);
         column.AddChild(Ui.Text("Their captain (starts again):", Ui.Dim, 13));
         column.AddChild(Ui.Grid(2, Sandbox.Captains.Select(c => (Id: c.Key, Title: c.Value.Captain.Name.ToUpperInvariant(), c.Value.Is)).Append(("any", "WHOEVER COMES", "a surprise")).Select(option =>
         {

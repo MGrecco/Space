@@ -358,9 +358,10 @@ public partial class ShipView : Node3D
             if (beam.MaterialOverride is ShaderMaterial force) force.SetShaderParameter("reach", start.DistanceTo(end));
             else
             {
-                // Disabling beams are thinner, and flutter.
-                wide = ship.Disabling ? 0.55f + 0.25f * Mathf.Sin(clock * 60) : 1;
-                ((StandardMaterial3D)beam.MaterialOverride).EmissionEnergyMultiplier = ship.Disabling ? 2.2f : 5;
+                // Disabling beams are thinner and flutter. Beams against the crew
+                // are a faint, wide haze that throbs.
+                wide = ship.Beams switch { BeamSetting.Disable => 0.55f + 0.25f * Mathf.Sin(clock * 60), BeamSetting.Crew => 2.2f + 0.8f * Mathf.Sin(clock * 14), _ => 1 };
+                ((StandardMaterial3D)beam.MaterialOverride).EmissionEnergyMultiplier = ship.Beams switch { BeamSetting.Disable => 2.2f, BeamSetting.Crew => 1.1f, _ => 5 };
             }
             beam.GlobalTransform = new Transform3D(new Basis(new Quaternion(Vector3.Up, (end - start).Normalized())), (start + end) / 2)
                 .ScaledLocal(new(wide, start.DistanceTo(end), wide));

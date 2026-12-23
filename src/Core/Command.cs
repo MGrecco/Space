@@ -80,8 +80,8 @@ public static class Command
     }
 
     /// <summary>The chance of winning below which someone would rather yield.
-    /// Their people's sense of shame, their own nature, the harm already done and
-    /// what they think of the enemy all move it.</summary>
+    /// Their people's sense of shame, their own nature, the harm already done, their
+    /// crew's morale and what they think of the enemy all move it.</summary>
     public static double YieldsBelow(World w, Ship ship, Ship enemy, int resolve, int pride, int care)
     {
         var people = w.factions[ship.Faction];
@@ -89,7 +89,7 @@ public static class Command
         var harm = 1 - ship.Hull / ship.Spec.Hull;
         // It is easier to yield to someone who can be trusted with the crew.
         var trust = ship.stances.TryGetValue(enemy.Id, out var stance) ? stance.Trust : people.FirstStance.Trust;
-        return Math.Clamp(0.20 * (1 - will) + 0.14 * harm * care / 100 + 0.06 * (trust - 30) / 100, 0.01, 0.4);
+        return Math.Clamp(0.20 * (1 - will) + 0.14 * harm * care / 100 + 0.06 * (trust - 30) / 100 + Morale.Despair(ship), 0.01, 0.4);
     }
 
     /// <summary>How firmly the captain holds the crew, from 0 to 100.</summary>
@@ -97,7 +97,7 @@ public static class Command
     {
         var people = w.factions[ship.Faction];
         var standing = ship.stances.TryGetValue(enemy.Id, out var stance) ? stance.Standing : people.FirstStance.Standing;
-        return 0.4 * (ship.Captain?.Second?.Loyalty ?? 100) + 0.3 * people.Discipline + 0.3 * standing;
+        return 0.4 * (ship.Captain?.Second?.Loyalty ?? 100) + 0.3 * people.Discipline + 0.3 * standing + Morale.Hold(ship);
     }
 
     /// <summary>Weighs whether to go on. True once the captain, or a crew that has

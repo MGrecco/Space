@@ -28,8 +28,10 @@ action, never instead of it.
      faction's values, as in the design.
    - Captains and crews: captains who fly themselves have a character, judge their
      chances and surrender when there are none; their people's customs weigh on
-     that, and rarely a crew mutinies. Crews have numbers and experience.
-   - Ways to win without destroying: beams that disable, tractor beams, and strike
+     that, and rarely a crew mutinies. Crews have numbers, experience and morale,
+     which falls with losses and rises with success.
+   - Ways to win without destroying: beams that disable or that strike
+     only the crew, tractor beams (a mission can say that a tow is welcome), and strike
      teams that wreck a part or take the ship, which its new owner can command.
    - AI ships with orders: hold, approach, orbit, attack, flee, hail.
    - The design's systems as building blocks missions can use: standing orders,
@@ -80,13 +82,11 @@ action, never instead of it.
 
 ## Proposed, not yet agreed
 
-Found by studying ten games of this kind. None of it is built, and none of it is in
-scope until Miguel says so.
+Found by studying ten games of this kind. None of this is built or in scope until
+Miguel says so.
 
 | Feature | What it would add | Suggested for |
 | --- | --- | --- |
-| Shots that spare the hull and hit the crew | Prepares a boarding, as grapeshot did under sail | 0.1, small |
-| Morale that rises and falls during a fight | Hits given and taken move it; it would feed surrender and mutiny | 0.1, small |
 | Sensor jamming and false contacts | A second contest beside the guns, for scouts and weak ships | 0.2 |
 | Mines and other things to steer around | Makes the place of a fight matter | 0.2 |
 | Prizes and crew experience kept between missions | Consequences that last | With the campaign |

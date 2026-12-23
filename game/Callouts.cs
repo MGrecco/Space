@@ -46,6 +46,8 @@ public static class Callouts
             EventKind.Surrendered when ours => Say("Vance", "We have surrendered.", Ui.Alarm),
             EventKind.Surrendered => Say(w.FindShip(e.Ship)?.Captain?.Name ?? "Vance", LastWords(w.FindShip(e.Ship)?.Captain, ship), Ui.Twilight),
             EventKind.Wavering => Say("Ilsk", $"{Captain(w, e.Ship)} is losing heart. They may be close to giving up."),
+            EventKind.Shaken when ours => Say("Vance", "The crew is shaken, Captain. We need something to go right.", Ui.Alarm),
+            EventKind.Shaken => Say("Ilsk", $"The crew of {ship} is losing heart."),
             EventKind.Mutiny when e.Detail == "fight" => Say(e.Other!, $"The captain is relieved of command. {ship} fights on!", Ui.Alarm),
             EventKind.Mutiny => Say(e.Other!, "The captain is in irons. We will not die for this.", Ui.Twilight),
             EventKind.Boarded when ours => Say("Calder", $"Strike team aboard! {e.Amount:0} of them{Near(part)}.", Ui.Alarm),

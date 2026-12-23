@@ -11,7 +11,7 @@ public enum EventKind
     Refused, ShipArrived, Detected, LostContact, ScanStarted, ScanCompleted, ScanBroken,
     Hailed, Answered, WeaponFired, ShieldHit, ShieldDown, HullHit, PartDisabled, PartDestroyed, PartRepaired,
     PowerShort, SectionLost, ShipDestroyed, Surrendered, BrokeOff, Escaped,
-    Wavering, Mutiny, Boarded, BoardersLost, Captured, DrillDone
+    Wavering, Mutiny, Boarded, BoardersLost, Captured, DrillDone, Shaken
 }
 
 /// <summary>Something that happened, for callouts, logs and mission triggers.
@@ -273,10 +273,19 @@ public sealed class Ship : ISpaceObject
     /// <summary>After a mutiny no one gives orders until this step.</summary>
     public int TurmoilUntil { get; internal set; }
 
-    /// <summary>True if the beams are set to disable rather than destroy.</summary>
-    public bool Disabling { get; internal set; }
+    /// <summary>What the beams are set to do.</summary>
+    public BeamSetting Beams { get; internal set; }
+
+    /// <summary>A ship that this one lets take it in tow, set by a mission. Its
+    /// tractor beam is welcome: it is no attack, and shields let it through.</summary>
+    public string? TowedBy { get; internal set; }
 
     // Crew
+    public double Morale { get; internal set; } = FirstLight.Core.Morale.Steady;
+
+    /// <summary>True from when morale breaks until the crew has calmed down.</summary>
+    public bool Shaken { get; internal set; }
+
     /// <summary>People aboard, and how many of them are ready to board others.</summary>
     public double Crew { get; internal set; }
     public double StrikeTeam { get; internal set; }

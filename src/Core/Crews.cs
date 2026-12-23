@@ -29,7 +29,7 @@ public static class Crews
     public static double Skill(Ship ship)
     {
         var hands = ship.Crew / (0.4 * (ship.Spec.Crew ?? new()).Size);
-        return (0.85 + 0.3 * ship.Experience / 100) * Math.Clamp(hands, 0.4, 1);
+        return (0.85 + 0.3 * ship.Experience / 100) * Math.Clamp(hands, 0.4, 1) * Morale.Pace(ship);
     }
 
     /// <summary>In a fight aboard, experience counts for more.</summary>
@@ -134,6 +134,7 @@ public static class Crews
         ship.StrikeTeam -= people;
         ship.Crew -= people;
         ship.NextTeamAt = w.Time + (int)(Between * World.TicksPerSecond);
+        Morale.Lose(w, target, ship.Id, Morale.Boarders);
         w.Report(EventKind.Boarded, target.Id, ship.Id, ship.TargetPart, people);
         Comms.React(w, target, ship, Gesture.Attack);
         Pilot.Provoke(target, ship);
@@ -154,6 +155,7 @@ public static class Crews
             party.People -= defenders * share * skill * Fierceness * World.Step;
             // Those who fight are part of the crew, strike teams at home first of all.
             if (defenders > 0) ship.StrikeTeam = Math.Max(0, ship.StrikeTeam - hurt * ship.StrikeTeam / defenders);
+            if (ship.Crew > 0) Morale.Hurt(w, ship, party.From, 0, Math.Min(1, hurt / ship.Crew));
             ship.Crew = Math.Max(ship.StrikeTeam, ship.Crew - hurt);
             if (party.Part is not null && ship.Parts.FirstOrDefault(p => p.Id == party.Part) is { Destroyed: false } part)
                 Combat.Hurt(w, ship, party.From, part, Math.Max(0, party.People) * 4 * World.Step, disabling: part is Subsystem { Spec.Critical: true });
@@ -162,6 +164,7 @@ public static class Crews
         {
             ship.boarders.Remove(lost);
             w.Report(EventKind.BoardersLost, ship.Id, lost.From);
+            if (w.FindShip(lost.From) is { } sender) Morale.Lose(w, sender, ship.Id, Morale.Boarders * 2);
             Learn(ship, 2);
         }
         // A crew that is outnumbered this badly lays down its arms.
@@ -182,6 +185,7 @@ public static class Crews
         (ship.Surrendered, ship.ShieldsRaised, ship.Retreating) = (false, false, false);
         (ship.Target, ship.TargetPart, ship.Scanning, ship.Crew) = (null, null, null, party.People);
         (ship.Doubt, ship.Unrest, ship.StrikeTeam) = (0, 0, 0);
+        (ship.Morale, ship.Shaken, ship.TowedBy) = (captor.Morale, false, null);
         ship.firing.Clear();
         ship.boarders.Clear();
         (ship.Order, ship.OrderDone, ship.Maneuver) = (new Order(OrderKind.Hold), false, new(ManeuverKind.FullStop));

@@ -70,7 +70,7 @@ public static class Combat
         weapon.Charge = Math.Max(0, weapon.Charge - World.Step / spec.Duration);
         var muzzle = Muzzle(ship, weapon);
         var force = Crews.Doing(w, ship, Drill.Overload) ? Overloaded : 1;
-        Hit(w, target, ship.Id, muzzle, force * spec.Damage * Fade(spec, muzzle.DistanceTo(target.Position)) * Math.Min(effect, 1) * World.Step, ship.TargetPart, spec.Blast, ship.Disabling);
+        Hit(w, target, ship.Id, muzzle, force * spec.Damage * Fade(spec, muzzle.DistanceTo(target.Position)) * Math.Min(effect, 1) * World.Step, ship.TargetPart, spec.Blast, ship.Beams);
     }
 
     /// <summary>How close a tractor beam draws a ship, beyond the two hulls.</summary>
@@ -82,8 +82,10 @@ public static class Combat
     {
         if (!wasHolding)
         {
-            Fired(w, ship, tractor, target);
-            if (target.Faction != ship.Faction) // seizing a ship is an attack; towing a friend is not
+            w.Report(EventKind.WeaponFired, ship.Id, target.Id, tractor.Id);
+            // Seizing a ship is an attack. Towing a friend, a ship that has given
+            // up, or one that a mission says will take a tow is not.
+            if (target.Faction != ship.Faction && !target.Surrendered && target.TowedBy != ship.Id)
             {
                 Comms.React(w, target, ship, Gesture.Attack);
                 Pilot.Provoke(target, ship);
@@ -196,7 +198,7 @@ public static class Combat
         var upward = Exact.Degrees(Exact.Atan2(above, Math.Sqrt(ahead * ahead + across * across)));
         if (sideways < -spec.Arc.Left || sideways > spec.Arc.Right || upward < -spec.Arc.Down || upward > spec.Arc.Up) return WeaponState.OutOfArc;
 
-        if (spec.Type == WeaponType.Tractor && ShieldBetween(target, ship.Position)) return WeaponState.Shielded;
+        if (spec.Type == WeaponType.Tractor && target.TowedBy != ship.Id && ShieldBetween(target, ship.Position)) return WeaponState.Shielded;
         foreach (var body in w.bodies) if (Passes(muzzle, target.Position, body.Position, body.Radius)) return WeaponState.Blocked;
         return WeaponState.Ready;
     }
@@ -274,8 +276,9 @@ public static class Combat
     /// parts are deep inside: stray hits reach them last and blasts never do.
     /// A disabling beam wears shields down more slowly, knocks parts out without
     /// destroying them, and hardly marks the hull.</summary>
-    private static void Hit(World w, Ship ship, string by, Vec3 from, double damage, string? aimedAt, double blast, bool disabling = false)
+    private static void Hit(World w, Ship ship, string by, Vec3 from, double damage, string? aimedAt, double blast, BeamSetting setting = BeamSetting.Full)
     {
+        var disabling = setting != BeamSetting.Full; // both of the others spare the ship
         if (ship.Destroyed || damage <= 0) return;
         var direction = ship.Attitude.ToLocal(from - ship.Position).Direction(Vec3.Ahead);
         var side = FacingOf(direction);
@@ -290,6 +293,7 @@ public static class Combat
             {
                 ship.shieldsDown[(int)side] = true;
                 Crews.Learn(w.FindShip(by), 0.2);
+                Morale.Lose(w, ship, by, Morale.ShieldLost);
                 w.Report(EventKind.ShieldDown, ship.Id, by, side.ToString());
             }
             if (damage <= 0) return;
@@ -297,7 +301,8 @@ public static class Combat
 
         var toHull = !disabling ? damage : Math.Min(damage * DisablingOnHull, Math.Max(0, ship.Hull - ship.Spec.Hull * 0.05));
         ship.Hull = Math.Max(0, ship.Hull - toHull);
-        Wound(ship, toHull);
+        Wound(w, ship, by, toHull, setting == BeamSetting.Crew ? damage * AtCrew : toHull * Casualties);
+        if (setting == BeamSetting.Crew) damage *= AtCrewOnParts;
         var place = direction * ship.Radius;
         var part = ship.Parts.FirstOrDefault(p => p.Id == aimedAt && !p.Destroyed && (p.Works || !disabling))
             ?? ship.Parts.Where(p => !p.Destroyed).OrderBy(p => disabling && !p.Works).ThenBy(p => p is Subsystem { Spec.Critical: true }).ThenBy(p => p.Place.DistanceTo(place)).FirstOrDefault();
@@ -329,12 +334,17 @@ public static class Combat
     private const double Casualties = 0.6;
 
     /// <summary>Hits on the hull cost lives, among strike teams as well.</summary>
-    private static void Wound(Ship ship, double toHull)
+    private static void Wound(World w, Ship ship, string by, double toHull, double toCrew)
     {
-        var left = 1 - Casualties * toHull / ship.Spec.Hull;
+        var left = Math.Max(0, 1 - toCrew / ship.Spec.Hull);
+        Morale.Hurt(w, ship, by, toHull / ship.Spec.Hull, 1 - left);
         ship.Crew *= left;
         ship.StrikeTeam = Math.Min(ship.StrikeTeam * left, ship.Crew);
     }
+
+    /// <summary>Beams set against the crew cost twice the lives that full power
+    /// does, and do little to the parts they pass through.</summary>
+    private const double AtCrew = 1.2, AtCrewOnParts = 0.2;
 
     private const double DisablingOnShields = 0.7, DisablingOnHull = 0.08;
 
@@ -353,6 +363,7 @@ public static class Combat
             if (part.Wrecked && !worked) return;
             part.Wrecked = true;
             Crews.Learn(w.FindShip(by), 0.2);
+            Morale.Lose(w, ship, by, Morale.PartLost);
             w.Report(EventKind.PartDestroyed, ship.Id, by, part.Id);
         }
         else if (worked && !part.Works) w.Report(EventKind.PartDisabled, ship.Id, by, part.Id);
@@ -372,6 +383,7 @@ public static class Combat
             (lost.Condition, lost.Wrecked, lost.Gone) = (0, true, true);
             if (lost is Weapon weapon) (weapon.FiringAt, weapon.Ready, weapon.Aboard) = (null, 0, 0);
         }
+        Morale.Lose(w, ship, by, Morale.SectionLost);
         w.Report(EventKind.SectionLost, ship.Id, by, section.Id);
     }
 

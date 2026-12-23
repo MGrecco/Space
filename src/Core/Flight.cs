@@ -10,6 +10,9 @@ namespace FirstLight.Core;
 /// </summary>
 internal static class Flight
 {
+    /// <summary>The share of its speed a ship without engines loses a second.</summary>
+    private const double LosingWay = 0.02;
+
     public static void Move(World w, Ship ship)
     {
         if (ship.Maneuver.Kind != ManeuverKind.Skirmish) ship.Extending = false;
@@ -21,6 +24,8 @@ internal static class Flight
         Turn(w, ship, engines, effect, heading);
         var wanted = ship.Bow * Math.Min(speed, topSpeed);
         ship.Velocity += (wanted - ship.Velocity).AtMost(engines.Acceleration * effect * World.Step);
+        // A ship whose engines are out slowly loses way, or it would drift off for good.
+        if (effect <= 0) ship.Velocity *= 1 - LosingWay * World.Step;
         ship.Position += ship.Velocity * World.Step;
         StayOutside(w, ship);
     }
@@ -100,6 +105,8 @@ internal static class Flight
                     if (leansRight == (weak == Facing.Left)) across = -across;
                 }
                 if (ship.Extending) return ((across - direction * 0.35).Direction(ship.Bow), topSpeed);
+                // An enemy that is getting away is chased flat out.
+                if (away > distance * 3.5) return ((target.Position + target.Velocity * Math.Min(away / Math.Max(topSpeed, 1), 30) - ship.Position).Direction(direction), topSpeed);
                 // Up close, meet the enemy with the bow while its shield is the
                 // strongest, and go slowly enough to keep the enemy ahead.
                 var off = Exact.Radians(Math.Clamp(110 - 75 * away / distance, 10, BowIsStrongest(ship) ? 20 : 45));

@@ -43,6 +43,7 @@ internal static class Reducer
         foreach (var ship in w.ships) if (!ship.Destroyed) Combat.FireWeapons(w, ship);
         Combat.MoveProjectiles(w);
         foreach (var ship in w.ships) if (!ship.Destroyed) Crews.FightAboard(w, ship);
+        foreach (var ship in w.ships) if (!ship.Destroyed) Morale.Settle(w, ship);
         Comms.Answer(w);
     }
 
@@ -123,7 +124,12 @@ internal static class Reducer
                 return null;
 
             case SetBeams c:
-                ship.Disabling = c.Disable;
+                ship.Beams = c.Setting;
+                return null;
+
+            case AcceptTow c:
+                if (c.By is not null && (c.By == ship.Id || w.FindShip(c.By) is null)) return "no such ship to be towed by";
+                ship.TowedBy = c.By;
                 return null;
 
             case Board _: return Crews.Board(w, ship);
