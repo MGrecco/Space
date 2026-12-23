@@ -11,4 +11,7 @@
     <PackageReference Include="xunit.v3" Version="[4.0.4]" />
     <ProjectReference Include="../../src/Core/Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Update="demo-games.jsonl" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

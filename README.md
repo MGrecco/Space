@@ -28,4 +28,9 @@ To run the game, open `game/project.godot` in Godot and press Play.
 | `src/Core` | Game rules, with no engine references |
 | `tests/Core.Tests` | Tests for the rules |
 | `game` | The Godot project: what the player sees |
-| `scripts` | Checks used by CI (the automatic checks on GitHub) |
+| `scripts` | The sign-off check used by CI (the automatic checks on GitHub), and the recorder below |
+
+The core's rules come from the browser demo in `docs/reference`. To prove they
+match, `scripts/record-demo.js` plays games with the demo's own code, and the
+tests replay those games in the core. Run it again only if the demo changes; once
+the rules move on from the demo on purpose, retire that comparison.
