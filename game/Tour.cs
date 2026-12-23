@@ -39,12 +39,19 @@ public partial class Tour : Node
             "press:NEXT", "press:SKIRMISH", "press:SHIELDS", "press:BEAMS", "press:TORPEDOES", "until:fight", "see:beams", "press:FASTER", "watch:45", "check:kept in view", "press:SLOWER",
             "see:battle", "until:gun lost", "see:gun-lost", "run:1", "until:gun back", "see:gun-back", "until:over", "see:over", "press:RESTART", "check:restarted",
         ],
+        ["shield"] =
+        [
+            "press:SHIELDS", "portrait:player -0.55,0.35,-1.2", "real:0.05", "see:raising", "real:2", "see:idle", "portrait:",
+            "press:NEXT", "press:INTERCEPT", "press:TORPEDOES", "until:shield struck", "portrait:other -0.6,0.3,-1.1", "real:0.05", "see:struck", "real:0.05", "see:ring", "real:0.15", "see:spread", "portrait:",
+            "press:BEAMS", "until:fight", "portrait:other -0.6,0.3,-1.1", "real:0.6", "see:beam", "portrait:player -0.35,0.35,-1.3", "real:0.5", "see:ours", "real:0.4", "see:ours-later",
+            "until:shield down", "real:0.1", "see:collapse", "portrait:", "real:0.5", "see:deck",
+        ],
         ["portraits"] =
         [
             "portrait:player -0.55,0.28,-0.75", "see:meridian-bow", "portrait:player 0.6,0.35,0.85", "see:meridian-stern",
             "portrait:other -0.6,0.25,-0.8", "see:oath-bow", "portrait:other 0.75,0.3,0.6", "see:oath-side", "portrait:", "see:scene",
             "press:NEXT", "press:SKIRMISH", "press:SHIELDS", "press:BEAMS", "press:TORPEDOES", "until:section", "real:0.3", "portrait:other -0.7,0.3,-0.75", "see:oath-damaged",
-            "portrait:player -0.6,0.3,-0.8", "see:meridian-damaged", "portrait:", "press:PRACTICE", "press:HOLD STILL", "press:INTERCEPT", "until:destroyed", "portrait:other 1.1,0.5,1.1", "real:0.7", "see:blast", "real:2.0", "see:apart", "real:4", "see:adrift",
+            "portrait:player -0.6,0.3,-0.8", "see:meridian-damaged", "portrait:", "until:destroyed", "portrait:lost 1.1,0.5,1.1", "real:0.7", "see:blast", "real:2.0", "see:apart", "real:4", "see:adrift",
         ],
         ["converted"] =
         [
@@ -104,7 +111,9 @@ public partial class Tour : Node
                         main.Space.Portrait = null;
                         if (what == "") break;
                         var way = what.Split(' ')[1].Split(',').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
-                        main.Space.Portrait = (what.Split(' ')[0], new Vector3(way[0], way[1], way[2]));
+                        var sitter = what.Split(' ')[0];
+                        if (sitter == "lost") sitter = Us.Destroyed ? Us.Id : Them.Id;
+                        main.Space.Portrait = (sitter, new Vector3(way[0], way[1], way[2]));
                         break;
                     case "key": SendKey(Enum.Parse<Key>(what), true); SendKey(Enum.Parse<Key>(what), false); break;
                     case "hold": SendKey(Enum.Parse<Key>(what), true); await Seconds(1); SendKey(Enum.Parse<Key>(what), false); break;
@@ -151,7 +160,9 @@ public partial class Tour : Node
     private bool Reached(string what) => what switch
     {
         "fight" => Us.Weapons.Any(w => w.FiringAt is not null),
-        "destroyed" => Them.Destroyed,
+        "shield struck" => World.Events.Any(e => e.Kind == EventKind.ShieldHit && e.Ship == Them.Id),
+        "shield down" => World.Events.Any(e => e.Kind == EventKind.ShieldDown && e.Ship == Us.Id),
+        "destroyed" => Them.Destroyed || Us.Destroyed,
         "hurt" => Us.Hull < Us.Spec.Hull * 0.55 || Over,
         "tube bears" => Us.Weapons.Any(w => w.Spec.Type == WeaponType.Torpedo && World.StateOf(Us, w) == WeaponState.Ready),
         "section" => World.Events.Count(e => e.Kind == EventKind.SectionLost) >= 2 || Over,

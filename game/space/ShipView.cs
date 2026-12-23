@@ -22,6 +22,16 @@ public partial class ShipView : Node3D
         public GpuParticles3D? Fire;
     }
 
+    /// <summary>A strike on the shield, whose rings are still spreading. The place
+    /// is on a ball of size 1, before it is stretched into the shell.</summary>
+    private sealed class Impact(Vector3 at, float force, float worn, float reach)
+    {
+        public Vector3 At = at;
+        public float Age;
+        public readonly float Force = force, Worn = worn, Reach = reach;
+    }
+
+    private const int MostImpacts = 14;
     private readonly Ship ship;
     private readonly ShaderMaterial shield = new() { Shader = GD.Load<Shader>("res://space/shield.gdshader") };
     private readonly List<ShaderMaterial> hull;
@@ -40,7 +50,9 @@ public partial class ShipView : Node3D
     private readonly Vector3 middle, shell;
     private Vector3 from, to, lastAttacker;
     private Quaternion turnFrom, turnTo;
-    private float flare, hullBefore, endAge = -1;
+    private readonly List<Impact> impacts = [];
+    private float sweep = 2, hullBefore, endAge = -1;
+    private bool shielded;
     private Wound? open;
     private int openUntil, blasts;
 
@@ -126,11 +138,47 @@ public partial class ShipView : Node3D
         Quaternion = turnFrom.Slerp(turnTo, part);
     }
 
-    /// <summary>Lights the shield where it was struck.</summary>
-    public void Strike(Vector3 attacker, float size)
+    /// <summary>Shots that end within this distance have hit the ship.</summary>
+    public float Reach => (float)(ship.Spec.RadiusInMeters / SpaceView.MetersPerUnit) * 1.5f + 1.5f;
+
+    /// <summary>A shot meets the shield: a flash, and rings that spread from it.</summary>
+    public void Strike(Vector3 from, float force, float reach)
     {
-        flare = Mathf.Min(1, flare + size);
-        shield.SetShaderParameter("hit_from", (Quaternion.Inverse() * (attacker - Position)).Normalized());
+        var way = (Quaternion.Inverse() * (from - Position)).Normalized();
+        if (Holds(way)) Ripple(way, force, reach);
+    }
+
+    /// <summary>One side of the shield gives way.</summary>
+    public void Collapse(Facing side)
+    {
+        var way = side switch
+        {
+            Facing.Front => Vector3.Forward, Facing.Rear => Vector3.Back, Facing.Top => Vector3.Up,
+            Facing.Bottom => Vector3.Down, Facing.Left => Vector3.Left, _ => Vector3.Right
+        };
+        Ripple(way, 2.6f, 3.2f, worn: 1);
+    }
+
+    private static Facing SideOf(Vector3 way) => Combat.FacingOf(new Vec3(way.X, way.Y, way.Z));
+
+    private bool Holds(Vector3 way) =>
+        ship.ShieldsRaised && !ship.ShieldsDown[(int)SideOf(way)] && ship.Effect(PowerSystem.Shields) > 0;
+
+    private void Ripple(Vector3 way, float force, float reach, float? worn = null)
+    {
+        var side = SideOf(way);
+        var left = ship.Spec.Shields.Strength[side] is > 0 and var full ? (float)(ship.Shields[(int)side] / full) : 0;
+        if (impacts.Count == MostImpacts) impacts.Remove(impacts.MaxBy(i => i.Age)!);
+        impacts.Add(new((way / shell).Normalized(), force, worn ?? 1 - left, reach));
+    }
+
+    /// <summary>A beam keeps pressing on the shield, and rings follow each other
+    /// from where it lands.</summary>
+    private void Press(Vector3 way)
+    {
+        var at = (way / shell).Normalized();
+        if (impacts.Find(i => i.Age < 0.38f && i.At.Dot(at) > 0.9f) is { } last) last.At = at;
+        else Ripple(way, 0.7f, 0.95f);
     }
 
     public void AttackedFrom(Vector3 attacker) => lastAttacker = attacker;
@@ -140,9 +188,9 @@ public partial class ShipView : Node3D
     public Vector3 Surface(Vector3 shooter)
     {
         var way = (Quaternion.Inverse() * (shooter - Position)).Normalized();
-        var side = Combat.FacingOf(new Vec3(way.X, way.Y, way.Z));
-        if (ship.ShieldsRaised && !ship.ShieldsDown[(int)side] && ship.Effect(PowerSystem.Shields) > 0)
+        if (Holds(way))
         {
+            Press(way);
             return ToGlobal(middle + way / (way / shell).Length());
         }
         return ToGlobal(open is not null ? open.At * scale : Vector3.Zero);
@@ -258,13 +306,33 @@ public partial class ShipView : Node3D
 
     // ---- Every frame ----
 
+    private void AnimateShield(float dt)
+    {
+        var up = ship.ShieldsRaised && !ship.Destroyed;
+        // Raising it sends one glow along the ship from bow to stern.
+        if (up && !shielded) sweep = -1.3f;
+        shielded = up;
+        sweep = Mathf.Min(2, sweep + dt * 2.2f);
+        foreach (var impact in impacts) impact.Age += dt;
+        impacts.RemoveAll(i => i.Age > 2.8f);
+        var (places, forces) = (new Vector4[MostImpacts], new Vector4[MostImpacts]);
+        for (var i = 0; i < impacts.Count; i++)
+        {
+            var hit = impacts[i];
+            (places[i], forces[i]) = (new(hit.At.X, hit.At.Y, hit.At.Z, hit.Age), new(hit.Force, hit.Worn, hit.Reach, 0));
+        }
+        shield.SetShaderParameter("impacts", places);
+        shield.SetShaderParameter("forces", forces);
+        shield.SetShaderParameter("impact_count", impacts.Count);
+        shield.SetShaderParameter("strength", up ? 1f : 0f);
+        shield.SetShaderParameter("sweep", up ? sweep : 2f);
+    }
+
     public void Animate(float dt, Func<string, Vector3, Vector3?> aim)
     {
         clock += dt;
         foreach (var light in lights) light.EmissionEnergyMultiplier = !ship.Destroyed && clock % 2.4f < 0.35f ? 12 : 0.4f;
-        flare = Mathf.MoveToward(flare, 0, dt * 1.6f);
-        shield.SetShaderParameter("flare", flare);
-        shield.SetShaderParameter("strength", ship.ShieldsRaised && !ship.Destroyed ? 0.035f : 0f);
+        AnimateShield(dt);
 
         var speed = ship.Spec.Engines is { } engines ? (float)(ship.Velocity.Length / engines.MaxSpeed) : 0;
         foreach (var (engine, plume, shape) in plumes)

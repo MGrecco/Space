@@ -22,7 +22,7 @@ public partial class SpaceView : Node3D
     private readonly Camera3D camera = new() { Fov = 58, Near = 0.05f, Far = 20000 };
     private readonly Node3D sky = new(); // follows the camera, so it never gets nearer
     private readonly Dictionary<string, ShipView> ships = [];
-    private readonly Dictionary<int, Node3D> shots = [];
+    private readonly Dictionary<int, (Node3D Shape, bool Torpedo)> shots = [];
     private MultiMeshInstance3D dust = null!;
     private Vector3[] dustPlaces = [];
     private int eventsShown;
@@ -117,7 +117,7 @@ public partial class SpaceView : Node3D
         if (!ships.TryGetValue(e.Ship, out var ship)) return;
         switch (e.Kind)
         {
-            case EventKind.ShieldHit: ship.Strike(PlaceOf(e.Other) ?? Vector3.Zero, 0.6f); break;
+            case EventKind.ShieldDown: ship.Collapse(Enum.Parse<Facing>(e.Detail!)); break;
             case EventKind.HullHit: ship.AttackedFrom(PlaceOf(e.Other) ?? Vector3.Zero); break;
             case EventKind.SectionLost: ship.BreakOff(e.Detail!, this); break;
             case EventKind.ShipDestroyed: ship.Finish(); break;
@@ -128,14 +128,20 @@ public partial class SpaceView : Node3D
     {
         foreach (var gone in shots.Keys.Where(n => world.Projectiles.All(p => p.Number != n)).ToList())
         {
-            shots[gone].QueueFree();
+            // A shot that ends beside a ship has struck it.
+            var (shot, torpedo) = shots[gone];
+            foreach (var ship in ships.Values)
+                if (ship.Position.DistanceTo(shot.Position) < ship.Reach) ship.Strike(shot.Position, torpedo ? 1.5f : 0.7f, torpedo ? 2.2f : 0.9f);
+            shot.QueueFree();
             shots.Remove(gone);
         }
         foreach (var p in world.Projectiles)
         {
-            if (!shots.TryGetValue(p.Number, out var shot))
+            var shot = shots.TryGetValue(p.Number, out var known) ? known.Shape : null;
+            if (shot is null)
             {
-                shots[p.Number] = shot = p.Type == WeaponType.Torpedo ? ShipModels.Dart() : ShipModels.Bolt();
+                shot = p.Type == WeaponType.Torpedo ? ShipModels.Dart() : ShipModels.Bolt();
+                shots[p.Number] = (shot, p.Type == WeaponType.Torpedo);
                 AddChild(shot);
                 if (p.Type == WeaponType.Torpedo) AddChild(new Thread(shot, new Color("#8a5cff")));
             }
@@ -154,7 +160,7 @@ public partial class SpaceView : Node3D
 
     private void MoveCamera(float dt)
     {
-        if (Portrait is { Id: "torpedo" } close && shots.Values.LastOrDefault() is { } dart)
+        if (Portrait is { Id: "torpedo" } close && shots.Values.LastOrDefault().Shape is { } dart)
         {
             camera.VOffset = 0;
             camera.LookAtFromPosition(dart.ToGlobal(close.From), dart.Position);
