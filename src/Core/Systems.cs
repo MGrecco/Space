@@ -44,18 +44,22 @@ internal static class Systems
         }
     }
 
-    /// <summary>Each team works on one damaged part. A destroyed part, and the
-    /// hull, cannot be repaired in flight.</summary>
+    /// <summary>A wrecked part is patched up at this share of the usual rate.</summary>
+    private const double PatchRate = 0.35;
+
+    /// <summary>Each team works on one damaged part. A part that was destroyed is
+    /// slower to repair and stays weak. The hull cannot be repaired in flight.</summary>
     private static void Repair(World w, Ship ship)
     {
-        var damaged = ship.Parts.Where(p => !p.Destroyed && p.Condition < p.Strength).ToList();
+        var damaged = ship.Parts.Where(p => p.Condition < p.RepairLimit).ToList();
         if (damaged.Count == 0) return;
         var rate = ship.Spec.Repair.Rate * ship.Working(SubsystemKind.Repair) * World.Step;
-        // OrderBy keeps the ship's own order for parts with the same priority.
-        foreach (var part in damaged.OrderBy(p => Priority(ship, p.Id)).Take(ship.Spec.Repair.Teams))
+        // Parts that are out come before parts that are only damaged. OrderBy keeps
+        // the ship's own order for parts with the same priority.
+        foreach (var part in damaged.OrderBy(p => Priority(ship, p.Id)).ThenBy(p => p.Works).Take(ship.Spec.Repair.Teams))
         {
             var worked = part.Works;
-            part.Condition = Math.Min(part.Strength, part.Condition + rate);
+            part.Condition = Math.Min(part.RepairLimit, part.Condition + (part.Wrecked ? rate * PatchRate : rate));
             if (!worked && part.Works) w.Report(EventKind.PartRepaired, ship.Id, detail: part.Id);
         }
     }

@@ -17,7 +17,7 @@ public static class Ui
     private static readonly Font Serif = new SystemFont { FontNames = ["Georgia", "Times New Roman"] };
     private static readonly Font SerifItalic = new SystemFont { FontNames = ["Georgia", "Times New Roman"], FontItalic = true };
     private static readonly Font Mono = new SystemFont { FontNames = ["Menlo", "Consolas", "monospace"] };
-    private static readonly Font Bold = new FontVariation { BaseFont = ThemeDB.FallbackFont, VariationEmbolden = 0.6f };
+    public static readonly Font Bold = new FontVariation { BaseFont = ThemeDB.FallbackFont, VariationEmbolden = 0.6f };
 
     public static Theme Theme()
     {

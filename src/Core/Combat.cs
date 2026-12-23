@@ -4,6 +4,12 @@
 
 namespace FirstLight.Core;
 
+/// <summary>What a weapon is doing, or what stops it from firing.</summary>
+public enum WeaponState
+{
+    Ready, Firing, Charging, OutOfRange, OutOfArc, Blocked, NoTarget, NoFireControl, NoPower, Empty, Disabled, Destroyed
+}
+
 /// <summary>Weapons, shots in flight, and damage.</summary>
 internal static class Combat
 {
@@ -115,12 +121,15 @@ internal static class Combat
     }
 
     /// <summary>In range, inside the firing arc, and with no moon in the way.</summary>
-    public static bool CanHit(World w, Ship ship, Weapon weapon, Ship target)
+    public static bool CanHit(World w, Ship ship, Weapon weapon, Ship target) => Aim(w, ship, weapon, target) == WeaponState.Ready;
+
+    /// <summary>Why a weapon can or cannot reach a target from here.</summary>
+    private static WeaponState Aim(World w, Ship ship, Weapon weapon, Ship target)
     {
         var spec = weapon.Spec;
         var muzzle = Muzzle(ship, weapon);
         var line = target.Position - muzzle;
-        if (line.Length > spec.Range) return false;
+        if (line.Length > spec.Range) return WeaponState.OutOfRange;
 
         var d = ship.Attitude.ToLocal(line);
         var forward = spec.Forward.Direction();
@@ -129,10 +138,26 @@ internal static class Combat
         double ahead = d.Dot(forward), across = d.Dot(right), above = d.Dot(up);
         var sideways = Exact.Degrees(Exact.Atan2(across, ahead));
         var upward = Exact.Degrees(Exact.Atan2(above, Math.Sqrt(ahead * ahead + across * across)));
-        if (sideways < -spec.Arc.Left || sideways > spec.Arc.Right || upward < -spec.Arc.Down || upward > spec.Arc.Up) return false;
+        if (sideways < -spec.Arc.Left || sideways > spec.Arc.Right || upward < -spec.Arc.Down || upward > spec.Arc.Up) return WeaponState.OutOfArc;
 
-        foreach (var body in w.bodies) if (Passes(muzzle, target.Position, body.Position, body.Radius)) return false;
-        return true;
+        foreach (var body in w.bodies) if (Passes(muzzle, target.Position, body.Position, body.Radius)) return WeaponState.Blocked;
+        return WeaponState.Ready;
+    }
+
+    /// <summary>What a weapon is doing now, or what is stopping it.</summary>
+    public static WeaponState StateOf(World w, Ship ship, Weapon weapon)
+    {
+        if (weapon.Destroyed) return WeaponState.Destroyed;
+        if (!weapon.Works) return WeaponState.Disabled;
+        if (weapon.FiringAt is not null) return WeaponState.Firing;
+        if (ship.Working(SubsystemKind.WeaponControl) <= 0) return WeaponState.NoFireControl;
+        if (ship.power[PowerSystem.Weapons] * ship.Supply <= 0) return WeaponState.NoPower;
+        var torpedo = weapon.Spec.Type == WeaponType.Torpedo;
+        if (torpedo && weapon.Ready + weapon.Aboard == 0) return WeaponState.Empty;
+        if (w.FindShip(ship.Target) is not { Destroyed: false } target || !ship.Sees(target.Id)) return WeaponState.NoTarget;
+        var aim = Aim(w, ship, weapon, target);
+        if (aim != WeaponState.Ready) return aim;
+        return (torpedo ? weapon.Ready > 0 : weapon.Charge >= 1) ? WeaponState.Ready : WeaponState.Charging;
     }
 
     public static Vec3 Muzzle(Ship ship, Weapon weapon) => ship.Position + ship.Attitude.ToWorld(weapon.Place);
@@ -215,7 +240,11 @@ internal static class Combat
         {
             var worked = part.Works;
             part.Condition = Math.Max(0, part.Condition - damage);
-            if (part.Destroyed) w.Report(EventKind.PartDestroyed, ship.Id, by, part.Id);
+            if (part.Destroyed)
+            {
+                part.Wrecked = true;
+                w.Report(EventKind.PartDestroyed, ship.Id, by, part.Id);
+            }
             else if (worked && !part.Works) w.Report(EventKind.PartDisabled, ship.Id, by, part.Id);
             critical = part is Subsystem { Destroyed: true, Spec.Critical: true };
         }

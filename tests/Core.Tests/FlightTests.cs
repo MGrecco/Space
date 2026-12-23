@@ -121,7 +121,7 @@ public class FlightTests
     [Fact]
     public void Lost_engines_and_low_power_slow_the_ship()
     {
-        var game = Setup.TwoShips(Far);
+        var game = Setup.TwoShips(Far, us: Setup.Meridian.Unrepaired());
         game.Us().Part("drive-keel").Condition = 0;
         Assert.Equal(450, game.Do(new SetCourse("us", Vec3.Ahead, 1)).Run(30).Us().Velocity.Length, 1);
         Assert.Equal(225, game.Do(new SetPower("us", PowerSystem.Engines, 0.5)).Run(30).Us().Velocity.Length, 1);

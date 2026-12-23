@@ -5,7 +5,7 @@
   "scale": 45,
   "radius": 4.2,
   "mass": 160000,
-  "hull": 4830,
+  "hull": 4588,
   "power": {
     "output": 120,
     "battery": 3600,
@@ -13,37 +13,37 @@
   },
   "engines": { "maxSpeed": 750, "acceleration": 80, "turnRate": 12, "turnAcceleration": 9 },
   "shields": {
-    "strength": { "front": 2530, "rear": 1380, "top": 1840, "bottom": 1840, "left": 2070, "right": 2070 },
+    "strength": { "front": 2404, "rear": 1311, "top": 1748, "bottom": 1748, "left": 1966, "right": 1966 },
     "recharge": { "front": 3, "rear": 1.75, "top": 2.25, "bottom": 2.25, "left": 2.5, "right": 2.5 },
     "color": "#e5a55a"
   },
   "sensors": { "range": 120000, "scanRange": 30000, "scanTime": 10 },
   "repair": { "teams": 2, "rate": 5 },
   "subsystems": [
-    { "id": "plant", "name": "Power plant", "kind": "power", "position": [0, 0, 1.0], "strength": 2875, "critical": true },
-    { "id": "drive-port", "name": "Port drive", "kind": "engines", "position": [-0.3, 0, 3.2], "strength": 690 },
-    { "id": "drive-starboard", "name": "Starboard drive", "kind": "engines", "position": [0.3, 0, 3.2], "strength": 690 },
-    { "id": "shield-emitter", "name": "Shield emitter", "kind": "shields", "position": [0, 0.9, 1.4], "strength": 805 },
-    { "id": "sensor-mast", "name": "Sensor mast", "kind": "sensors", "position": [0, 1.4, 1.0], "strength": 518 },
-    { "id": "fire-control", "name": "Fire control", "kind": "weaponControl", "position": [0, 0.4, -1.6], "strength": 690 },
-    { "id": "workshop", "name": "Workshop", "kind": "repair", "position": [0, -0.6, 0.6], "strength": 575 },
-    { "id": "bridge", "name": "Bridge", "kind": "bridge", "position": [0, 1.0, 0.8], "strength": 690 }
+    { "id": "plant", "name": "Power plant", "kind": "power", "position": [0, 0, 1.0], "strength": 2731, "critical": true },
+    { "id": "drive-port", "name": "Port drive", "kind": "engines", "position": [-0.3, 0, 3.2], "strength": 656 },
+    { "id": "drive-starboard", "name": "Starboard drive", "kind": "engines", "position": [0.3, 0, 3.2], "strength": 656 },
+    { "id": "shield-emitter", "name": "Shield emitter", "kind": "shields", "position": [0, 0.9, 1.4], "strength": 765 },
+    { "id": "sensor-mast", "name": "Sensor mast", "kind": "sensors", "position": [0, 1.4, 1.0], "strength": 492 },
+    { "id": "fire-control", "name": "Fire control", "kind": "weaponControl", "position": [0, 0.4, -1.6], "strength": 656 },
+    { "id": "workshop", "name": "Workshop", "kind": "repair", "position": [0, -0.6, 0.6], "strength": 546 },
+    { "id": "bridge", "name": "Bridge", "kind": "bridge", "position": [0, 1.0, 0.8], "strength": 656 }
   ],
   "weapons": [
     {
-      "id": "beam-prow", "name": "Prow beam", "type": "beam", "position": [0, 0, -4.0], "strength": 402,
+      "id": "beam-prow", "name": "Prow beam", "type": "beam", "position": [0, 0, -4.0], "strength": 382,
       "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 60, "right": 60, "down": 45, "up": 45 },
-      "range": 18000, "damage": 215, "duration": 3, "recharge": 8
+      "range": 18000, "damage": 133, "duration": 3, "recharge": 8
     },
     {
-      "id": "battery-port", "name": "Port battery", "type": "pulse", "position": [-0.75, 0, -2.4], "strength": 402,
+      "id": "battery-port", "name": "Port battery", "type": "pulse", "position": [-0.75, 0, -2.4], "strength": 382,
       "forward": [-0.5, 0, -0.866], "up": [0, 1, 0], "arc": { "left": 70, "right": 40, "down": 40, "up": 40 },
-      "range": 12000, "damage": 78, "speed": 5000, "recharge": 1.5
+      "range": 12000, "damage": 48, "speed": 5000, "recharge": 1.5
     },
     {
-      "id": "battery-starboard", "name": "Starboard battery", "type": "pulse", "position": [0.75, 0, -2.4], "strength": 402,
+      "id": "battery-starboard", "name": "Starboard battery", "type": "pulse", "position": [0.75, 0, -2.4], "strength": 382,
       "forward": [0.5, 0, -0.866], "up": [0, 1, 0], "arc": { "left": 40, "right": 70, "down": 40, "up": 40 },
-      "range": 12000, "damage": 78, "speed": 5000, "recharge": 1.5
+      "range": 12000, "damage": 48, "speed": 5000, "recharge": 1.5
     }
   ]
 }

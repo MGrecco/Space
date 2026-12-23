@@ -37,7 +37,7 @@ public class ShipFileTests
     [Fact]
     public void All_problems_are_reported_together()
     {
-        var error = Assert.Throws<ContentException>(() => ShipFile.Read(Text.Replace("\"scale\": 40", "\"scale\": -1").Replace("\"hull\": 3450", "\"hull\": 0")));
+        var error = Assert.Throws<ContentException>(() => ShipFile.Read(Text.Replace("\"scale\": 40", "\"scale\": -1").Replace("\"hull\": 3278", "\"hull\": 0")));
         Assert.Equal(2, error.Problems.Count);
     }
 }

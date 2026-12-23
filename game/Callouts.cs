@@ -29,13 +29,13 @@ public static class Callouts
             EventKind.Hailed when e.Other == Sandbox.Player => Say("Desmet", $"{ship} is hailing us."),
             EventKind.Answered when e.Other == Sandbox.Player => Say(ship, e.Detail switch
             {
-                "Accepted" => "Accepts your offer to talk.", "Refused" => "Declines your offer.", _ => "Acknowledges."
+                "Accepted" => "Agrees.", "Refused" => "Refuses.", _ => "Acknowledges."
             }, Ui.Twilight),
             EventKind.ShieldDown when ours => Say("Calder", $"{Side(e.Detail)} shield is down!", Ui.Alarm),
             EventKind.ShieldDown => Say("Calder", $"Their {Side(e.Detail).ToLowerInvariant()} shield is down."),
             EventKind.PartDisabled when ours => Say("Oduya", $"{part} is out. We're on it.", Ui.Alarm),
             EventKind.PartDisabled => Say("Calder", $"Their {part.ToLowerInvariant()} is out."),
-            EventKind.PartDestroyed when ours => Say("Oduya", $"We've lost the {part.ToLowerInvariant()} for good.", Ui.Alarm),
+            EventKind.PartDestroyed when ours => Say("Oduya", $"The {part.ToLowerInvariant()} is destroyed. We'll try to patch it up.", Ui.Alarm),
             EventKind.PartDestroyed => Say("Calder", $"Their {part.ToLowerInvariant()} is destroyed."),
             EventKind.PartRepaired when ours => Say("Oduya", $"{part} is working again."),
             EventKind.PowerShort when ours => Say("Oduya", "The battery is empty. We're short of power.", Ui.Alarm),

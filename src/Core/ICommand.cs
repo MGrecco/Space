@@ -15,6 +15,8 @@ namespace FirstLight.Core;
 [JsonDerivedType(typeof(AddFaction), "addFaction")]
 [JsonDerivedType(typeof(AddShip), "addShip")]
 [JsonDerivedType(typeof(AddBody), "addBody")]
+[JsonDerivedType(typeof(AddTopic), "addTopic")]
+[JsonDerivedType(typeof(RemoveTopic), "removeTopic")]
 [JsonDerivedType(typeof(Tick), "tick")]
 [JsonDerivedType(typeof(SetCourse), "setCourse")]
 [JsonDerivedType(typeof(SetManeuver), "setManeuver")]
@@ -42,6 +44,11 @@ public sealed record AddShip(
 
 /// <summary>Adds a moon, planet, wreck or other object. Findings is what a scan reveals.</summary>
 public sealed record AddBody(string Id, string Name, Vec3 Position, double Radius, string Findings = "") : ICommand;
+
+/// <summary>Gives the player something particular to say to a ship.</summary>
+public sealed record AddTopic(Topic Topic) : ICommand;
+
+public sealed record RemoveTopic(string Id) : ICommand;
 
 /// <summary>Moves time on by one step. Nothing else does.</summary>
 public sealed record Tick : ICommand;
@@ -82,7 +89,8 @@ public sealed record Launch(string Ship) : IShipCommand;
 
 public sealed record Scan(string Ship, string Target) : IShipCommand;
 
-public sealed record Hail(string Ship, string Target, Gesture Tone) : IShipCommand;
+/// <summary>Speaks to a ship in a tone, or about a topic, which sets the tone.</summary>
+public sealed record Hail(string Ship, string Target, Gesture Tone, string? Topic = null) : IShipCommand;
 
 /// <summary>Gives up. Only a ship with no way left to defend itself can. It
 /// stops, lowers its shields and takes no more orders.</summary>

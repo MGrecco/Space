@@ -5,19 +5,25 @@
 namespace FirstLight.Core;
 
 /// <summary>Things one ship does that another captain takes a view of. The first
-/// five are hails; the rest are noticed when they happen.</summary>
-public enum Gesture { Courtesy, Question, Claim, Offer, Warning, ShieldsRaised, WeaponsLocked, Attack }
+/// six are the tones a hail can take, whatever it is about; the rest are noticed
+/// when they happen.</summary>
+public enum Gesture { Courtesy, Question, Request, Offer, Warning, Demand, ShieldsRaised, WeaponsLocked, Attack }
+
+/// <summary>Something particular a mission lets the player say to one ship: its
+/// words, and the tone it is taken in.</summary>
+public sealed record Topic(string Id, string Ship, string Words, Gesture Tone);
 
 /// <summary>How a gesture changes a captain's stance.</summary>
 public readonly record struct Shift(int Fear, int Trust, int Standing);
 
 /// <summary>
 /// A people and what they value: how each gesture lands with them, and how much
-/// trust they need before they accept an offer to talk terms. A gesture that is
-/// not listed leaves them unmoved.
+/// trust they need before they accept an offer or request. A captain whose ship
+/// cannot fight, or who is at least FearToYield afraid with half the hull gone,
+/// gives in to a demand. A gesture that is not listed leaves them unmoved.
 /// </summary>
 public sealed record Faction(
-    string Id, string Name, Shift FirstStance, IReadOnlyDictionary<Gesture, Shift> Values, int TrustToAccept = 40);
+    string Id, string Name, Shift FirstStance, IReadOnlyDictionary<Gesture, Shift> Values, int TrustToAccept = 40, int FearToYield = 80);
 
 /// <summary>One captain's view of another ship, each from 0 to 100. Standing is
 /// how secure that captain feels before their own crew.</summary>

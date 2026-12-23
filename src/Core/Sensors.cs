@@ -7,10 +7,14 @@ namespace FirstLight.Core;
 /// <summary>Detecting and scanning other ships and objects.</summary>
 internal static class Sensors
 {
+    /// <summary>How far the crew can see and aim by eye, in meters, however badly
+    /// the sensors are damaged. It is enough to go on fighting.</summary>
+    public const double SightRange = 25000;
+
     public static void Look(World w, Ship ship)
     {
         var effect = ship.Effect(PowerSystem.Sensors);
-        var range = ship.Spec.Sensors.Range * effect;
+        var range = Math.Max(SightRange, ship.Spec.Sensors.Range * effect);
         foreach (var other in w.ships) Check(other, !other.Destroyed);
         foreach (var body in w.bodies) Check(body, true);
         if (ship.Scanning is not null) ContinueScan(w, ship, effect);
@@ -35,6 +39,7 @@ internal static class Sensors
     {
         if (w.Find(target) is not { } other || !ship.Sees(target)) return "the target is not on sensors";
         if (Gap(ship, other) > ship.Spec.Sensors.ScanRange) return "too far away to scan";
+        if (ship.Effect(PowerSystem.Sensors) <= 0) return "the sensors are out";
         if (ship.Scanning == target) return null;
         (ship.Scanning, ship.ScanProgress) = (target, 0);
         w.Report(EventKind.ScanStarted, ship.Id, target);

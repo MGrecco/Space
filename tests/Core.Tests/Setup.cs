@@ -14,11 +14,14 @@ internal static class Setup
     /// <summary>Values for tests only, in the spirit of the browser demo.</summary>
     public static readonly Faction Throne = new("throne", "The Throne", new(20, 35, 60), new Dictionary<Gesture, Shift>
     {
-        [Gesture.Courtesy] = new(0, 8, 5), [Gesture.Question] = new(0, 3, 0), [Gesture.Claim] = new(8, -6, -8),
+        [Gesture.Courtesy] = new(0, 8, 5), [Gesture.Question] = new(0, 3, 0), [Gesture.Demand] = new(8, -6, -8),
         [Gesture.Warning] = new(20, -10, -10), [Gesture.ShieldsRaised] = new(20, -15, 0), [Gesture.Attack] = new(30, -40, -10),
     });
 
     public static readonly Faction Concord = new("concord", "The Concord", new(10, 40, 60), new Dictionary<Gesture, Shift>());
+
+    /// <summary>The same ship with no one to repair it, for tests about damage.</summary>
+    public static ShipSpec Unrepaired(this ShipSpec spec) => spec with { Repair = new(0, 0) };
 
     public static string PackageFile(string id) => Path.Combine(AppContext.BaseDirectory, "packages", id, "ship.json");
     private static ShipSpec Ship(string id) => ShipFile.Read(File.ReadAllText(PackageFile(id)), id);

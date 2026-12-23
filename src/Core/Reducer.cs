@@ -18,6 +18,11 @@ internal static class Reducer
             case AddFaction c: w.factions[c.Faction.Id] = c.Faction; break;
             case AddShip c: Add(w, c); break;
             case AddBody c: Add(w, c); break;
+            case AddTopic c:
+                w.topics.RemoveAll(t => t.Id == c.Topic.Id);
+                w.topics.Add(c.Topic);
+                break;
+            case RemoveTopic c: w.topics.RemoveAll(t => t.Id == c.Id); break;
             case IShipCommand c:
                 if (w.FindShip(c.Ship) is not { Destroyed: false } ship) w.Report(EventKind.Refused, c.Ship, detail: "no such ship");
                 else if ((ship.Surrendered ? "the ship has surrendered" : Obey(w, ship, c)) is { } reason) w.Report(EventKind.Refused, ship.Id, detail: reason);
@@ -120,7 +125,7 @@ internal static class Reducer
                 return Combat.LaunchSalvo(w, ship) ? null : "no tube can fire at the target";
 
             case Scan c: return Sensors.Start(w, ship, c.Target);
-            case Hail c: return Comms.Hail(w, ship, c.Target, c.Tone);
+            case Hail c: return Comms.Hail(w, ship, c.Target, c.Tone, c.Topic);
 
             case SetOrder c:
                 (ship.Order, ship.OrderDone, ship.Retreating) = (c.Order, false, false);
@@ -129,14 +134,19 @@ internal static class Reducer
             case Surrender _:
                 if (ship.CanFight) return "the ship can still fight";
                 if (ship.CanShield) return "the ship still has its shields";
-                (ship.Surrendered, ship.ShieldsRaised, ship.Retreating, ship.Order) = (true, false, false, null);
-                (ship.Target, ship.TargetPart, ship.Scanning) = (null, null, null);
-                ship.firing.Clear();
-                ship.Maneuver = new(ManeuverKind.FullStop);
-                w.Report(EventKind.Surrendered, ship.Id);
+                GiveUp(w, ship);
                 return null;
         }
         throw new ArgumentException($"Unknown command {command.GetType().Name}");
+    }
+
+    public static void GiveUp(World w, Ship ship)
+    {
+        (ship.Surrendered, ship.ShieldsRaised, ship.Retreating, ship.Order) = (true, false, false, null);
+        (ship.Target, ship.TargetPart, ship.Scanning) = (null, null, null);
+        ship.firing.Clear();
+        ship.Maneuver = new(ManeuverKind.FullStop);
+        w.Report(EventKind.Surrendered, ship.Id);
     }
 
     private static string? Unseen(World w, Ship ship, string? target) =>

@@ -17,8 +17,9 @@ namespace FirstLight.Game;
 /// </summary>
 public partial class Tour : Node
 {
-    // "press:X" clicks a button or tab, "pick:A=B" chooses B in the list showing
-    // A, "key:K" presses a key, "hold:K" holds it for a second, "run:N" lets N
+    // "press:X" clicks a tile, "set:X=N" presses a scale at N, "steer:N" presses the
+    // compass at a bearing, "watch:N" plays N seconds as a person would see them
+    // and notes whether the target stayed in view, "key:K" presses a key, "hold:K" holds it for a second, "run:N" lets N
     // seconds pass at once, "real:N" waits N real seconds, "see:X" saves a
     // picture, and "check:X" is one of the checks below.
     private static readonly Dictionary<string, string[]> Routes = new()
@@ -26,24 +27,21 @@ public partial class Tour : Node
         ["stations"] =
         [
             "see:start", "real:3", "check:time moved", "key:Space", "real:1", "check:paused", "key:Space",
-            "press:100%", "run:12", "check:at speed", "see:helm", "press:Starboard 45°", "run:12", "check:turned", "press:Climb 30°", "press:Level off",
-            "key:Tab", "check:has target", "press:Intercept", "run:5", "check:intercepting", "pick:Chase view=Target view", "see:target-view",
-            "press:Tactical", "press:Raise shields", "check:shields up", "press:More power to shields", "see:tactical", "press:Lower shields",
-            "press:Science", "press:Gilded Oath", "run:1", "press:Scan target", "run:12", "check:scanned", "see:science",
-            "press:Engineering", "press:Repair Bridge first", "see:engineering",
-            "press:Communications", "press:Greet them", "press:Offer terms", "run:4", "see:communications", "press:Log", "see:log",
-            "pick:Target view=Tactical view", "see:tactical-view", "hold:A", "check:by hand", "press:Practice", "press:Hold still",
+            "set:SPEED=100", "run:12", "check:at speed", "steer:60", "run:12", "check:turned", "set:CLIMB=30", "run:6", "check:climbing", "set:CLIMB=0",
+            "press:NEXT", "check:has target", "see:locked", "press:INTERCEPT", "run:5", "check:intercepting", "key:G", "check:shields up",
+            "set:SHLD=125", "check:shield power", "press:SCAN", "run:12", "check:scanned", "press:Aim: ENGINES", "check:aiming", "see:scanned",
+            "press:HAIL", "press:GREET", "press:ASK ABOUT THE WRECK", "press:OFFER TERMS", "run:4", "see:hail", "press:REPAIRS", "press:Repair Bridge", "see:repairs",
+            "press:FINDINGS", "see:findings", "press:LOG", "see:log", "press:LOG", "press:CAMERA", "real:1", "see:chase", "press:CAMERA", "see:tactical",
+            "hold:A", "check:by hand", "press:PRACTICE", "press:HOLD STILL", "see:practice",
         ],
         ["battle"] =
         [
-            "key:Tab", "press:Helm", "press:Intercept", "press:Tactical", "press:Raise shields", "run:14", "press:Fire beams", "press:Fire torpedoes at will",
-            "until:fight", "see:beams", "run:20", "see:battle", "pick:Chase view=Target view", "run:25", "see:battle-3",
-            "press:Engineering", "see:damage", "until:over", "see:over", "press:Restart", "check:restarted",
+            "press:NEXT", "press:SKIRMISH", "press:SHIELDS", "press:BEAMS", "press:TORPEDOES", "until:fight", "see:beams", "press:FASTER", "watch:45", "check:kept in view", "press:SLOWER",
+            "see:battle", "until:gun lost", "see:gun-lost", "run:1", "until:gun back", "see:gun-back", "until:over", "see:over", "press:RESTART", "check:restarted",
         ],
         ["orbit"] =
         [
-            "press:Science", "press:Orr", "press:Helm", "press:Orbit", "run:100", "see:orbit", "press:Science", "press:Wreck", "press:Scan target", "run:10",
-            "check:scanned", "see:wreck",
+            "press:NEXT", "press:NEXT", "press:ORBIT", "run:100", "see:orbit", "press:NEXT", "press:SCAN", "run:10", "check:scanned", "press:FINDINGS", "see:wreck",
         ],
     };
 
@@ -51,6 +49,7 @@ public partial class Tour : Node
     private readonly string name;
     private readonly string? shots;
     private int pictures, timeBefore;
+    private double inView;
 
     private Tour(Main main, string name, string? shots) => (this.main, this.name, this.shots) = (main, name, shots);
 
@@ -74,12 +73,14 @@ public partial class Tour : Node
             foreach (var next in Routes[name])
             {
                 step = next;
-                await Frames(4);
+                await Seconds(0.15); // the deck refreshes ten times a second
                 var (verb, what) = (step[..step.IndexOf(':')], step[(step.IndexOf(':') + 1)..]);
                 switch (verb)
                 {
                     case "press": await Press(what); break;
-                    case "pick": Pick(what); break;
+                    case "set": Set(what.Split('=')[0], double.Parse(what.Split('=')[1])); break;
+                    case "steer": Steer(float.Parse(what)); break;
+                    case "watch": await Watch(double.Parse(what)); break;
                     case "key": SendKey(Enum.Parse<Key>(what), true); SendKey(Enum.Parse<Key>(what), false); break;
                     case "hold": SendKey(Enum.Parse<Key>(what), true); await Seconds(1); SendKey(Enum.Parse<Key>(what), false); break;
                     case "run": Run(double.Parse(what), () => false); break;
@@ -106,17 +107,49 @@ public partial class Tour : Node
         "time moved" => World.Time - timeBefore is > 40 and < 75, // 3 seconds are 60 steps
         "paused" => World.Time == timeBefore,
         "at speed" => Us.Velocity.Length > 850,
-        "turned" => Us.Bow.X > 0.6,
+        "turned" => Compass.Bearing(Us.Bow) is > 50 and < 70,
+        "climbing" => Us.Bow.Y > 0.3,
         "has target" => Us.Target is not null,
         "intercepting" => Us.Maneuver.Kind == ManeuverKind.Intercept,
         "shields up" => Us.ShieldsRaised,
+        "shield power" => Us.Power[PowerSystem.Shields] == 1.25,
+        "aiming" => Us.TargetPart?.StartsWith("drive") == true,
         "scanned" => Us.Contacts.Any(c => c.Id == Us.Target && c.Scanned),
-        "by hand" => Us.Maneuver.Kind == ManeuverKind.Helm && Us.Maneuver.Turn == Vec3.Zero && Us.Turning.Length < 0.4,
+        "by hand" => Us.Maneuver.Kind == ManeuverKind.Helm && Us.Maneuver.Turn == Vec3.Zero,
+        "kept in view" => inView > 0.97,
         "restarted" => World.Seconds < 5 && !Us.Destroyed,
         _ => throw new ArgumentException($"unknown check {what}")
     };
 
-    private bool Reached(string what) => what == "fight" ? Us.Weapons.Any(w => w.FiringAt is not null) : Us.Destroyed || Them.Destroyed || Us.Surrendered || Them.Surrendered;
+    private bool Reached(string what) => what switch
+    {
+        "fight" => Us.Weapons.Any(w => w.FiringAt is not null),
+        "gun lost" => Us.Weapons.Any(w => w.Destroyed) || Over,
+        "gun back" => Us.Weapons.Any(w => w.Wrecked && w.Works) || Over,
+        _ => Over
+    };
+
+    private bool Over => World.Events.Any(e => e.Kind == EventKind.Escaped) || Us.Destroyed || Them.Destroyed || Us.Surrendered || Them.Surrendered;
+
+    /// <summary>Lets the game run by itself, checking every frame whether a
+    /// person could see the target.</summary>
+    private async Task Watch(double seconds)
+    {
+        int seen = 0, frames = 0;
+        var until = World.Seconds + seconds;
+        while (World.Seconds < until && !Over)
+        {
+            await Frames(1);
+            if (main.Space.PlaceOf(Us.Target) is not { } at) continue;
+            frames++;
+            var camera = main.Space.Camera;
+            var size = GetViewport().GetVisibleRect().Size;
+            var point = camera.IsPositionBehind(at) ? new Vector2(-1, -1) : camera.UnprojectPosition(at);
+            if (new Rect2(0, 0, size.X, size.Y - Deck.Height - 10).HasPoint(point)) seen++;
+        }
+        inView = frames == 0 ? 0 : (double)seen / frames;
+        GD.Print($"Tour {name}: target in view {inView * 100:0}% of {frames} frames");
+    }
 
     private bool Run(double seconds, Func<bool> done)
     {
@@ -130,18 +163,8 @@ public partial class Tour : Node
 
     private async Task Press(string what)
     {
-        // Tabs are not buttons, but are clicked in the same way.
-        foreach (var tabs in Visible<TabContainer>())
-            for (var i = 0; i < tabs.GetTabCount(); i++)
-                if (tabs.GetTabTitle(i) == what)
-                {
-                    var bar = tabs.GetTabBar();
-                    Click(bar.GetGlobalTransformWithCanvas() * bar.GetTabRect(i).GetCenter());
-                    if (tabs.CurrentTab != i) throw new InvalidOperationException("the tab did not open");
-                    return;
-                }
-        var button = Visible<Button>().FirstOrDefault(b => b.Text == what || b.AccessibilityName == what)
-            ?? throw new InvalidOperationException("there is no such button");
+        var button = Visible<BaseButton>().FirstOrDefault(b => b.AccessibilityName == what)
+            ?? throw new InvalidOperationException("there is no such tile");
         if (button.Disabled) throw new InvalidOperationException("the button is disabled");
         for (Node? n = button; n is not null; n = n.GetParent()) if (n is ScrollContainer scroll) scroll.EnsureControlVisible(button);
         await Frames(2);
@@ -161,13 +184,16 @@ public partial class Tour : Node
             }, true);
     }
 
-    private void Pick(string what)
+    private void Set(string scale, double value)
     {
-        var (shown, wanted) = (what.Split('=')[0], what.Split('=')[1]);
-        var list = Visible<OptionButton>().First(o => o.Text == shown);
-        var index = Enumerable.Range(0, list.ItemCount).First(i => list.GetItemText(i) == wanted);
-        list.Select(index);
-        list.EmitSignal(OptionButton.SignalName.ItemSelected, index);
+        var found = Visible<Control>().OfType<Scale>().First(c => c.AccessibilityName == scale);
+        Click(found.GetGlobalTransformWithCanvas() * found.PlaceOf(value));
+    }
+
+    private void Steer(float bearing)
+    {
+        var compass = Visible<Control>().OfType<Compass>().First();
+        Click(compass.GetGlobalTransformWithCanvas() * (compass.Size / 2 + Vector2.Up.Rotated(Mathf.DegToRad(bearing)) * 45));
     }
 
     private void SendKey(Key key, bool down) =>
@@ -179,11 +205,12 @@ public partial class Tour : Node
         await Seconds(1.2); // lets the camera settle
         // Draw now: a hidden window would otherwise never draw another frame.
         RenderingServer.ForceDraw();
+        RenderingServer.ForceDraw(); // the close-up viewer is drawn one frame behind
         GetViewport().GetTexture().GetImage().SavePng($"{shots}/{name}-{++pictures:00}-{what}.png");
     }
 
     private IEnumerable<T> Visible<T>() where T : Control =>
-        main.FindChildren("*", typeof(T).Name, true, false).OfType<T>().Where(c => c.IsVisibleInTree());
+        main.FindChildren("*", "Control", true, false).OfType<T>().Where(c => c.IsVisibleInTree());
 
     private async Task Seconds(double seconds) => await ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
 

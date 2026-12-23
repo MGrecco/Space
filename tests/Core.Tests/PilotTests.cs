@@ -93,7 +93,7 @@ public class PilotTests
     [Fact]
     public void When_both_ships_are_disarmed_both_get_away()
     {
-        var game = With(new(OrderKind.Attack, "us"), 8000).Do(new SetOrder("us", new Order(OrderKind.Attack, "them"))).Run(3);
+        var game = Setup.TwoShips(new(0, 0, -8000), new Order(OrderKind.Attack, "us"), Setup.Meridian.Unrepaired(), Setup.Oath.Unrepaired()).Do(new SetOrder("us", new Order(OrderKind.Attack, "them"))).Run(3);
         Break(game.Us(), weapons: true, shields: true);
         Break(game.Them(), weapons: true, shields: true);
         game.Until(() => game.Happened(EventKind.Escaped, "us") && game.Happened(EventKind.Escaped, "them"), 400);

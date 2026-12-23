@@ -37,17 +37,60 @@ public class SystemsTests
     }
 
     [Fact]
-    public void Repairs_follow_the_priority_list_and_skip_destroyed_parts()
+    public void Repairs_follow_the_priority_list()
     {
-        var game = Setup.TwoShips(Near).Do(new SetRepairs("us", ["workshop", "bridge", "lantern"]));
+        var game = Setup.TwoShips(Near).Do(new SetRepairs("us", ["bridge", "lantern"]));
         foreach (var id in new[] { "plant", "lantern", "bridge" }) game.Us().Part(id).Condition = 100;
-        game.Us().Part("workshop").Condition = 0;
-        game.Us().subsystems.RemoveAll(p => p.Id == "workshop"); // without it, repairs run at full rate
         game.Run(10);
         Assert.Equal(160, game.Us().Part("bridge").Condition, 0.01);
         Assert.Equal(160, game.Us().Part("lantern").Condition, 0.01);
         Assert.Equal(100, game.Us().Part("plant").Condition);
-        game.Until(() => game.Happened(EventKind.PartRepaired, "us", "bridge"), 30);
+        game.Until(() => game.Happened(EventKind.PartRepaired, "us", "bridge"), 40);
+    }
+
+    [Fact]
+    public void A_wrecked_weapon_can_be_patched_up_slowly_but_stays_weak()
+    {
+        var game = Setup.TwoShips(Near);
+        var beam = game.Us().Part("beam-dorsal");
+        (beam.Condition, beam.Wrecked) = (0, true);
+        var seconds = game.Until(() => beam.Works, 200);
+        Assert.InRange(seconds, 45, 120);
+        game.Run(120);
+        Assert.Equal(beam.Strength * 0.6, beam.Condition, 0.01);
+    }
+
+    [Fact]
+    public void A_ship_without_sensors_can_still_see_and_fight_close_by()
+    {
+        var game = Setup.TwoShips(Near).Do(new SetShields("us", true), new SetTarget("us", "them"), new OpenFire("us", WeaponType.Beam));
+        (game.Us().Part("lantern").Condition, game.Us().Part("lantern").Wrecked) = (0, true);
+        game.Run(12);
+        Assert.Equal("them", game.Us().Target);
+        Assert.True(game.World.Events.Count(e => e.Kind == EventKind.WeaponFired && e.Ship == "us") >= 3);
+        game.Do(new Scan("us", "them"));
+        Assert.True(game.Happened(EventKind.Refused, "us", "the sensors are out"));
+    }
+
+    [Fact]
+    public void A_weapon_says_what_is_stopping_it()
+    {
+        var game = Setup.TwoShips(Near);
+        var (us, beam) = (game.Us(), game.Us().Weapons[0]);
+        WeaponState State() => game.World.StateOf(us, beam);
+        Assert.Equal(WeaponState.NoTarget, State());
+        game.Do(new SetTarget("us", "them"));
+        Assert.Equal(WeaponState.Ready, State());
+        game.Do(new OpenFire("us", WeaponType.Beam)).Run(1);
+        Assert.Equal(WeaponState.Firing, State());
+        game.Run(4);
+        Assert.Equal(WeaponState.Charging, State());
+        us.Part("fire-control").Condition = 0;
+        Assert.Equal(WeaponState.NoFireControl, State());
+        beam.Condition = 1;
+        Assert.Equal(WeaponState.Disabled, State());
+        beam.Condition = 0;
+        Assert.Equal(WeaponState.Destroyed, State());
     }
 
     [Fact]
@@ -93,6 +136,28 @@ public class SystemsTests
         Assert.Equal((20, 43, 65), (stance.Fear, stance.Trust, stance.Standing));
         game.Do(new Hail("us", "them", Gesture.Courtesy)); // said twice, worth half
         Assert.Equal(47, stance.Trust);
+    }
+
+    [Fact]
+    public void A_mission_can_add_its_own_things_to_say()
+    {
+        var game = Setup.TwoShips(Near).Do(new Hail("us", "them", Gesture.Courtesy, "wreck"));
+        Assert.True(game.Happened(EventKind.Refused, "us", "there is nothing to say about that"));
+        game.Do(new AddTopic(new("wreck", "them", "Ask about the wreck", Gesture.Question)), new Hail("us", "them", Gesture.Courtesy, "wreck")).Run(4);
+        Assert.True(game.Happened(EventKind.Hailed, "us", "wreck")); // what a mission listens for
+        Assert.True(game.Happened(EventKind.Answered, "them", "Heard"));
+        Assert.Equal(38, game.Them().Stances["us"].Trust); // taken as a question
+        Assert.Empty(game.Do(new RemoveTopic("wreck")).World.Topics);
+    }
+
+    [Fact]
+    public void A_captain_gives_in_to_a_demand_only_when_there_is_no_way_out()
+    {
+        var game = Setup.TwoShips(Near, new Order(OrderKind.Hold)).Do(new Hail("us", "them", Gesture.Demand)).Run(4);
+        Assert.True(game.Happened(EventKind.Answered, "them", "Refused"));
+        foreach (var weapon in game.Them().Weapons) weapon.Condition = 0;
+        game.Do(new Hail("us", "them", Gesture.Demand)).Run(4);
+        Assert.True(game.Them().Surrendered);
     }
 
     [Fact]

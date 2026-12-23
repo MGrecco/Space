@@ -21,12 +21,14 @@ public static class Sandbox
         // How the Throne takes what you do; the numbers are the browser demo's.
         yield return new AddFaction(new Faction("throne", "The Throne", new Shift(20, 35, 60), new Dictionary<Gesture, Shift>
         {
-            [Gesture.Courtesy] = new(0, 8, 5), [Gesture.Question] = new(0, 3, 0), [Gesture.Claim] = new(8, -6, -8),
+            [Gesture.Courtesy] = new(0, 8, 5), [Gesture.Question] = new(0, 3, 0), [Gesture.Demand] = new(8, -6, -8),
             [Gesture.Warning] = new(20, -10, -10), [Gesture.ShieldsRaised] = new(20, -15, 0),
             [Gesture.WeaponsLocked] = new(10, -10, 0), [Gesture.Attack] = new(30, -40, -10),
         }));
         yield return new AddShip(Player, Read(Player), "concord", Vec3.Zero, Vec3.Ahead);
         yield return new AddShip(Other, Read(Other), "throne", new Vec3(9000, 1500, -26000), new Vec3(-0.4, 0, 1), new Order(OrderKind.Approach, Player, 7000));
+        // An example of a line that belongs to one situation. Missions add these.
+        yield return new AddTopic(new Topic("wreck", Other, "Ask about the wreck", Gesture.Question));
         var orr = new Vec3(-15000, -7000, -24000);
         yield return new AddBody("orr", "Orr", orr, 7000, "A small grey moon. No air, no water. Something metallic lies near its north pole.");
         yield return new AddBody("wreck", "Wreck", orr + new Vec3(1500, 7000, 1800), 120, "It left the Aether violently. The failure pattern is unknown.");

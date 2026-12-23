@@ -13,7 +13,7 @@ public partial class ShieldPicture : Control
 {
     private Ship? ship;
 
-    public ShieldPicture() => CustomMinimumSize = new(150, 128);
+    public ShieldPicture() => CustomMinimumSize = new(122, 104);
 
     public void Show(Ship? shown)
     {
@@ -24,6 +24,8 @@ public partial class ShieldPicture : Control
     public override void _Draw()
     {
         if (ship is null) return;
+        // Drawn at 150 by 128, then fitted to the room there is.
+        DrawSetTransform(Vector2.Zero, 0, Vector2.One * Mathf.Min(Size.X / 150, Size.Y / 128));
         var c = new Vector2(62, 64);
         // Arcs run clockwise from starboard, as angles do on screen.
         foreach (var (side, middle) in new[] { (Facing.Front, -90f), (Facing.Right, 0f), (Facing.Rear, 90f), (Facing.Left, 180f) })

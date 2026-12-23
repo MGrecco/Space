@@ -30,6 +30,7 @@ public sealed class World
     internal readonly List<Body> bodies = [];
     internal readonly List<Projectile> projectiles = [];
     internal readonly List<PendingAnswer> answers = [];
+    internal readonly List<Topic> topics = [];
     internal readonly List<SimEvent> events = [];
 
     internal World() { }
@@ -42,6 +43,7 @@ public sealed class World
     public IReadOnlyList<Body> Bodies => bodies;
     public IReadOnlyList<Projectile> Projectiles => projectiles;
     public IReadOnlyList<PendingAnswer> Answers => answers;
+    public IReadOnlyList<Topic> Topics => topics;
     public IReadOnlyList<SimEvent> Events => events;
     public int ProjectilesFired { get; internal set; }
 
@@ -50,6 +52,9 @@ public sealed class World
     /// <summary>A ship still in one piece, or a body.</summary>
     public ISpaceObject? Find(string? id) =>
         (ISpaceObject?)ships.Find(s => s.Id == id && !s.Destroyed) ?? bodies.Find(b => b.Id == id);
+
+    /// <summary>What a ship's weapon is doing now, or what is stopping it.</summary>
+    public WeaponState StateOf(Ship ship, Weapon weapon) => Combat.StateOf(this, ship, weapon);
 
     internal void Report(EventKind kind, string ship, string? other = null, string? detail = null, double amount = 0) =>
         events.Add(new(Time, kind, ship, other, detail, amount));
@@ -103,6 +108,13 @@ public class Part
     public double Condition { get; internal set; }
     [JsonIgnore] public bool Works => Condition > Strength * DisabledAt;
     [JsonIgnore] public bool Destroyed => Condition <= 0;
+
+    /// <summary>True once a part has been destroyed. It can be patched up, slowly,
+    /// but never fully restored.</summary>
+    public bool Wrecked { get; internal set; }
+
+    /// <summary>The most it can be repaired to.</summary>
+    [JsonIgnore] public double RepairLimit => Wrecked ? Strength * Math.Min(1, DisabledAt + 0.1) : Strength;
 }
 
 public sealed class Subsystem : Part
@@ -185,6 +197,9 @@ public sealed class Ship : ISpaceObject
     /// <summary>Radians a second about the ship's own axes.</summary>
     public Vec3 Turning { get; internal set; }
     public Maneuver Maneuver { get; internal set; } = new(ManeuverKind.FullStop);
+    /// <summary>In a skirmish: true while drawing away for another pass.</summary>
+    public bool Extending { get; internal set; }
+    public int PassStarted { get; internal set; } = -1000;
     [JsonIgnore] public Vec3 Bow => Attitude.ToWorld(Vec3.Ahead);
 
     // Systems
@@ -287,4 +302,4 @@ public sealed class Projectile : ISpaceObject
 }
 
 /// <summary>A captain thinking over a hail.</summary>
-public sealed record PendingAnswer(int At, string From, string To, Gesture Tone);
+public sealed record PendingAnswer(int At, string From, string To, Gesture Tone, string? Topic = null);

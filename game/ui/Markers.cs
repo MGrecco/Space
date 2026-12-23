@@ -41,7 +41,7 @@ public partial class Markers(SpaceView space, World world) : Control
             if (chosen) color = Ui.Alarm;
             var label = $"{Callouts.Name(world, thing.Id)}  {Kilometers(us.Position.DistanceTo(thing.Position) - thing.Radius)}";
             var frame = GetRect().Grow(-46);
-            frame.End = frame.End with { Y = frame.End.Y - StationPanels.Height };
+            frame.End = frame.End with { Y = frame.End.Y - Deck.Height };
             if (OnScreen(thing) is { } at && frame.HasPoint(at))
             {
                 var distance = Mathf.Max(space.PlaceOf(thing.Id)!.Value.DistanceTo(space.Camera.Position), 0.1f);

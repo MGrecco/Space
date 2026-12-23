@@ -25,16 +25,23 @@ dotnet test --project tests/Core.Tests/Core.Tests.csproj
 To run the game, open `game/project.godot` in Godot and press Play. You command
 the *Meridian* on a practice range with the *Gilded Oath*, a moon and a wreck.
 
+Everything is on the command deck at the bottom: press a tile to give an order,
+and it stays lit while the order stands. Press or drag the upright scales to set
+speed, climb and power, and press the compass to steer. The tiles at the right
+open drawers for hails, repairs, findings and the log. Small letters on the tiles
+are their keys.
+
 | Control | What it does |
 | --- | --- |
+| Click a contact, or Tab | Choose a target; the camera then keeps it in view |
 | Drag, scroll | Look around, zoom |
-| Click a contact, or Tab | Choose a target |
+| C | Change the camera |
 | Right-click | Turn toward that point |
 | W S, A D, Q E | Pitch, turn and roll by hand |
 | R, F | Faster, slower |
-| G, B, X, T | Shields, beams, one torpedo salvo, scan |
-| 1 to 7 | Open a station |
-| C | Change the camera |
+| K, I, O, L, V, H | Skirmish, intercept, orbit, hold range, retreat, full stop |
+| G, B, M, X, T | Shields, beams, torpedoes, one salvo, scan |
+| Y, U, J, P | Hail, repairs, findings, log |
 | Space, = and - | Pause, speed time up, slow it down |
 
 The game can also play itself to check that everything works. The routes are in

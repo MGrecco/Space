@@ -5,7 +5,7 @@
   "scale": 40,
   "radius": 3.3,
   "mass": 90000,
-  "hull": 3450,
+  "hull": 3278,
   "power": {
     "output": 100,
     "battery": 3000,
@@ -13,35 +13,35 @@
   },
   "engines": { "maxSpeed": 900, "acceleration": 120, "turnRate": 18, "turnAcceleration": 14 },
   "shields": {
-    "strength": { "front": 1840, "rear": 1380, "top": 1610, "bottom": 1610, "left": 1610, "right": 1610 },
+    "strength": { "front": 1748, "rear": 1311, "top": 1530, "bottom": 1530, "left": 1530, "right": 1530 },
     "recharge": { "front": 3, "rear": 2.25, "top": 2.5, "bottom": 2.5, "left": 2.5, "right": 2.5 },
     "color": "#5fd0c4"
   },
   "sensors": { "range": 150000, "scanRange": 40000, "scanTime": 8 },
   "repair": { "teams": 2, "rate": 6 },
   "subsystems": [
-    { "id": "plant", "name": "Power plant", "kind": "power", "position": [0, 0, 0.8], "strength": 2070, "critical": true },
-    { "id": "drive-main", "name": "Main drive", "kind": "engines", "position": [0, 0, 2.6], "strength": 690 },
-    { "id": "drive-keel", "name": "Keel drive", "kind": "engines", "position": [0, -0.4, 2.0], "strength": 575 },
-    { "id": "shield-emitter", "name": "Shield emitter", "kind": "shields", "position": [0, 0.4, 0.2], "strength": 690 },
-    { "id": "lantern", "name": "Sensor lantern", "kind": "sensors", "position": [0, 0, -3.2], "strength": 575 },
-    { "id": "fire-control", "name": "Fire control", "kind": "weaponControl", "position": [0, 0.2, -0.8], "strength": 575 },
-    { "id": "workshop", "name": "Workshop", "kind": "repair", "position": [0, -0.2, 0.4], "strength": 575 },
-    { "id": "bridge", "name": "Bridge", "kind": "bridge", "position": [0, 0.3, -1.4], "strength": 575 }
+    { "id": "plant", "name": "Power plant", "kind": "power", "position": [0, 0, 0.8], "strength": 1966, "critical": true },
+    { "id": "drive-main", "name": "Main drive", "kind": "engines", "position": [0, 0, 2.6], "strength": 656 },
+    { "id": "drive-keel", "name": "Keel drive", "kind": "engines", "position": [0, -0.4, 2.0], "strength": 546 },
+    { "id": "shield-emitter", "name": "Shield emitter", "kind": "shields", "position": [0, 0.4, 0.2], "strength": 656 },
+    { "id": "lantern", "name": "Sensor lantern", "kind": "sensors", "position": [0, 0, -3.2], "strength": 546 },
+    { "id": "fire-control", "name": "Fire control", "kind": "weaponControl", "position": [0, 0.2, -0.8], "strength": 546 },
+    { "id": "workshop", "name": "Workshop", "kind": "repair", "position": [0, -0.2, 0.4], "strength": 546 },
+    { "id": "bridge", "name": "Bridge", "kind": "bridge", "position": [0, 0.3, -1.4], "strength": 546 }
   ],
   "weapons": [
     {
-      "id": "beam-dorsal", "name": "Dorsal beam", "type": "beam", "position": [0, 0.5, -1.0], "strength": 345,
+      "id": "beam-dorsal", "name": "Dorsal beam", "type": "beam", "position": [0, 0.5, -1.0], "strength": 328,
       "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 120, "right": 120, "down": 10, "up": 80 },
       "range": 20000, "damage": 56, "duration": 3, "recharge": 6
     },
     {
-      "id": "beam-ventral", "name": "Ventral beam", "type": "beam", "position": [0, -0.5, -1.0], "strength": 345,
+      "id": "beam-ventral", "name": "Ventral beam", "type": "beam", "position": [0, -0.5, -1.0], "strength": 328,
       "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 120, "right": 120, "down": 80, "up": 10 },
       "range": 20000, "damage": 56, "duration": 3, "recharge": 6
     },
     {
-      "id": "tube-bow", "name": "Bow tube", "type": "torpedo", "position": [0, -0.2, -2.6], "strength": 345,
+      "id": "tube-bow", "name": "Bow tube", "type": "torpedo", "position": [0, -0.2, -2.6], "strength": 328,
       "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 45, "right": 45, "down": 45, "up": 45 },
       "range": 45000, "damage": 220, "speed": 2200, "turnRate": 25, "recharge": 15, "ready": 2, "ammunition": 24
     }

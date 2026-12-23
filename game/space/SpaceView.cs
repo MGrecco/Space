@@ -7,7 +7,7 @@ using Godot;
 
 namespace FirstLight.Game;
 
-public enum CameraMode { Chase, Tactical, Target }
+public enum CameraMode { Locked, Chase, Tactical }
 
 /// <summary>
 /// The view outside: ships, moons, shots, Selir and the stars, and the camera.
@@ -29,10 +29,17 @@ public partial class SpaceView : Node3D
     private float part, yaw = 0.35f, pitch = 0.28f, zoom = 1;
     private Quaternion view = Quaternion.Identity;
     private bool dragged;
+    private float lookX, lookY, sinceDrag = 9;
+    private Vector3 offset;
+    private string? lastTarget;
 
     public SpaceView(World world) => this.world = world;
 
-    public CameraMode Mode { get; private set; } = CameraMode.Chase;
+    public CameraMode Mode { get; private set; } = CameraMode.Locked;
+
+    /// <summary>True while the camera is holding a target in view.</summary>
+    public bool Tracking => Mode == CameraMode.Locked && Watched is not null;
+    private Vector3? Watched => PlaceOf(world.FindShip(Sandbox.Player)!.Target);
     public Camera3D Camera => camera;
 
     /// <summary>A click on the view that was not a drag.</summary>
@@ -71,12 +78,7 @@ public partial class SpaceView : Node3D
     public void SetMode(CameraMode mode)
     {
         Mode = mode;
-        (yaw, pitch) = mode switch
-        {
-            CameraMode.Tactical => (0.6f, 0.7f),
-            CameraMode.Target => (0.22f, 0.26f), // off to one side, so our ship does not hide the target
-            _ => (0.35f, 0.28f)
-        };
+        (yaw, pitch) = mode == CameraMode.Tactical ? (0.6f, 0.7f) : (0.35f, 0.28f);
         zoom = mode == CameraMode.Tactical ? 2.5f : 1;
     }
 
@@ -143,21 +145,43 @@ public partial class SpaceView : Node3D
         var own = ships[Sandbox.Player];
         var size = (float)world.FindShip(Sandbox.Player)!.Radius / MetersPerUnit;
         var distance = size * 4.5f * zoom;
-        var target = PlaceOf(world.FindShip(Sandbox.Player)!.Target);
-        // Panels cover the bottom of the window, so the ship sits above the middle.
-        camera.VOffset = -distance * 0.16f;
-        if (Mode == CameraMode.Target && target is { } seen && seen.DistanceTo(own.Position) > 0.1f)
+        sinceDrag += dt;
+        if (Tracking && Watched is { } foe && foe.DistanceTo(own.Position) > 0.5f)
         {
-            // From behind our ship, looking past it at the target.
-            var toward = (seen - own.Position).Normalized();
-            view = view.Slerp(Basis.LookingAt(toward, Mathf.Abs(toward.Y) > 0.98f ? Vector3.Right : Vector3.Up).GetRotationQuaternion(), 1 - Mathf.Exp(-dt * 4)).Normalized();
+            // Stand behind our ship, a little above and to one side, and look
+            // straight at the target: both stay in view wherever it goes. A drag
+            // looks elsewhere for a moment.
+            if (sinceDrag > 1.5f) (lookX, lookY) = (Mathf.MoveToward(lookX, 0, dt * 2), Mathf.MoveToward(lookY, 0, dt * 2));
+            var toward = (foe - own.Position).Normalized();
+            var up = Mathf.Abs(toward.Y) > 0.97f ? own.Quaternion * Vector3.Up : Vector3.Up;
+            var right = toward.Cross(up).Normalized();
+            var place = -toward * distance + toward.Cross(right).Normalized() * -distance * 0.13f + right * distance * 0.22f;
+            var ease = 1 - Mathf.Exp(-dt * 7);
+            offset = offset.Lerp(place, ease);
+            camera.Position = own.Position + offset;
+            // The deck covers the bottom of the window, so aim below the target.
+            var aim = Basis.LookingAt((foe - camera.Position).Normalized(), up) * new Basis(Vector3.Right, -0.13f);
+            view = view.Slerp(aim.GetRotationQuaternion(), ease).Normalized();
+            camera.Basis = new Basis(view) * new Basis(Vector3.Up, lookX) * new Basis(Vector3.Right, lookY);
+            camera.VOffset = 0;
         }
-        else if (Mode == CameraMode.Tactical) view = Quaternion.Identity;
-        else view = view.Slerp(own.Quaternion, 1 - Mathf.Exp(-dt * 3)).Normalized();
-
-        var turned = new Basis(view) * new Basis(Vector3.Up, yaw) * new Basis(Vector3.Right, -pitch);
-        camera.Transform = new Transform3D(turned.Orthonormalized(), own.Position + turned * new Vector3(0, 0, distance));
+        else
+        {
+            var wanted = (Mode == CameraMode.Tactical ? Basis.Identity : new Basis(own.Quaternion)) * new Basis(Vector3.Up, yaw) * new Basis(Vector3.Right, -pitch);
+            view = view.Slerp(wanted.GetRotationQuaternion(), 1 - Mathf.Exp(-dt * (sinceDrag < 0.3f ? 20 : 4))).Normalized();
+            offset = view * new Vector3(0, 0, distance);
+            camera.Transform = new Transform3D(new Basis(view), own.Position + offset);
+            camera.VOffset = -distance * 0.16f;
+        }
         sky.Position = camera.Position;
+    }
+
+    /// <summary>Goes back to holding the target when a new one is chosen.</summary>
+    public void Track()
+    {
+        var target = world.FindShip(Sandbox.Player)!.Target;
+        if (target is not null && target != lastTarget && Mode == CameraMode.Chase) Mode = CameraMode.Locked;
+        lastTarget = target;
     }
 
     public override void _UnhandledInput(InputEvent e)
@@ -166,6 +190,13 @@ public partial class SpaceView : Node3D
         {
             case InputEventMouseMotion { ButtonMask: var held } motion when (held & MouseButtonMask.Left) != 0:
                 dragged |= motion.Relative.Length() > 1.5f;
+                sinceDrag = 0;
+                if (Tracking)
+                {
+                    lookX -= motion.Relative.X * 0.004f;
+                    lookY = Mathf.Clamp(lookY - motion.Relative.Y * 0.004f, -1.2f, 1.2f);
+                    break;
+                }
                 yaw -= motion.Relative.X * 0.005f;
                 pitch = Mathf.Clamp(pitch + motion.Relative.Y * 0.005f, -1.45f, 1.45f);
                 break;

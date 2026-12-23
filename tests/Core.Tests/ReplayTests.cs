@@ -39,7 +39,7 @@ public class ReplayTests
     [Fact]
     public void Every_command_can_be_saved()
     {
-        var used = Battle().Do(new Surrender("us")).Commands.Select(c => c.GetType()).ToHashSet();
+        var used = Battle().Do(new Surrender("us"), new AddTopic(new("wreck", "them", "Ask about the wreck", Gesture.Question)), new RemoveTopic("wreck")).Commands.Select(c => c.GetType()).ToHashSet();
         Assert.DoesNotContain(typeof(ICommand).Assembly.GetTypes(), t => !t.IsInterface && t.IsAssignableTo(typeof(ICommand)) && !used.Contains(t));
     }
 
@@ -50,6 +50,6 @@ public class ReplayTests
     public void The_battle_is_identical_on_every_machine()
     {
         var mark = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Battle().DescribeWorld())))[..16];
-        Assert.Equal("071BAB14257F93B9", mark);
+        Assert.Equal("9EAB01F3BC33ED6A", mark);
     }
 }

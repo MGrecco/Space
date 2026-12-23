@@ -18,17 +18,20 @@ public partial class Main : Node
     private readonly Control root = new() { Theme = Ui.Theme(), MouseFilter = Control.MouseFilterEnum.Ignore };
     private Node stage = null!; // everything that belongs to one session
     private SpaceView space = null!;
-    private StationPanels panels = null!;
+    private Deck deck = null!;
+    private Drawers drawers = null!;
+    private VBoxContainer alerts = null!;
     private Markers markers = null!;
     private VBoxContainer callouts = null!;
     private Label state = null!, ending = null!;
-    private Button pause = null!;
+    private Tile pause = null!, camera = null!;
     private int eventsShown, pace;
     private double untilStep, untilRefresh;
     private Vec3 handTurn;
 
     public Session Session { get; private set; } = new();
     public bool Paused { get; private set; }
+    public SpaceView Space => space;
     private Ship Us => Session.World.FindShip(Sandbox.Player)!;
 
     public override void _Ready()
@@ -52,7 +55,7 @@ public partial class Main : Node
         AddChild(stage = new Node());
         stage.AddChild(space = new SpaceView(Session.World));
         space.Clicked += at => { if (markers.At(at) is { } id) Send(new SetTarget(Us.Id, id)); };
-        space.Pointed += direction => panels.Course(direction, Math.Max(panels.SpeedOrdered, 0.25));
+        space.Pointed += direction => deck.Course(direction, Math.Max(deck.SpeedOrdered, 0.25));
 
         markers = new Markers(space, Session.World) { MouseFilter = Control.MouseFilterEnum.Ignore };
         root.AddChild(markers);
@@ -60,30 +63,38 @@ public partial class Main : Node
 
         callouts = Ui.Column(6);
         callouts.MouseFilter = Control.MouseFilterEnum.Ignore;
-        Place(callouts, 0, 0, 0, 0, 14, 14, 480, 400);
+        Place(callouts, 0, 0, 0, 0, 10, 10, 390, 400);
 
         ending = Ui.Heading("", 34);
         ending.HorizontalAlignment = HorizontalAlignment.Center;
         Place(ending, 0, 0, 1, 0, 0, 120, 0, 170);
 
-        panels = new StationPanels(Session, Send);
-        Place(panels, 0, 1, 1, 1, 10, -StationPanels.Height - 10, -10, -10);
-        Place(TimeBar(), 1, 0, 1, 0, -650, 10, -10, 56);
+        alerts = Ui.Column(4);
+        alerts.MouseFilter = Control.MouseFilterEnum.Ignore;
+        Place(alerts, 0.5f, 0, 0.5f, 0, -230, 176, 230, 300);
+
+        drawers = new Drawers(Session, Send);
+        Place(drawers, 0, 0, 1, 1, 10, 66, -10, -Deck.Height - 20);
+        deck = new Deck(Session, Send, space, drawers, NextTarget);
+        Place(deck, 0, 1, 1, 1, 10, -Deck.Height - 10, -10, -10);
+        Place(TimeBar(), 1, 0, 1, 0, -580, 10, -10, 52);
         Step(); // so that sensors have looked around once
     }
 
     private Control TimeBar()
     {
+        var color = new Color("#8fb4e8");
         state = Ui.Inline(Ui.Small("", Ui.Ink));
-        state.CustomMinimumSize = new(120, 0);
-        pause = Ui.Plain("Pause", TogglePause);
-        pause.CustomMinimumSize = new(86, 0);
-        var cameras = new OptionButton { TooltipText = "C changes the camera" };
-        foreach (var name in new[] { "Chase view", "Tactical view", "Target view" }) cameras.AddItem(name);
-        cameras.ItemSelected += i => space.SetMode((CameraMode)(int)i);
-        cameras.Name = "Cameras";
-        return Ui.Panel(Ui.Row(8, state, pause, Ui.Plain("Faster", () => ChangePace(1)), Ui.Plain("Slower", () => ChangePace(-1)),
-            cameras, Ui.Plain("Restart", () => Callable.From(Start).CallDeferred())), opacity: 0.85f);
+        state.CustomMinimumSize = new(104, 0);
+        var row = Ui.Row(5, state);
+        pause = new Tile("PAUSE", color, TogglePause, "Spc", 34);
+        row.AddChild(pause);
+        row.AddChild(new Tile("SLOWER", color, () => ChangePace(-1), "-", 34));
+        row.AddChild(new Tile("FASTER", color, () => ChangePace(1), "=", 34));
+        camera = new Tile("", color, NextCamera, "C", 34) { AccessibilityName = "CAMERA" };
+        row.AddChild(camera);
+        row.AddChild(new Tile("RESTART", color, () => Callable.From(Start).CallDeferred(), height: 34));
+        return row;
     }
 
     public override void _Process(double delta)
@@ -120,10 +131,14 @@ public partial class Main : Node
     {
         var w = Session.World;
         state.Text = $"{(int)w.Seconds / 60:00}:{(int)w.Seconds % 60:00}  {(Paused ? "paused" : $"×{Paces[pace]}")}";
-        pause.Text = Paused ? "Resume" : "Pause";
-        panels.Refresh();
+        pause.Show(Paused, true, Paused ? "RESUME" : "PAUSE");
+        camera.Show(space.Tracking, true, space.Tracking ? "LOCKED ON" : space.Mode == CameraMode.Tactical ? "TACTICAL" : "CHASE");
+        deck.Refresh();
+        drawers.Refresh();
+        space.Track();
         ending.Text = Us.Destroyed ? "The Meridian is lost" : Us.Surrendered ? "The Meridian has surrendered"
-            : w.FindShip(Sandbox.Other) is not { } other ? "" : other.Destroyed ? "The Gilded Oath is lost" : other.Surrendered ? "The Gilded Oath has surrendered" : "";
+            : w.FindShip(Sandbox.Other) is not { } other ? "" : other.Destroyed ? "The Gilded Oath is lost" : other.Surrendered ? "The Gilded Oath has surrendered"
+            : w.Events.Any(e => e.Kind == EventKind.Escaped && e.Ship == other.Id) && !Us.Sees(other.Id) ? "The Gilded Oath got away" : "";
     }
 
     private void ShowEvents()
@@ -134,8 +149,9 @@ public partial class Main : Node
             var e = w.Events[eventsShown];
             if (Callouts.For(w, e) is not var (who, text, color)) continue;
             var seconds = e.Tick / World.TicksPerSecond;
-            panels.AddToLog($"{seconds / 60:00}:{seconds % 60:00}", who, text, color);
-            var line = Ui.Panel(Ui.Voice(who, text, color, 15), opacity: 0.6f);
+            drawers.AddToLog($"{seconds / 60:00}:{seconds % 60:00}", who, text, color);
+            if (color == Ui.Alarm && e.Ship == Sandbox.Player) Alert(text);
+            var line = Ui.Panel(Ui.Voice(who, text, color, 14), opacity: 0.55f);
             line.MouseFilter = Control.MouseFilterEnum.Ignore;
             callouts.AddChild(line);
             if (callouts.GetChildCount() > 6) { var old = callouts.GetChild(0); callouts.RemoveChild(old); old.QueueFree(); }
@@ -144,6 +160,25 @@ public partial class Main : Node
             fade.TweenProperty(line, "modulate:a", 0.0, 2);
             fade.TweenCallback(Callable.From(line.QueueFree));
         }
+    }
+
+    /// <summary>A loss of our own, shown large in the middle of the view.</summary>
+    private void Alert(string text)
+    {
+        // The same news twice is still one alert.
+        foreach (var shown in alerts.GetChildren().OfType<Control>())
+            if (shown.GetChild<Label>(0).Text == text.ToUpperInvariant()) { alerts.RemoveChild(shown); shown.QueueFree(); }
+        var line = Ui.Strong(text.ToUpperInvariant(), Ui.Ink, 17);
+        line.HorizontalAlignment = HorizontalAlignment.Center;
+        var box = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        box.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = Ui.Alarm with { A = 0.72f }, ContentMarginTop = 5, ContentMarginBottom = 5 });
+        box.AddChild(line);
+        alerts.AddChild(box);
+        if (alerts.GetChildCount() > 3) { var old = alerts.GetChild(0); alerts.RemoveChild(old); old.QueueFree(); }
+        var fade = box.CreateTween();
+        fade.TweenInterval(4);
+        fade.TweenProperty(box, "modulate:a", 0.0, 1);
+        fade.TweenCallback(Callable.From(box.QueueFree));
     }
 
     // ---- Input ----
@@ -168,13 +203,25 @@ public partial class Main : Node
             case Key.Minus: ChangePace(-1); return true;
             case Key.Tab: NextTarget(); return true;
             case Key.C: NextCamera(); return true;
-            case Key.G: Send(new SetShields(Us.Id, !Us.ShieldsRaised)); return true;
-            case Key.B: Send(Us.Firing.Contains(WeaponType.Beam) ? new CeaseFire(Us.Id, WeaponType.Beam) : new OpenFire(Us.Id, WeaponType.Beam)); return true;
+            case Key.G: deck.ToggleShields(); return true;
+            case Key.B: deck.ToggleFire(WeaponType.Beam); return true;
+            case Key.N: deck.ToggleFire(WeaponType.Pulse); return true;
+            case Key.M: deck.ToggleFire(WeaponType.Torpedo); return true;
             case Key.X: Send(new Launch(Us.Id)); return true;
             case Key.T: Send(new Scan(Us.Id, Us.Target ?? "")); return true;
             case Key.R: ChangeSpeed(0.1); return true;
             case Key.F: ChangeSpeed(-0.1); return true;
-            case >= Key.Key1 and <= Key.Key7: panels.Open((int)(key - Key.Key1)); return true;
+            case Key.K: deck.Maneuver(ManeuverKind.Skirmish); return true;
+            case Key.I: deck.Maneuver(ManeuverKind.Intercept); return true;
+            case Key.O: deck.Maneuver(ManeuverKind.Orbit); return true;
+            case Key.L: deck.Maneuver(ManeuverKind.KeepDistance); return true;
+            case Key.V: deck.Maneuver(ManeuverKind.Evade); return true;
+            case Key.H: deck.Maneuver(ManeuverKind.FullStop); return true;
+            case Key.Y: drawers.Toggle("HAIL"); return true;
+            case Key.U: drawers.Toggle("REPAIRS"); return true;
+            case Key.J: drawers.Toggle("FINDINGS"); return true;
+            case Key.P: drawers.Toggle("LOG"); return true;
+            case Key.Key0: drawers.Toggle("PRACTICE"); return true;
             default: return false;
         }
     }
@@ -186,7 +233,7 @@ public partial class Main : Node
         GetViewport().SetInputAsHandled();
         var turn = new Vec3(Held(Key.S) - Held(Key.W), Held(Key.A) - Held(Key.D), Held(Key.Q) - Held(Key.E));
         if (turn == handTurn) return;
-        var speed = panels.SpeedOrdered;
+        var speed = deck.SpeedOrdered;
         handTurn = turn;
         Send(new TakeHelm(Us.Id, turn.X, turn.Y, turn.Z, speed));
 
@@ -195,7 +242,7 @@ public partial class Main : Node
 
     private void ChangeSpeed(double change)
     {
-        var speed = Math.Clamp(Math.Round(panels.SpeedOrdered + change, 1), 0, 1);
+        var speed = Math.Clamp(Math.Round(deck.SpeedOrdered + change, 1), 0, 1);
         var m = Us.Maneuver;
         Send(m.Kind == ManeuverKind.Course ? new SetCourse(Us.Id, m.Heading, speed) : new TakeHelm(Us.Id, handTurn.X, handTurn.Y, handTurn.Z, speed));
     }
@@ -208,9 +255,8 @@ public partial class Main : Node
 
     private void NextCamera()
     {
-        var next = ((int)space.Mode + 1) % 3;
-        space.SetMode((CameraMode)next);
-        ((OptionButton)root.FindChild("Cameras", true, false)).Selected = next;
+        space.SetMode((CameraMode)(((int)space.Mode + 1) % 3));
+        untilRefresh = 0;
     }
 
     private void TogglePause()

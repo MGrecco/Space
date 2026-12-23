@@ -12,6 +12,7 @@ internal static class Flight
 {
     public static void Move(World w, Ship ship)
     {
+        if (ship.Maneuver.Kind != ManeuverKind.Skirmish) ship.Extending = false;
         if (ship.Spec.Engines is not { } engines) return;
         var effect = ship.Effect(PowerSystem.Engines);
         var topSpeed = engines.MaxSpeed * effect;
@@ -84,14 +85,17 @@ internal static class Flight
             }
             case ManeuverKind.Skirmish:
             {
-                // Keep moving with our own guns bearing: more directly toward the
-                // target when far, across it when near, and slower when very
-                // close, so that it cannot sit on our stern.
+                // Fight in passes: run in with our guns bearing, break away past
+                // the target before it is too close, and swing around again.
+                // A pursuer that stays on our stern is turned on after a while.
+                var since = w.Time - ship.PassStarted;
+                if (ship.Extending) ship.Extending = away < distance * 0.75 && since < 10 * World.TicksPerSecond;
+                else if (away < distance * 0.3 && since > 25 * World.TicksPerSecond) (ship.Extending, ship.PassStarted) = (true, w.Time);
                 var across = Vec3.Up.Cross(direction).Direction(Vec3.Starboard);
-                // Change sides now and then, but never swing across it when close.
-                if (away < distance * 0.8 ? across.Dot(ship.Bow) < 0 : Exact.Sin(w.Seconds * 0.22) < 0) across = -across;
-                var off = Exact.Radians(Math.Clamp(130 - 95 * away / distance, 15, 50));
-                return ((direction * Exact.Cos(off) + across * Exact.Sin(off)).Direction(direction), topSpeed * (away < distance * 0.4 ? 0.3 : 0.7));
+                if (ship.Extending ? across.Dot(ship.Bow) < 0 : Exact.Sin(w.Seconds * 0.22) < 0) across = -across;
+                if (ship.Extending) return ((across - direction * 0.35).Direction(ship.Bow), topSpeed);
+                var off = Exact.Radians(Math.Clamp(110 - 75 * away / distance, 10, 45));
+                return ((direction * Exact.Cos(off) + across * Exact.Sin(off)).Direction(direction), topSpeed * 0.7);
             }
             default: // Evade: run, weaving from side to side
             {
@@ -137,7 +141,7 @@ internal static class Flight
         double Rate(double angle) => Math.Min(Math.Min(most, Math.Sqrt(2 * push * 0.7 * angle)), angle / (World.Step * 4));
     }
 
-    /// <summary>Ships slide around moons and planets rather than through them.</summary>
+    /// <summary>Ships slide around moons, planets and each other rather than through them.</summary>
     private static void StayOutside(World w, Ship ship)
     {
         foreach (var body in w.bodies)
@@ -149,6 +153,14 @@ internal static class Flight
             ship.Position = body.Position + normal * least;
             var sinking = ship.Velocity.Dot(normal);
             if (sinking < 0) ship.Velocity -= normal * sinking;
+        }
+        foreach (var other in w.ships)
+        {
+            // Ships that touch push apart; neither is harmed.
+            if (other == ship || other.Destroyed) continue;
+            var apart = ship.Position - other.Position;
+            var least = ship.Radius + other.Radius;
+            if (apart.Length < least) ship.Position = other.Position + apart.Direction(Vec3.Up) * least;
         }
     }
 }

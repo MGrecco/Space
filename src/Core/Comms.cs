@@ -9,19 +9,25 @@ internal static class Comms
 {
     private const int ThinkingTime = 3 * World.TicksPerSecond;
 
-    public static string? Hail(World w, Ship ship, string target, Gesture tone)
+    public static string? Hail(World w, Ship ship, string target, Gesture tone, string? about)
     {
-        if (tone > Gesture.Warning) return "that is not something to say";
+        if (about is not null)
+        {
+            if (w.topics.Find(t => t.Id == about && t.Ship == target) is not { } topic) return "there is nothing to say about that";
+            tone = topic.Tone;
+        }
+        if (tone > Gesture.Demand) return "that is not something to say";
         if (w.FindShip(target) is not { Destroyed: false } other || other == ship) return "no such ship to hail";
         if (!ship.Sees(target)) return "the ship is not on sensors";
-        w.Report(EventKind.Hailed, ship.Id, target, tone.ToString());
+        w.Report(EventKind.Hailed, ship.Id, target, about ?? tone.ToString());
         React(w, other, ship, tone);
-        w.answers.Add(new(w.Time + ThinkingTime, target, ship.Id, tone));
+        w.answers.Add(new(w.Time + ThinkingTime, target, ship.Id, tone, about));
         return null;
     }
 
-    /// <summary>Sends the answers that are due. An offer is accepted if there is
-    /// enough trust; any other hail is simply acknowledged.</summary>
+    /// <summary>Sends the answers that are due. Offers and requests are accepted
+    /// if there is enough trust, and demands if the captain sees no way out; any
+    /// other hail, and any topic, is acknowledged for the mission to follow up.</summary>
     public static void Answer(World w)
     {
         for (var i = 0; i < w.answers.Count; i++)
@@ -30,9 +36,16 @@ internal static class Comms
             if (a.At > w.Time) continue;
             w.answers.RemoveAt(i--);
             if (w.FindShip(a.From) is not { Destroyed: false } from || w.FindShip(a.To) is not { Destroyed: false }) continue;
-            var reply = a.Tone != Gesture.Offer ? "Heard"
-                : StanceOf(w, from, a.To).Trust >= w.factions[from.Faction].TrustToAccept ? "Accepted" : "Refused";
-            w.Report(EventKind.Answered, a.From, a.To, reply);
+            var (stance, faction) = (StanceOf(w, from, a.To), w.factions[from.Faction]);
+            bool? agrees = a.Topic is not null ? null : a.Tone switch
+            {
+                Gesture.Offer or Gesture.Request => stance.Trust >= faction.TrustToAccept,
+                Gesture.Demand => !from.CanFight || stance.Fear >= faction.FearToYield && from.Hull <= from.Spec.Hull / 2,
+                _ => null
+            };
+            w.Report(EventKind.Answered, a.From, a.To, agrees switch { true => "Accepted", false => "Refused", _ => "Heard" });
+            // Ships with a player at the helm decide for themselves.
+            if (agrees == true && a.Tone == Gesture.Demand && from.Order is not null && !from.Surrendered) Reducer.GiveUp(w, from);
         }
     }
 

@@ -37,7 +37,7 @@ allowed.
 | `engines` | `maxSpeed`, `acceleration`, `turnRate` and `turnAcceleration`. Leave the whole section out for a station that cannot move. |
 | `shields.strength`, `shields.recharge` | For each side (`front`, `rear`, `top`, `bottom`, `left`, `right`): the damage it stops, and what it regains a second |
 | `shields.color` | Such as `#5fd0c4` |
-| `sensors` | `range` to detect, `scanRange` to scan, and `scanTime` for one scan |
+| `sensors` | `range` to detect (ships also see 25 km by eye, whatever their sensors), `scanRange` to scan, and `scanTime` for one scan |
 | `repair` | How many `teams`, and the `rate` each repairs a second. A team works on one part at a time. |
 
 ## Subsystems
@@ -51,7 +51,7 @@ kind `power`, `shields` and `sensors`, and of `engines` if it can move.
 | `name` | What the crew calls it |
 | `kind` | `power`, `engines`, `shields`, `sensors`, `weaponControl`, `repair` or `bridge`. With several of one kind, the system weakens as each is lost. Losing a `bridge` has no effect yet. |
 | `position` | Where it is; also where an engine glow belongs |
-| `strength` | Damage it takes before it is destroyed. A destroyed part cannot be repaired. |
+| `strength` | Damage it takes before it is destroyed. A destroyed part can be patched up in flight, at about a third of the usual rate, to just above `disabledAt`. |
 | `disabledAt` | It stops working at or below this share of its strength. Normally 0.5. |
 | `critical` | `true` if losing it destroys the ship. Normally `false`. |
 
