@@ -121,6 +121,7 @@ public partial class SpaceView : Node3D
             case EventKind.HullHit: ship.AttackedFrom(PlaceOf(e.Other) ?? Vector3.Zero); break;
             case EventKind.SectionLost: ship.BreakOff(e.Detail!, this); break;
             case EventKind.ShipDestroyed: ship.Finish(); break;
+            case EventKind.Boarded when ships.TryGetValue(e.Other ?? "", out var sender): AddChild(new StrikePods(sender, ship)); break;
         }
     }
 

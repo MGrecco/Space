@@ -50,6 +50,8 @@ public sealed class BcConvertTests : IDisposable
             Gun.SetArcWidthAngles(0.500000, -0.300000)
             Gun.SetArcHeightAngles(0.000000, 1.000000)
             Beam = App.TractorBeamProperty_Create("Tractor")
+            Beam.SetMaxDamage(80.000000)
+            Cloak = App.CloakingSubsystemProperty_Create("Cloak")
             """);
     }
 
@@ -120,13 +122,14 @@ public sealed class BcConvertTests : IDisposable
     public void The_script_becomes_a_valid_ship()
     {
         var ship = Converted();
-        var gun = Assert.Single(ship.Weapons);
+        var gun = Assert.Single(ship.Weapons, w => w.Type == WeaponType.Beam);
+        Assert.True(Assert.Single(ship.Weapons, w => w.Type == WeaponType.Tractor).Pull > 0);
+        Assert.True(ship.Crew!.Size > ship.Crew.StrikeTeam);
         Assert.Equal(new Vec3(-0.3, 0.2, -1), gun.Position); // ahead is -z here
         Assert.Equal(new Vec3(-1, 0, 0), gun.Forward);
         Assert.Equal((ship.Radius * 0.2, 9000), (gun.Blast, gun.FullRange), (a, b) => Math.Abs(a.Item1 - b.Item1) < 0.001 && a.Item2 == b.Item2);
-        // The script lists the arc backward: -17 to 29 degrees, opened by 20.
-        Assert.Equal(37.2, gun.Arc.Left, 0.1);
-        Assert.Equal(48.6, gun.Arc.Right, 0.1);
+        // The script lists the arc backward: -17 to 29 degrees. Beams see 60 to each side at least.
+        Assert.Equal((60, 60), (gun.Arc.Left, gun.Arc.Right));
         Assert.Equal(new Vec3(0, 0.25, 1.5), ship.Subsystems.Single(p => p.Kind == SubsystemKind.Engines).Position);
         Assert.Equal(2, ship.Shields.Strength.Front / ship.Shields.Strength.Rear);
         Assert.True(ship.Subsystems.Single(p => p.Kind == SubsystemKind.Power).Critical);
@@ -138,7 +141,9 @@ public sealed class BcConvertTests : IDisposable
         Converted();
         var report = File.ReadAllText(Path.Combine(folder, "out/skiff/REPORT.md"));
         Assert.Contains("1 textures, 1 with glowing windows", report);
-        Assert.Contains("Tractor beams (1)", report);
+        Assert.Contains("A cloak (1)", report);
+        Assert.DoesNotContain("Tractor beams", report);
+        Assert.Contains("guessed from the hull", report);
         Assert.Contains("NiPointLight", report);
         Assert.Contains("main-hull", report);
     }

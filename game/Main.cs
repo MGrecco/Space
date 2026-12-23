@@ -25,6 +25,7 @@ public partial class Main : Node
     private VBoxContainer callouts = null!;
     private Label state = null!, ending = null!;
     private Tile pause = null!, camera = null!;
+    private readonly List<(string Time, string Who, string Text, Color Color)> said = [];
     private int eventsShown, pace;
     private double untilStep, untilRefresh;
     private Vec3 handTurn;
@@ -91,14 +92,38 @@ public partial class Main : Node
         alerts.MouseFilter = Control.MouseFilterEnum.Ignore;
         Place(alerts, 0.5f, 0, 0.5f, 0, -230, 176, 230, 300);
 
-        drawers = new Drawers(Session, Send, () => Callable.From(Start).CallDeferred());
-        Place(drawers, 0, 0, 1, 1, 10, 66, -10, -Deck.Height - 20);
-        deck = new Deck(Session, Send, space, drawers, NextTarget);
-        Place(deck, 0, 1, 1, 1, 10, -Deck.Height - 10, -10, -10);
+        said.Clear();
+        AddStations();
         Place(TimeBar(), 1, 0, 1, 0, -580, 10, -10, 52);
         Step(); // so that sensors have looked around once
         if (Sandbox.Problem is { } problem) Alert(problem);
     }
+
+    /// <summary>The deck and drawers of the ship the player commands.</summary>
+    private void AddStations()
+    {
+        drawers = new Drawers(Session, Send, () => Callable.From(Start).CallDeferred(), id => Callable.From(() => TakeCommand(id)).CallDeferred());
+        Place(drawers, 0, 0, 1, 1, 10, 66, -10, -Deck.Height - 20);
+        deck = new Deck(Session, Send, space, drawers, NextTarget);
+        Place(deck, 0, 1, 1, 1, 10, -Deck.Height - 10, -10, -10);
+        foreach (var (time, who, text, color) in said) drawers.AddToLog(time, who, text, color);
+    }
+
+    /// <summary>Moves the player to another ship on their side. The one they leave
+    /// follows it.</summary>
+    private void TakeCommand(string id)
+    {
+        var old = Us.Id;
+        Send(new SetOrder(id, null));
+        Send(new SetOrder(old, new Order(OrderKind.Approach, id, 3000)));
+        Sandbox.Player = id;
+        foreach (var station in new Control[] { drawers, deck }) { root.RemoveChild(station); station.QueueFree(); }
+        AddStations();
+        Refresh();
+    }
+
+    /// <summary>True once the enemy has taken the ship the player commands.</summary>
+    private bool Taken => Us.Faction != Sandbox.Side;
 
     private Control TimeBar()
     {
@@ -141,6 +166,7 @@ public partial class Main : Node
 
     public void Send(ICommand command)
     {
+        if (command is IShipCommand && Taken) return; // no one is listening
         Session.Send(command);
         ShowEvents();
         untilRefresh = 0;
@@ -162,10 +188,11 @@ public partial class Main : Node
     {
         var us = Us.Spec.Name;
         if (Us.Destroyed) return $"The {us} is lost";
+        if (Taken) return $"The {us} has been taken";
         if (Us.Surrendered) return $"The {us} has surrendered";
-        if (w.FindShip(Sandbox.Other) is not { } other) return "";
+        if (w.Ships.FirstOrDefault(s => s.Id != Us.Id) is not { } other) return "";
         var them = other.Spec.Name;
-        return other.Destroyed ? $"The {them} is lost" : other.Surrendered ? $"The {them} has surrendered"
+        return other.Captor == Us.Id ? $"The {them} is ours" : other.Faction == Us.Faction ? "" : other.Destroyed ? $"The {them} is lost" : other.Surrendered ? $"The {them} has surrendered"
             : w.Events.Any(e => e.Kind == EventKind.Escaped && e.Ship == other.Id) && !Us.Sees(other.Id) ? $"The {them} got away" : "";
     }
 
@@ -177,7 +204,8 @@ public partial class Main : Node
             var e = w.Events[eventsShown];
             if (Callouts.For(w, e) is not var (who, text, color)) continue;
             var seconds = e.Tick / World.TicksPerSecond;
-            drawers.AddToLog($"{seconds / 60:00}:{seconds % 60:00}", who, text, color);
+            said.Add(($"{seconds / 60:00}:{seconds % 60:00}", who, text, color));
+            drawers.AddToLog(said[^1].Time, who, text, color);
             if (color == Ui.Alarm && e.Ship == Sandbox.Player) Alert(text);
             var line = Ui.Panel(Ui.Voice(who, text, color, 14), opacity: 0.55f);
             line.MouseFilter = Control.MouseFilterEnum.Ignore;
@@ -236,6 +264,12 @@ public partial class Main : Node
             case Key.N: deck.ToggleFire(WeaponType.Pulse); return true;
             case Key.M: deck.ToggleFire(WeaponType.Torpedo); return true;
             case Key.X: Send(new Launch(Us.Id)); return true;
+            case Key.Z: deck.ToggleFire(WeaponType.Tractor); return true;
+            case Key.Key1: deck.Do(Drill.HardTurn); return true;
+            case Key.Key2: deck.Do(Drill.ReinforceShield); return true;
+            case Key.Key3: deck.Do(Drill.Overload); return true;
+            case Key.Key4: Send(new Board(Us.Id)); return true;
+            case Key.Key5: deck.ToggleBeams(); return true;
             case Key.T: Send(new Scan(Us.Id, Us.Target ?? "")); return true;
             case Key.R: ChangeSpeed(0.1); return true;
             case Key.F: ChangeSpeed(-0.1); return true;

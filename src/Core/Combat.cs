@@ -80,7 +80,15 @@ public static class Combat
     /// light ship that grips a heavy one is dragged after it.</summary>
     private static void Hold(World w, Ship ship, Weapon tractor, Ship target, bool wasHolding)
     {
-        if (!wasHolding) Fired(w, ship, tractor, target);
+        if (!wasHolding)
+        {
+            Fired(w, ship, tractor, target);
+            if (target.Faction != ship.Faction) // seizing a ship is an attack; towing a friend is not
+            {
+                Comms.React(w, target, ship, Gesture.Attack);
+                Pilot.Provoke(target, ship);
+            }
+        }
         tractor.FiringAt = target.Id;
         target.Held = true;
         var line = ship.Position - target.Position;

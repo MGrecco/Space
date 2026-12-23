@@ -40,7 +40,7 @@ never ignored. Comments (`//`) are allowed in `ship.json`.
 | `model` | The GLB file, in the same folder |
 | `scale` | Meters in one unit of the model |
 | `radius` | How far the ship reaches from its middle, in model units. Shots that come this close hit. |
-| `mass` | In tonnes. For information; the rules do not use it yet. |
+| `mass` | In tonnes. A tractor beam moves a heavy ship less than a light one. |
 | `hull` | Damage the hull takes before the ship is lost. The hull cannot be repaired in flight. |
 
 ### The model
@@ -64,6 +64,18 @@ lights, 0 to 1), `windowLight`, and `plume` (the color of the engines, for any m
 | `shields.color` | Such as `#5fd0c4` |
 | `sensors` | `range` to detect (ships also see 25 km by eye, whatever their sensors), `scanRange` to scan, and `scanTime` for one scan |
 | `repair` | How many `teams`, and the `rate` each repairs a second. A team works on one part at a time. |
+
+## Crew
+
+Optional: `"crew": { "size": 180, "strikeTeam": 36, "experience": 55 }`.
+
+| Field | Meaning |
+| --- | --- |
+| `size` | How many are aboard. Hits on the hull cost lives, and with fewer than two fifths left the ship is worked badly. |
+| `strikeTeam` | How many of them are trained to board other ships. While they are at home they are its best defenders. |
+| `experience` | 0 to 100. Below 25 a crew is green, then trained, from 50 seasoned and from 75 a veteran crew. It sets how fast they reload and repair and how well they fight aboard, and it grows with what they come through. From 30 they can do a hard turn, from 50 reinforce a shield, and from 75 overload the beams. |
+
+Left out, a ship has 200 people, 36 of them for strike teams, with experience 50.
 
 ## Subsystems
 
@@ -99,7 +111,7 @@ that lands nearest to it.
 | Field | Used by | Meaning |
 | --- | --- | --- |
 | `id`, `name`, `position`, `strength`, `disabledAt` | all | As for subsystems |
-| `type` | all | `beam` hits at once; a ship with several fires them in turn. `pulse` fires fast, straight shots. `torpedo` is slower, guided and limited in number. |
+| `type` | all | `beam` hits at once; a ship with several fires them in turn. `pulse` fires fast, straight shots. `torpedo` is slower, guided and limited in number. `tractor` does no damage: it holds a ship and draws it in, where that ship's shield is down. |
 | `forward`, `up` | all | The middle of the firing arc, and which way is up for it |
 | `arc` | all | How far the arc opens from `forward`: `left` and `right` up to 180, `down` and `up` up to 90 |
 | `range` | all | How far it reaches |
@@ -108,6 +120,7 @@ that lands nearest to it.
 | `fullRange` | beam | Optional. The beam is at full strength up to this distance, then fades to about a third at the end of its range. Left out, it is half the range. |
 | `guidance` | torpedo | Optional. Seconds it can steer; after that it flies straight on and can be dodged. Left out, it steers all the way. |
 | `recharge` | all | Seconds to recharge a beam, between pulse shots, or to load a torpedo |
+| `pull` | tractor | How hard it pulls. Divided by the other ship's `mass`, it is how much that ship's speed changes in a second. The pull works on both ships. |
 | `duration` | beam | Seconds a full charge lasts |
 | `speed` | pulse, torpedo | How fast the shot flies |
 | `turnRate` | torpedo | How sharply it can turn to follow its target |

@@ -25,8 +25,8 @@ drawer, or start the game with `-- --player=<id>` or `-- --other=<id>`.
 
 ## Feasibility report
 
-Tried on a large mod with 182 ships, and in full on three of them: a simple one, a
-typical one and a hard one.
+Tried on a large mod with 182 ships, and in full on nineteen of them. Each of those
+was fought against its twin to see that it can win and lose.
 
 **Converts cleanly**
 
@@ -35,9 +35,15 @@ typical one and a hard one.
   and compressed TGA files of 8, 16, 24 and 32 bits are handled.
 - **Positions** of weapons, engines and systems. The scripts use units a hundred
   times larger than the models do; this was measured and holds for nearly all.
-- **Weapons** with their directions and firing arcs, **six shields**, power, hull,
+- **Weapons,** tractor beams included, with their directions and firing arcs, **six shields**, power, hull,
   engines, turning, sensors and repair crews. Also how far each hit spreads, how far
   a beam keeps its strength, and how long a torpedo steers.
+
+**Is worked out, not read**
+
+- **Crew.** The mods do not say how many are aboard, so the size of the hull decides.
+- **Weak ships.** Some hit so softly for their size that a fight between two of them
+  never ended. Their beams are raised to a minimum, and the report says by how much.
 
 **Needs a person**
 
@@ -45,7 +51,8 @@ typical one and a hard one.
   compared to each other: a ship that was strong in the mod is strong here. The
   three test ships fight sensibly, but an even match needs tuning.
 - **Firing arcs** are opened by 20 degrees on each side. The originals are narrow
-  and leave ships here with too many blind spots.
+  and leave ships here with too many blind spots. Beams see at least 60 degrees to
+  each side.
 - **Sections that break off.** The originals do not name them. Models made of
   several parts can have sections added to `ship.json` by hand. Models made of one
   part, like the simple test ship, cannot until someone splits them.
@@ -54,7 +61,7 @@ typical one and a hard one.
 
 **Does not convert**
 
-- Tractor beams, cloaks, shuttle bays and faster-than-light engines: this game has
+- Cloaks, shuttle bays and faster-than-light engines: this game has
   nothing like them yet.
 - Animated textures (one ship in the mod), and second textures laid over the first.
 - One ship, whose model has a variation the reader does not know.

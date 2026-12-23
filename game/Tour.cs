@@ -56,8 +56,17 @@ public partial class Tour : Node
         ["converted"] =
         [
             "portrait:player -0.55,0.35,-0.7", "see:bow", "portrait:player 0.55,0.45,0.75", "see:stern", "portrait:player 0.05,-0.6,-0.65", "see:below", "portrait:",
-            "press:NEXT", "press:SKIRMISH", "press:SHIELDS", "press:BEAMS", "press:TORPEDOES", "until:fight", "see:fight", "until:hurt", "portrait:player -0.6,0.4,-0.6", "real:0.4", "see:hurt", "portrait:", "until:over",
+            "press:NEXT", "press:SKIRMISH", "press:SHIELDS", "press:BEAMS", "press:TORPEDOES", "press:Aim: WHOLE SHIP", "until:fight", "see:fight", "until:hurt", "portrait:player -0.6,0.4,-0.6", "real:0.4", "see:hurt", "portrait:", "until:over",
         ],
+        // Run with --their-crew=60, so that the ship can be taken.
+        ["boarding"] =
+        [
+            "press:NEXT", "press:SKIRMISH", "press:SHIELDS", "press:BEAMS", "press:TORPEDOES",
+            "press:TRACTOR", "until:held", "real:0.2", "see:tractor", "portrait:other -1.2,0.7,-1.6", "see:cone", "portrait:",
+            "until:open", "press:SEND TEAM", "real:0.9", "see:pods", "press:BEAM SETTING", "until:fight", "real:0.3", "see:disabling", "press:BEAM SETTING",
+            "until:captured", "see:captured", "target:other", "press:HAIL", "see:orders", "press:TAKE COMMAND", "real:0.5", "check:in command", "steer:90", "run:15", "see:prize",
+        ],
+        ["ships"] = ["portrait:player -0.62,0.42,-0.75", "see:player-bow", "portrait:player 0.6,0.4,0.8", "see:player-stern", "portrait:other -0.62,0.42,-0.75", "see:other-bow", "portrait:other 0.6,0.4,0.8", "see:other-stern"],
         ["speed"] = ["press:NEXT", "press:NEXT", "press:ORBIT", "run:20", "watch:8", "see:moon"],
         ["torpedo"] =
         [
@@ -115,13 +124,14 @@ public partial class Tour : Node
                         if (sitter == "lost") sitter = Us.Destroyed ? Us.Id : Them.Id;
                         main.Space.Portrait = (sitter, new Vector3(way[0], way[1], way[2]));
                         break;
+                    case "target": main.Send(new SetTarget(Us.Id, what)); break;
                     case "key": SendKey(Enum.Parse<Key>(what), true); SendKey(Enum.Parse<Key>(what), false); break;
                     case "hold": SendKey(Enum.Parse<Key>(what), true); await Seconds(1); SendKey(Enum.Parse<Key>(what), false); break;
                     case "run": Run(double.Parse(what), () => false); break;
                     case "until": if (!Run(1200, () => Reached(what))) throw new InvalidOperationException($"it never happened. {State()}"); break;
                     case "real": timeBefore = World.Time; await Seconds(double.Parse(what)); break;
                     case "see": await See(what); break;
-                    case "check": if (!Check(what)) throw new InvalidOperationException("not so"); break;
+                    case "check": if (!Check(what)) throw new InvalidOperationException($"not so. {State()}"); break;
                 }
             }
             GD.Print($"Tour {name}: done, {World.Seconds:0} s simulated, {main.Session.Commands.Count} commands");
@@ -153,6 +163,7 @@ public partial class Tour : Node
         "kept in view" => inView > 0.97,
         "flying the other" => Us.Spec.Name == "Gilded Oath" && World.Seconds < 5,
         "swapped" => Us.Spec.Name == "Gilded Oath" && Them.Spec.Name == "Meridian",
+        "in command" => Us.Id == Sandbox.Other && Us.Order is null && World.FindShip(Sandbox.Own)!.Order?.Kind == OrderKind.Approach,
         "restarted" => World.Seconds < 5 && !Us.Destroyed,
         _ => throw new ArgumentException($"unknown check {what}")
     };
@@ -160,6 +171,9 @@ public partial class Tour : Node
     private bool Reached(string what) => what switch
     {
         "fight" => Us.Weapons.Any(w => w.FiringAt is not null),
+        "open" => Crews.WhyNotBoard(World, Us) is null,
+        "held" => Them.Held || Them.Captor is not null,
+        "captured" => Them.Captor == Us.Id || Board(),
         "shield struck" => World.Events.Any(e => e.Kind == EventKind.ShieldHit && e.Ship == Them.Id),
         "shield down" => World.Events.Any(e => e.Kind == EventKind.ShieldDown && e.Ship == Us.Id),
         "destroyed" => Them.Destroyed || Us.Destroyed,
@@ -170,6 +184,13 @@ public partial class Tour : Node
         "gun back" => Us.Weapons.Any(w => w.Wrecked && w.Works) || Over,
         _ => Over
     };
+
+    /// <summary>Sends another strike team whenever one can cross.</summary>
+    private bool Board()
+    {
+        if (Crews.WhyNotBoard(World, Us) is null) main.Send(new Board(Us.Id));
+        return false;
+    }
 
     private string State() => string.Join("; ", World.Ships.Select(s => $"{s.Id}: hull {s.Hull:0}, {s.Maneuver.Kind}, {s.Velocity.Length:0} m/s, order {s.Order?.Kind}, target {s.Target}, "
         + $"firing {string.Join("+", s.Firing)}, weapons {string.Join("+", s.Weapons.Select(w => World.StateOf(s, w)))}, out {string.Join("+", s.Parts.Where(p => !p.Works).Select(p => p.Id))}"))
@@ -249,7 +270,7 @@ public partial class Tour : Node
     private async Task See(string what)
     {
         if (shots is null) return;
-        await Seconds(what is "blast" or "apart" or "launch" or "dart" or "trails" ? 0.05 : 1.2); // lets the camera settle
+        await Seconds(what is "blast" or "apart" or "launch" or "dart" or "trails" or "pods" or "disabling" or "tractor" or "cone" ? 0.05 : 1.2); // lets the camera settle
         // Draw now: a hidden window would otherwise never draw another frame.
         RenderingServer.ForceDraw();
         RenderingServer.ForceDraw(); // the close-up viewer is drawn one frame behind

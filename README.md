@@ -41,6 +41,8 @@ are their keys.
 | R, F | Faster, slower |
 | K, I, O, L, V, H | Skirmish, intercept, orbit, hold range, retreat, full stop |
 | G, B, M, X, T | Shields, beams, torpedoes, one salvo, scan |
+| Z, 4, 5 | Tractor beam, send a strike team, set beams to disable or to full power |
+| 1, 2, 3 | Hard turn, reinforce the shield facing the target, overload the beams |
 | Y, U, J, P | Hail, repairs, findings, log |
 | Space, = and - | Pause, speed time up, slow it down |
 

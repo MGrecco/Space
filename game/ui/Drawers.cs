@@ -14,6 +14,7 @@ public partial class Drawers : Control
     private static readonly Color Color = new("#a98be8");
     private readonly Session session;
     private readonly Action<ICommand> send;
+    private readonly Action<string> takeCommand;
     private readonly List<Action> updates = [];
     private readonly Dictionary<string, Control> panels = [];
     private readonly VBoxContainer log = Ui.Column(3);
@@ -26,9 +27,9 @@ public partial class Drawers : Control
     /// <summary>The name of the open drawer, or empty.</summary>
     public string Shown { get; private set; } = "";
 
-    public Drawers(Session session, Action<ICommand> send, Action restart)
+    public Drawers(Session session, Action<ICommand> send, Action restart, Action<string> takeCommand)
     {
-        (this.session, this.send) = (session, send);
+        (this.session, this.send, this.takeCommand) = (session, send, takeCommand);
         MouseFilter = MouseFilterEnum.Ignore;
         AddChild(tabs);
         (tabs.AnchorLeft, tabs.AnchorRight) = (1, 1);
@@ -90,7 +91,7 @@ public partial class Drawers : Control
         var listed = "";
         updates.Add(() =>
         {
-            var now = World.Topics.Where(t => t.Ship == Us.Target && TargetShip is { Destroyed: false }).ToList();
+            var now = World.Topics.Where(t => t.Ship == Us.Target && TargetShip is { Destroyed: false } them && them.Faction != Us.Faction).ToList();
             var key = string.Join("|", now.Select(t => t.Id + t.Words));
             if (key == listed) return;
             listed = key;
@@ -98,15 +99,22 @@ public partial class Drawers : Control
             foreach (var topic in now)
                 topics.AddChild(new Tile(topic.Words.ToUpperInvariant(), Ui.Twilight, () => send(new Hail(Us.Id, topic.Ship, topic.Tone, topic.Id)), height: 40));
         });
-        var column = Ui.Column(8, general, topics);
+        // A ship on our side takes orders instead.
+        var orders = Ui.Column(6, Ui.Text("This ship is ours.", Ui.Dim, 13),
+            new Tile("TAKE COMMAND", Ui.Current, () => takeCommand(Us.Target!)), new Tile("FOLLOW US", Color, () => Tell(OrderKind.Approach)), new Tile("HOLD STILL HERE", Color, () => Tell(OrderKind.Hold)));
+        void Tell(OrderKind kind) => send(new SetOrder(Us.Target!, new Order(kind, Us.Id, 3000)));
+        var column = Ui.Column(8, orders, general, topics);
+        updates.Add(() => (orders.Visible, general.Visible) = TargetShip is { Destroyed: false } them && them.Faction == Us.Faction ? (true, false) : (false, true));
         var stance = Ui.Column(5);
         updates.Add(() =>
         {
             Ui.Clear(stance);
             if (TargetShip is not { } them) stance.AddChild(Ui.Text("Target a ship to speak to it.", Ui.Dim, 13));
+            else if (them.Faction == Us.Faction) return;
             else if (!them.Stances.TryGetValue(Us.Id, out var view)) stance.AddChild(Ui.Text("They have formed no view of us yet.", Ui.Dim, 13));
             else
             {
+                if (them.Captain is { } captain) stance.AddChild(Ui.Text($"Captain {captain.Name}{(captain.Second is { } second ? $". Second in command: {second.Name}" : "")}", size: 14));
                 stance.AddChild(Ui.Meter("Fear of us", "", view.Fear, Ui.Alarm));
                 stance.AddChild(Ui.Meter("Trust in us", "", view.Trust, Ui.Current));
                 stance.AddChild(Ui.Meter("Their captain's standing", "with their crew", view.Standing, Ui.Twilight));
@@ -154,7 +162,7 @@ public partial class Drawers : Control
         if (!contact.Scanned) return $"{Callouts.Name(World, contact.Id)} has not been scanned. Scans reach {Markers.Kilometers(Us.Spec.Sensors.ScanRange)}.";
         if (TargetShip is not { } ship) return contact.Findings;
         var parts = ship.Parts.Select(p => $"{p.Name}: {(p.Destroyed ? "destroyed" : !p.Works ? "out" : $"{p.Condition / p.Strength * 100:0}%")}");
-        return $"{ship.Spec.Name}, {ship.Spec.Class}. Top speed {ship.Spec.Engines?.MaxSpeed ?? 0:0} m/s.\n\n{string.Join("\n", parts)}";
+        return $"{ship.Spec.Name}, {ship.Spec.Class}. Top speed {ship.Spec.Engines?.MaxSpeed ?? 0:0} m/s.\nCrew {ship.Crew:0}, {Crews.Rank(ship.Experience)}; {Crews.Defenders(ship):0} can bear arms.\n\n{string.Join("\n", parts)}";
     }
 
     /// <summary>Tells the other ship what to do, for trying things out.</summary>
@@ -169,6 +177,14 @@ public partial class Drawers : Control
             updates.Add(() => tile.Show(World.FindShip(Sandbox.Other)?.Order?.Kind == kind));
             column.AddChild(tile);
         }
+        column.AddChild(Ui.Text("Their captain (starts again):", Ui.Dim, 13));
+        column.AddChild(Ui.Grid(2, Sandbox.Captains.Select(c => (Id: c.Key, Title: c.Value.Captain.Name.ToUpperInvariant(), c.Value.Is)).Append(("any", "WHOEVER COMES", "a surprise")).Select(option =>
+        {
+            var (id, title, manner) = option;
+            var tile = new Tile(title, Ui.Twilight, () => { Sandbox.TheirCaptain = id; restart(); }, height: 30) { SizeFlagsVertical = SizeFlags.Fill, TooltipText = char.ToUpperInvariant(manner[0]) + manner[1..], AccessibilityName = $"Captain {id}" };
+            updates.Add(() => tile.Show(Sandbox.TheirCaptain == id));
+            return (Control)tile;
+        })));
         // Any ship that is installed can be flown, or fought.
         var ships = ShipPackage.List(ShipLoader.Folders());
         foreach (var (words, color, now, choose) in new (string, Color, Func<string>, Action<string>)[] {
@@ -176,7 +192,7 @@ public partial class Drawers : Control
             ("Face a ship (starts again):", Ui.Twilight, () => Sandbox.OtherShip, id => Sandbox.OtherShip = id) })
         {
             column.AddChild(Ui.Text(words, Ui.Dim, 13));
-            column.AddChild(Ui.Grid(2, ships.Select(id =>
+            column.AddChild(Ui.Grid(ships.Count > 8 ? 3 : 2, ships.Select(id =>
             {
                 var tile = new Tile(id.Replace('-', ' ').ToUpperInvariant(), color, () => { choose(id); restart(); }, height: 30) { SizeFlagsVertical = SizeFlags.Fill };
                 tile.AccessibilityName = $"{(color == Ui.Current ? "Fly" : "Face")} {id}";

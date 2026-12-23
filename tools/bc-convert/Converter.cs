@@ -25,6 +25,12 @@ internal sealed class Converter(string mod, ModShip source)
     private const double MetersPerUnit = 300, Speed = 95, Push = 32, Turn = 0.35, TurnPush = 0.22;
     private const double Strength = 0.62, ShieldRecharge = 0.30, BeamDamage = 0.085, ShotDamage = 0.10, TorpedoDamage = 0.30, Repairs = 0.6;
 
+    /// <summary>The least damage a second, as a share of the hull.</summary>
+    private const double LeastBite = 0.018;
+
+    /// <summary>How hard a tractor beam pulls for each tonne of its own ship.</summary>
+    private const double PullPerTonne = 167;
+
     /// <summary>Each side of a firing arc is opened by this many degrees. The
     /// original's arcs are narrow, and suit the way its captains fly.</summary>
     private const double Wider = 20;
@@ -202,36 +208,53 @@ internal sealed class Converter(string mod, ModShip source)
         }
         double Draw(string kind) => script.Where(h => h.Kind == kind).Sum(h => h.Number("SetNormalPowerPerSecond"));
         var (plant, sensors, repair) = (First("Power"), First("Sensor"), First("RepairSubsystem"));
-        var weapons = Weapons(script, radius, Id);
+        var mass = Round(Math.Max(First("Ship")?.Number("SetMass") ?? 100, 1) * 10000);
+        var strong = Round((hull?.Number("SetMaxCondition") ?? 8000) * Strength);
+        var weapons = Weapons(script, radius, mass, Id);
+        weapons = Bite(weapons, strong);
+        // The scripts do not say how many are aboard, so the size of the hull decides.
+        var crew = (int)Math.Clamp(strong * 0.07, 12, 2000);
+        check.Add($"The mod does not say how large the crew is; {crew} was guessed from the hull. See \"crew\" in ship.json.");
         clean.Add($"{parts.Count} subsystems and {weapons.Count} weapons, with their positions{(engines is null ? "" : ", engines and turning")}, six shields and power.");
-        foreach (var (kind, what) in new[] { ("TractorBeam", "tractor beams"), ("CloakingSubsystem", "a cloak"), ("ObjectEmitter", "shuttle and probe bays"), ("BlinkingLight", "blinking lights"), ("PositionOrientation", "camera positions") })
+        foreach (var (kind, what) in new[] { ("CloakingSubsystem", "a cloak"), ("ObjectEmitter", "shuttle and probe bays"), ("BlinkingLight", "blinking lights"), ("PositionOrientation", "camera positions") })
             if (script.Count(h => h.Kind == kind) is > 0 and var count) lost.Add($"{char.ToUpperInvariant(what[0])}{what[1..]} ({count}): this game has no such thing yet.");
         if (script.Any(h => h.Kind == "Engine" && h.Settings.TryGetValue("SetEngineType", out var t) && t[^1][0].EndsWith("EP_WARP"))) lost.Add("Faster-than-light engines: this game has no such thing yet.");
 
         return new ShipSpec(source.Name, "Converted ship", $"{id}.glb", MetersPerUnit, radius,
-            Round(Math.Max(First("Ship")?.Number("SetMass") ?? 100, 1) * 10000), Round((hull?.Number("SetMaxCondition") ?? 8000) * Strength),
+            mass, strong,
             new(Math.Max(plant?.Number("SetPowerOutput") ?? 100, 1), plant?.Number("SetMainBatteryLimit") ?? 3000,
                 new(Draw("ImpulseEngine"), Draw("Shield"), Draw("Sensor"), script.Where(h => h.Kind is "WeaponSystem" or "TorpedoSystem" && !h.Name.Contains("tractor", StringComparison.OrdinalIgnoreCase)).Sum(h => h.Number("SetNormalPowerPerSecond")))),
             engines, new(Sides("SetMaxShields", Strength), Sides("SetShieldChargePerSecond", ShieldRecharge), "#7fb8ff"),
             new(Round(Math.Clamp((sensors?.Number("SetBaseSensorRange") ?? 1000) * 120, 40000, 250000)), 40000, 8),
             new((int)Math.Clamp(repair?.Number("SetNumRepairTeams") ?? 2, 0, 6), Math.Round(Math.Clamp((repair?.Number("SetMaxRepairPoints") ?? 10) * Repairs, 2, 30), 1)),
-            parts, weapons, Look: new());
+            parts, weapons, Look: new(), Crew: new(crew, crew / 5));
     }
 
-    private List<WeaponSpec> Weapons(List<Hardpoint> script, double radius, Func<string, string> id)
+    private List<WeaponSpec> Weapons(List<Hardpoint> script, double radius, double mass, Func<string, string> id)
     {
         var weapons = new List<WeaponSpec>();
         var beams = script.Where(h => h.Kind == "Phaser").ToList();
-        // Ships with very many emitters share out about six emitters' worth.
-        var share = Math.Min(1, 6.0 / Math.Max(beams.Count, 1));
-        foreach (var h in script.Where(h => h.Kind is "Phaser" or "PulseWeapon"))
+        // Ships with many emitters share out about six emitters' worth. Emitters
+        // fire in turn, so beyond eleven, more of them add angles but no strength.
+        var share = Math.Min(1, 6.0 / Math.Clamp(beams.Count, 1, 11));
+        foreach (var h in script.Where(h => h.Kind is "Phaser" or "PulseWeapon" or "TractorBeam"))
         {
             var beam = h.Kind == "Phaser";
             var aim = h.Directions.TryGetValue("SetOrientation", out var set) && set.Length == 2 ? set : [Vector3.UnitY, Vector3.UnitZ];
             var (side, rise) = (h.Arc("SetArcWidthAngles"), h.Arc("SetArcHeightAngles"));
-            var arc = new ArcSpec(Limit(Wider - side.From, 180), Limit(side.To + Wider, 180), Limit(Wider - rise.From, 90), Limit(rise.To + Wider, 90));
+            // Ships here circle each other, and a beam that only sees ahead hardly fires.
+            var least = beam ? 60 : 0;
+            var arc = new ArcSpec(Limit(Math.Max(Wider - side.From, least), 180), Limit(Math.Max(side.To + Wider, least), 180), Limit(Wider - rise.From, 90), Limit(rise.To + Wider, 90));
             var strength = Round(Math.Max(h.Number("SetMaxCondition", 800) * Strength, 50));
             var works = Math.Clamp(1 - h.Number("SetDisabledPercentage", 0.5), 0.1, 0.9);
+            if (h.Kind == "TractorBeam")
+            {
+                // It pulls in proportion to its own ship, as those of our ships do.
+                weapons.Add(new(id(h.Name), Plain(h.Name), WeaponType.Tractor, Ours(h.Position), strength, Ours(aim[0]), Ours(aim[1]), arc,
+                    Round(Math.Clamp(h.Number("SetMaxDamageDistance", 100) * 60, 3000, 8000)), 0, 1, works,
+                    Pull: Math.Round(mass * PullPerTonne * Math.Clamp(h.Number("SetMaxDamage", 80) / 80, 0.5, 2))));
+                continue;
+            }
             weapons.Add(beam
                 ? new(id(h.Name), Plain(h.Name), WeaponType.Beam, Ours(h.Position), strength, Ours(aim[0]), Ours(aim[1]), arc, 20000,
                     Math.Round(Math.Clamp(h.Number("SetMaxDamage", 400) * BeamDamage * share, 5, 150), 1), 2.8, works, Duration: 1.2,
@@ -253,12 +276,27 @@ internal sealed class Converter(string mod, ModShip source)
                 Ready: (int)Math.Clamp(h.Number("SetMaxReady", 1), 1, 6), Ammunition: Math.Max(1, aboard / tubes.Count),
                 Blast: Blast(h.Number("SetDamageRadiusFactor", 0.15) * 2), Guidance: Math.Clamp((system is null ? null : ShotFile(system, "SetTorpedoScript", "GetGuidanceLifetime")) ?? 8, 1, 20)));
         }
-        if (weapons.Count == 0) check.Add("It has no weapons.");
+        if (!weapons.Exists(w => w.Type != WeaponType.Tractor)) check.Add("It has no weapons.");
         return weapons;
 
         // The original's factor taken as a share of the ship's reach.
         double Blast(double factor) => Math.Round(Math.Clamp(factor, 0, 0.6) * radius, 3);
         static double Limit(double degrees, double most) => Math.Round(Math.Clamp(degrees, 0, most), 1);
+    }
+
+    /// <summary>Some ships hit so weakly for their size that a fight between two
+    /// of them never ends. This raises their beams to about what our own ships
+    /// have, counting half of what their other weapons do, since those miss.</summary>
+    private List<WeaponSpec> Bite(List<WeaponSpec> weapons, double hull)
+    {
+        var beams = weapons.Where(w => w.Type == WeaponType.Beam).ToList();
+        if (beams.Count == 0) return weapons;
+        var others = weapons.Where(w => w.Type is WeaponType.Pulse or WeaponType.Torpedo).Sum(w => w.Damage / w.Recharge);
+        var now = beams.Sum(w => w.Damage * w.Duration / (w.Duration + w.Recharge)) * Math.Min(1, 11.0 / beams.Count);
+        var needed = hull * LeastBite - others / 2;
+        if (now >= needed) return weapons;
+        check.Add($"Its beams were weak for a ship this size, and were made {needed / now:0.0} times stronger.");
+        return [.. weapons.Select(w => w.Type == WeaponType.Beam ? w with { Damage = Math.Round(w.Damage * needed / now, 1) } : w)];
     }
 
     /// <summary>A number from the script of the shot a weapon fires, if the mod

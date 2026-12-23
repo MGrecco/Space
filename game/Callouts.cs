@@ -44,7 +44,20 @@ public static class Callouts
             EventKind.BrokeOff => Say("Vance", $"{ship} is breaking off."),
             EventKind.Escaped => Say("Vance", $"{ship} has got away."),
             EventKind.Surrendered when ours => Say("Vance", "We have surrendered.", Ui.Alarm),
-            EventKind.Surrendered => Say("Vance", $"{ship} surrenders."),
+            EventKind.Surrendered => Say(w.FindShip(e.Ship)?.Captain?.Name ?? "Vance", LastWords(w.FindShip(e.Ship)?.Captain, ship), Ui.Twilight),
+            EventKind.Wavering => Say("Ilsk", $"{Captain(w, e.Ship)} is losing heart. They may be close to giving up."),
+            EventKind.Mutiny when e.Detail == "fight" => Say(e.Other!, $"The captain is relieved of command. {ship} fights on!", Ui.Alarm),
+            EventKind.Mutiny => Say(e.Other!, "The captain is in irons. We will not die for this.", Ui.Twilight),
+            EventKind.Boarded when ours => Say("Calder", $"Strike team aboard! {e.Amount:0} of them{Near(part)}.", Ui.Alarm),
+            EventKind.Boarded => Say("Calder", $"Strike team is across. {e.Amount:0} aboard {ship}{Near(part)}."),
+            EventKind.BoardersLost when ours => Say("Calder", "We've thrown them off the ship."),
+            EventKind.BoardersLost => Say("Calder", $"We've lost our strike team on {ship}.", Ui.Alarm),
+            EventKind.Captured when ours => Say("Vance", "They have the bridge. The ship is taken.", Ui.Alarm),
+            EventKind.Captured => Say("Vance", $"{ship} is ours, Captain. Target it and press HAIL to give it orders."),
+            EventKind.DrillDone when ours => Say(e.Detail == "HardTurn" ? "Vance" : e.Detail == "Overload" ? "Calder" : "Oduya", e.Detail switch
+            {
+                "HardTurn" => "Hard over! Hold on!", "Overload" => "Beams are overloaded. A few seconds, no more.", _ => "Moving power to that shield."
+            }),
             EventKind.ShipDestroyed when ours => Say("Vance", "The ship is lost.", Ui.Alarm),
             EventKind.ShipDestroyed => Say("Calder", $"{ship} is destroyed."),
             _ => null
@@ -52,6 +65,20 @@ public static class Callouts
 
         static (string, string, Color)? Say(string who, string text, Color? color = null) => (who, text, color ?? Ui.Current);
     }
+
+    private static string Near(string part) => part == "" ? "" : $", making for the {part.ToLowerInvariant()}";
+
+    private static string Captain(World w, string? id) => w.FindShip(id)?.Captain is { } captain ? $"Captain {captain.Name}" : "Their captain";
+
+    /// <summary>How a captain gives up depends on who they are.</summary>
+    private static string LastWords(Captain? captain, string ship) => captain switch
+    {
+        null => $"{ship} surrenders.",
+        { Care: >= 70 } => "Enough. I will not spend more lives on this. We surrender.",
+        { Pride: >= 80 } => "Take the ship, then. You will not hear me beg.",
+        { Resolve: >= 60 } => "The outcome is no longer in doubt. We are standing down.",
+        _ => "Hold your fire! We surrender."
+    };
 
     public static string Name(World w, string? id) => w.FindShip(id)?.Spec.Name ?? w.BodyById(id)?.Name ?? id ?? "";
 

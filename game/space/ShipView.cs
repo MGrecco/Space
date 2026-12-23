@@ -105,12 +105,15 @@ public partial class ShipView : Node3D
             var edge = skin.Values.SelectMany(p => p).MaxBy(p => p.X * side);
             AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.022f * scale, Height = 0.044f * scale }, MaterialOverride = glow, Position = edge * scale });
         }
-        foreach (var weapon in ship.Weapons.Where(w => w.Spec.Type == WeaponType.Beam))
+        foreach (var weapon in ship.Weapons.Where(w => w.Spec.Type is WeaponType.Beam or WeaponType.Tractor))
         {
+            var pull = weapon.Spec.Type == WeaponType.Tractor;
             var beam = new MeshInstance3D
             {
-                Mesh = new CylinderMesh { TopRadius = 0.014f, BottomRadius = 0.022f, Height = 1, RadialSegments = 8 },
-                MaterialOverride = ShipModels.Glow(ship.Spec.Shields.Color, 5), TopLevel = true, Visible = false,
+                // A tractor beam spreads out until it holds the whole ship.
+                Mesh = pull ? new CylinderMesh { TopRadius = 1, BottomRadius = 0.12f, Height = 1, RadialSegments = 48, CapTop = false, CapBottom = false }
+                    : new CylinderMesh { TopRadius = 0.014f, BottomRadius = 0.022f, Height = 1, RadialSegments = 8 },
+                MaterialOverride = pull ? new ShaderMaterial { Shader = GD.Load<Shader>("res://space/tractor.gdshader") } : ShipModels.Glow(ship.Spec.Shields.Color, 5), TopLevel = true, Visible = false,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             };
             beams.Add((weapon, beam));
@@ -351,8 +354,16 @@ public partial class ShipView : Node3D
             var target = weapon.FiringAt is { } id ? aim(id, start) : null;
             beam.Visible = target is not null;
             if (target is not { } end) continue;
+            var wide = 1f;
+            if (beam.MaterialOverride is ShaderMaterial force) force.SetShaderParameter("reach", start.DistanceTo(end));
+            else
+            {
+                // Disabling beams are thinner, and flutter.
+                wide = ship.Disabling ? 0.55f + 0.25f * Mathf.Sin(clock * 60) : 1;
+                ((StandardMaterial3D)beam.MaterialOverride).EmissionEnergyMultiplier = ship.Disabling ? 2.2f : 5;
+            }
             beam.GlobalTransform = new Transform3D(new Basis(new Quaternion(Vector3.Up, (end - start).Normalized())), (start + end) / 2)
-                .ScaledLocal(new(1, start.DistanceTo(end), 1));
+                .ScaledLocal(new(wide, start.DistanceTo(end), wide));
         }
 
         var hits = new Vector4[MostHits];

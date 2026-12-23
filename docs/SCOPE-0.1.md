@@ -26,6 +26,11 @@ action, never instead of it.
      about ships and objects.
    - Communications: hailing with stance (fear, trust, standing) shaped by each
      faction's values, as in the design.
+   - Captains and crews: captains who fly themselves have a character, judge their
+     chances and surrender when there are none; their people's customs weigh on
+     that, and rarely a crew mutinies. Crews have numbers and experience.
+   - Ways to win without destroying: beams that disable, tractor beams, and strike
+     teams that wreck a part or take the ship, which its new owner can command.
    - AI ships with orders: hold, approach, orbit, attack, flee, hail.
    - The design's systems as building blocks missions can use: standing orders,
      the escalation ladder, the Charter hold, and officer reports.
@@ -73,10 +78,24 @@ action, never instead of it.
      to each pull request.
    - DCO sign-off check on every commit.
 
+## Proposed, not yet agreed
+
+Found by studying ten games of this kind. None of it is built, and none of it is in
+scope until Miguel says so.
+
+| Feature | What it would add | Suggested for |
+| --- | --- | --- |
+| Shots that spare the hull and hit the crew | Prepares a boarding, as grapeshot did under sail | 0.1, small |
+| Morale that rises and falls during a fight | Hits given and taken move it; it would feed surrender and mutiny | 0.1, small |
+| Sensor jamming and false contacts | A second contest beside the guns, for scouts and weak ships | 0.2 |
+| Mines and other things to steer around | Makes the place of a fight matter | 0.2 |
+| Prizes and crew experience kept between missions | Consequences that last | With the campaign |
+| Named officers who learn and can be lost | A crew the player cares about | With the campaign |
+
 ## Out of scope for 0.1
 
 A visual mission editor (planned for 0.2), walkable bridge interiors, away
-missions, the campaign and fleet layers, voice acting, multiplayer, Linux builds,
+missions (strike teams are orders and reports, not scenes), the campaign and fleet layers, voice acting, multiplayer, Linux builds,
 and distributing any converted third-party models.
 
 ## Done when

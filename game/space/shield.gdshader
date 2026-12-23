@@ -7,106 +7,80 @@ render_mode blend_add, cull_disabled, shadows_disabled, unshaded;
 
 #include "res://space/noise.gdshaderinc"
 
-// A shield can barely be seen until something strikes it. Each strike flashes
-// where it lands and sends rings out across the shell, and the rings light up
-// the fine lattice of cells that the shield is made of.
+// A shield is a restless field of energy, not a wall. At rest only faint wisps
+// of it drift by. A strike flashes where it lands and sends ragged waves out
+// through the field, which light up the filaments it is made of.
 const int MOST = 14;
-const float PHI = 1.618033989;
-const float CELLS = 2400.0;
 
 uniform vec3 tint : source_color = vec3(0.37, 0.82, 0.77);
 uniform vec3 ember : source_color = vec3(1.0, 0.36, 0.12);
 uniform float strength = 0.0; // 1 while the shield is up
 uniform float sweep = 2.0;    // runs from -1.3 to 1.3 as the shield is raised
 uniform vec4 impacts[14];     // where on the shell, and seconds ago
-uniform vec4 forces[14];      // how hard, how worn that side is, and how far the rings go
+uniform vec4 forces[14];      // how hard, how worn that side is, and how far the waves go
 uniform int impact_count = 0;
 
 varying vec3 place;
 
 void vertex() {
 	place = VERTEX;
+	// The whole field breathes a little.
+	VERTEX *= 1.0 + 0.012 * sin(TIME * 1.7 + place.z * 5.0) + 0.008 * sin(TIME * 2.9 + place.x * 7.0 + place.y * 4.0);
 }
 
-float part_of(float a, float b) {
-	return fract(a * b);
-}
-
-// The cells are spread like the seeds of a sunflower, which covers a sphere
-// evenly with no seams. Gives how close this is to a cell's edge, and its number.
-vec2 cell_at(vec3 p) {
-	float angle = atan(p.y, p.x), height = p.z;
-	float k = max(2.0, floor(log(CELLS * PI * sqrt(5.0) * max(1.0 - height * height, 0.0001)) / log(PHI * PHI)));
-	float f = pow(PHI, k) / sqrt(5.0);
-	vec2 steps = vec2(round(f), round(f * PHI));
-	vec2 turn = TAU * fract((steps + 1.0) * (PHI - 1.0)) - TAU * (PHI - 1.0);
-	vec2 rise = -2.0 * steps / CELLS;
-	float size = turn.x * rise.y - turn.y * rise.x;
-	vec2 from = vec2(angle, height - (1.0 - 1.0 / CELLS));
-	vec2 corner = floor(vec2(rise.y * from.x - turn.y * from.y, -rise.x * from.x + turn.x * from.y) / size);
-	float first = 9.0, second = 9.0, number = 0.0;
-	for (int s = 0; s < 16; s++) {
-		vec2 at = corner + vec2(float(s % 4) - 1.0, float(s / 4) - 1.0);
-		float z = dot(rise, at) + (1.0 - 1.0 / CELLS);
-		z = clamp(z, -1.0, 1.0) * 2.0 - z;
-		float i = clamp(floor(CELLS * 0.5 - z * CELLS * 0.5), 0.0, CELLS - 1.0);
-		float a = TAU * part_of(i, PHI - 1.0);
-		z = 1.0 - (2.0 * i + 1.0) / CELLS;
-		float r = sqrt(max(1.0 - z * z, 0.0));
-		float d = distance(vec3(cos(a) * r, sin(a) * r, z), p);
-		if (d < first - 0.00001) {
-			second = first;
-			first = d;
-			number = i;
-		} else if (d < second && d > first + 0.00001) {
-			second = d;
-		}
-	}
-	return vec2(second - first, number);
+// Thin bright threads where the noise crosses its middle value.
+float threads(vec3 p, float thin) {
+	return pow(1.0 - abs(noise3(p) * 2.0 - 1.0), thin);
 }
 
 void fragment() {
 	vec3 p = normalize(place);
-	float rim = pow(1.0 - abs(dot(normalize(NORMAL), VIEW)), 4.0);
+	float t = TIME;
+	// Everything is drawn in a space that is itself stirred, so nothing is
+	// straight or stays still.
+	vec3 stir = vec3(noise3(p * 2.6 + vec3(0.0, 0.0, t * 0.35)), noise3(p * 2.6 + vec3(31.0, t * 0.31, 0.0)), noise3(p * 2.6 + vec3(t * 0.27, 57.0, 0.0))) - 0.5;
+	vec3 q = p + stir * 0.55;
+	float rough = noise3(q * 6.0 + vec3(0.0, t * 0.9, 0.0)) - 0.5;
+	float rim = pow(1.0 - abs(dot(normalize(NORMAL), VIEW)), 2.5);
+
 	float wave = 0.0, core = 0.0, worn = 0.0, all = 0.0001;
 	for (int i = 0; i < min(impact_count, MOST); i++) {
 		float age = impacts[i].w;
 		vec3 force = forces[i].xyz;
-		float away = acos(clamp(dot(p, impacts[i].xyz), -1.0, 1.0));
-		// The rings start fast and slow down as they spread.
+		float straight = acos(clamp(dot(p, impacts[i].xyz), -1.0, 1.0));
+		// The further a wave has come, the more ragged it is.
+		float away = straight + rough * (0.05 + min(straight, 1.0) * 0.34) + stir.x * 0.16 * min(straight * 2.0, 1.0);
 		float front = force.z * (1.0 - exp(-age * 1.5));
-		float fade = exp(-age * 1.7);
+		float fade = exp(-age * 1.6);
+		float width = 0.05 + front * 0.10;
 		float lead = away - front;
-		float ring = exp(-pow(lead / (0.03 + front * 0.045), 2.0));
-		float second = exp(-pow((away - front * 0.62) / (0.025 + front * 0.035), 2.0)) * 0.55;
-		float third = exp(-pow((away - front * 0.33) / (0.02 + front * 0.03), 2.0)) * 0.3;
-		float wake = (1.0 - smoothstep(-0.02, 0.02, lead)) * 0.06 * exp(-away * 3.0);
-		float here = (ring + second + third + wake) * exp(-away * 0.9) * fade * force.x;
-		float flash = exp(-away * away / (0.0035 + 0.012 * force.x)) * exp(-age * 7.0) * force.x;
-		wave = max(wave, here); // so that rings that cross stay apart
+		// Sharp ahead, with a soft trail behind that swings back and forth.
+		float ring = exp(-pow(lead / (lead > 0.0 ? width * 0.45 : width * 1.5), 2.0));
+		float trail = (1.0 - smoothstep(-0.03, 0.03, lead)) * (0.5 + 0.5 * sin(away * 26.0 - age * 15.0 + rough * 5.0)) * 0.36 * exp(-straight * 1.6);
+		float here = (ring + trail) * exp(-straight * 0.9) * fade * force.x;
+		float spot = straight * (1.0 + rough * 1.3);
+		float flash = exp(-spot * spot / (0.004 + 0.013 * force.x)) * exp(-age * 6.0) * force.x;
+		wave = max(wave, here); // so that waves that cross stay apart
 		core += flash;
 		worn += (here + flash) * force.y;
 		all += here + flash;
 	}
-	float raising = exp(-pow((p.z - sweep) / 0.09, 2.0)) * 0.35;
-	wave += raising;
-	float idle = rim * strength;
+	wave += exp(-pow((p.z + stir.y * 0.5 - sweep) / 0.13, 2.0)) * 0.4; // being raised
 
-	float lines = 0.0, spark = 0.0;
-	if (wave + core > 0.003 || idle > 0.05) {
-		vec2 cell = cell_at(p);
-		float sharp = max(fwidth(dot(p, vec3(1.0))) * 1.5, 0.005);
-		// Far away the lattice is finer than a pixel, so it melts into a glow.
-		float clear = 1.0 - smoothstep(0.015, 0.04, sharp);
-		lines = mix(0.25, 1.0 - smoothstep(0.0, sharp, cell.x), clear);
-		float own = hash13(vec3(cell.y, 3.7, 11.3));
-		spark = own * own * (0.6 + 0.4 * sin(TIME * (3.0 + own * 9.0) + own * 40.0));
-	}
-	vec3 color = mix(tint, ember, clamp(worn / all, 0.0, 1.0) * 0.8);
-	float near_side = FRONT_FACING ? 1.0 : 0.4;
-	vec3 light = color * wave * (0.22 + lines * 1.5 + spark * 0.6);
-	light += mix(color, vec3(1.0), 0.55) * core * (1.3 + lines * 1.5);
-	light += tint * idle * (0.022 + lines * 0.03);
-	ALBEDO = light * near_side;
+	// What the field is made of: slow large threads, and quick fine ones.
+	float web = threads(q * 5.0 + vec3(t * 0.22, 0.0, -t * 0.3), 7.0);
+	float fine = 0.0;
+	if (wave + core > 0.004) fine = threads(q * 15.0 + stir * 5.0 + vec3(-t * 0.9, t * 0.7, 0.0), 5.0) * (0.55 + 0.45 * noise3(p * 9.0 + t * 3.0));
+	float haze = noise3(q * 3.2 - vec3(0.0, t * 0.25, t * 0.18));
+	float flicker = 0.86 + 0.14 * noise3(vec3(t * 7.0, p.x * 3.0, p.z * 3.0));
+
+	// A side that is wearing out burns redder and breaks up.
+	float tired = clamp(worn / all, 0.0, 1.0);
+	vec3 color = mix(tint, ember, tired * 0.8);
+	float holes = mix(1.0, smoothstep(0.25, 0.6, haze), tired * 0.6);
+	vec3 light = color * wave * flicker * holes * (0.10 + haze * 0.38 + web * 0.85 + fine * 0.95);
+	light += mix(color, vec3(1.0), 0.5) * core * (0.9 + web * 0.8 + fine * 1.2);
+	light += tint * strength * flicker * (rim * haze * haze * 0.05 + web * haze * haze * (0.012 + rim * 0.05));
+	ALBEDO = light * (FRONT_FACING ? 1.0 : 0.4);
 	ALPHA = 1.0;
 }

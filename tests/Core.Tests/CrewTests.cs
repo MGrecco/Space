@@ -177,6 +177,17 @@ public class CrewTests
     }
 
     [Fact]
+    public void Too_few_hands_work_a_ship_badly()
+    {
+        var game = Setup.TwoShips(Near);
+        var full = Crews.Skill(game.Us());
+        game.Us().Crew *= 0.5;
+        Assert.Equal(full, Crews.Skill(game.Us())); // half a crew still manages
+        game.Us().Crew *= 0.4;
+        Assert.Equal(full / 2, Crews.Skill(game.Us()), 0.01);
+    }
+
+    [Fact]
     public void Experience_can_tip_an_even_fight_aboard()
     {
         Assert.Null(Boarded(200, 150, experience: 0).Them().Captor);

@@ -24,8 +24,13 @@ public static class Crews
 {
     // ---- Experience ----
 
-    /// <summary>How well a crew works: 1 for an average one.</summary>
-    internal static double Skill(Ship ship) => 0.85 + 0.3 * ship.Experience / 100;
+    /// <summary>How well a crew works: 1 for an average one. Below two fifths of
+    /// a full crew there are too few hands, as on a ship that was just taken.</summary>
+    public static double Skill(Ship ship)
+    {
+        var hands = ship.Crew / (0.4 * (ship.Spec.Crew ?? new()).Size);
+        return (0.85 + 0.3 * ship.Experience / 100) * Math.Clamp(hands, 0.4, 1);
+    }
 
     /// <summary>In a fight aboard, experience counts for more.</summary>
     private static double Prowess(Ship ship) => 0.6 + 0.8 * ship.Experience / 100;

@@ -62,3 +62,48 @@ public partial class Thread : MeshInstance3D
         ribbon.SurfaceEnd();
     }
 }
+
+/// <summary>A strike team crossing: a handful of small pods that dart over on
+/// curved paths and strike the hull.</summary>
+public partial class StrikePods(ShipView from, ShipView to) : Node3D
+{
+    private const int Count = 4;
+    private const float Crossing = 1.6f;
+    private readonly List<(MeshInstance3D Pod, Vector3 Start, Vector3 End, Vector3 Bend, float Delay)> pods = [];
+    private float age;
+
+    public override void _Ready()
+    {
+        for (var i = 0; i < Count; i++)
+        {
+            var pod = new MeshInstance3D { Mesh = new CapsuleMesh { Radius = 0.03f, Height = 0.12f }, MaterialOverride = ShipModels.Glow("#ffd9a0", 3), Visible = false };
+            AddChild(pod);
+            pods.Add((pod, Effects.Any(0.25f), Effects.Any(0.45f), Effects.Any(1.6f), i * 0.16f));
+            AddChild(new Thread(pod, new Color("#ffb060")));
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        age += (float)delta * Adrift.Pace;
+        foreach (var (pod, start, end, bend, delay) in pods.ToList())
+        {
+            var part = (age - delay) / Crossing;
+            if (part < 0) { pod.Position = from.ToGlobal(start); continue; }
+            if (part >= 1)
+            {
+                if (pod.IsQueuedForDeletion()) continue;
+                Effects.Sparks(to, end, Vector3.Up, 12, 1.5f);
+                pods.RemoveAll(p => p.Pod == pod);
+                pod.QueueFree();
+                continue;
+            }
+            pod.Visible = true;
+            var (a, b) = (from.ToGlobal(start), to.ToGlobal(end));
+            var next = a.Lerp(b, part) + bend * Mathf.Sin(part * Mathf.Pi);
+            if (next.DistanceTo(pod.Position) > 0.001f) pod.Quaternion = new Quaternion(Vector3.Up, (next - pod.Position).Normalized());
+            pod.Position = next;
+        }
+        if (age > 8) QueueFree();
+    }
+}
