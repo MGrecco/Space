@@ -1,64 +1,114 @@
 # Version 0.1 scope
 
-**Goal:** the First Light standoff, playable from start to finish as a 3D desktop
-game on macOS (Apple Silicon) and Windows, built on the platform's own core and
-content format.
+**Goal:** the first working slice of a modern starship command engine in the spirit
+of Bridge Commander. You command a ship in real time in 3D. Ships load from
+content packages, including models converted from Bridge Commander's format.
+Missions are files the engine runs, written by creators rather than hard-coded.
+The First Light standoff ships as the first mission written in that format.
+
+**The experience rule:** the player acts in real time in a 3D scene: giving orders
+to the crew, steering, routing power, scanning, hailing and, if it comes to it,
+fighting. No screen where the player picks an option from a menu and then reads
+about the outcome. Text appears as crew callouts, dialogue and logs, alongside the
+action, never instead of it.
 
 ## In scope
 
-1. **Simulation core (C#, no engine references)**
-   - Ported from `docs/reference/first-light-browser-demo.html`: standing orders,
-     the briefing with officer questions and proposals, the away observations and
-     light-language hypothesis board, the standoff timeline, power routing,
-     communications, posture, Dravec's pressure, the Charter hold, the approaches,
-     execution choices, endings, clues, trust and morale.
-   - Command log with an exact replay check.
-   - Unit tests covering every ending path, the replay check and the balance
-     rules listed in the browser demo.
-2. **3D scene (Godot)**
-   - The *Meridian*, the *Gilded Oath*, the moon Orr with a stand-in for the
-     wreck, a star field and a distant view of Selir.
-   - A camera that orbits the scene and frames the two ships during the standoff.
-   - Simple visual feedback for posture, shields and firing.
-3. **Interface (Godot)**
-   - Screens for standing orders, the night watch, the briefing (situation,
-     questions, proposal cards with objections), the away board, the standoff
-     (power, communications, posture, approaches, event feed, pause), execution,
-     resolution and the final tag scene.
-   - A side panel with officer trust, morale, Selir exposure, the Oath's meters,
-     clues and the ship's log, as in the browser demo.
-4. **Content packages**
-   - Both ships load at runtime from `content/packages/<id>/`: a GLB model plus a
-     JSON description (name, class, scale, hardpoints, shield and hull values).
-   - Replacing a package's files changes the ship without code changes.
-5. **Builds and checks**
+1. **Ship simulation (C# core, no engine references)**
+   - Bridge Commander-style flight: the captain orders a heading and speed, or a
+     manoeuvre (intercept, orbit, follow, keep distance, evade, full stop), and
+     the ship turns and accelerates at its own rates. Direct helm control is also
+     available.
+   - Subsystems: power plant, engines, shields by facing, sensors, weapons with
+     firing arcs, hull. Each can be damaged, repaired in priority order, and
+     given more or less power.
+   - Sensors: detection range, targeting, and scans that reveal information
+     about ships and objects.
+   - Communications: hailing with stance (fear, trust, standing) shaped by each
+     faction's values, as in the design.
+   - AI ships with orders: hold, approach, orbit, attack, flee, hail.
+   - The design's systems as building blocks missions can use: standing orders,
+     the escalation ladder, the Charter hold, and officer reports.
+   - Fixed-step, deterministic simulation with a command log and an exact replay
+     check, as the project brief requires.
+2. **Mission system**
+   - A documented mission file format (`docs/MISSION-FORMAT.md`): setup (star
+     system, objects, ships and their positions, factions), variables, triggers
+     (time, distance, scan completed, hail answered, damage, subsystem state,
+     variable values), conditions, actions (spawn, give an AI order, crew or
+     character dialogue, set objectives, change a stance, end with an outcome),
+     objectives and a briefing.
+   - A loader with clear error messages for invalid files, and a runner in the
+     core.
+   - Missions load from `content/missions/` and from a user content folder.
+3. **3D sandbox (Godot)**
+   - Space scene: star field, planet or moon, ships, simple effects for shields,
+     weapons and damage.
+   - Cameras: chase, free tactical orbit, and target view.
+   - Station panels: helm (heading, speed, manoeuvres), tactical (power, shields,
+     weapons, targeting), science (sensors and scans), engineering (damage and
+     repair priorities), communications (hails and dialogue the mission defines).
+   - Crew callouts as text, an event log, pause and time compression.
+   - A mission selection screen and a pre-mission briefing screen.
+4. **Ship packages**
+   - Format: a GLB model plus `ship.json` (name, class, scale, mass, turn and
+     acceleration rates, subsystems and their positions, shield values by facing,
+     weapons with positions and firing arcs, engine positions).
+   - Loaded at runtime from `content/packages/` and a user content folder.
+   - Two ships included, original or CC0 only: the *Meridian* and the *Gilded
+     Oath*.
+5. **Bridge Commander converter prototype** (`tools/bc-convert`)
+   - A command-line tool that reads a Bridge Commander NIF 3.1 model and, where
+     possible, its hardpoint script, and writes a GLB plus a draft `ship.json`.
+   - Tested on real Bridge Commander models that Miguel supplies locally. Those
+     files are never committed.
+   - Output includes a feasibility report: what converts cleanly, what needs
+     manual work, what does not convert.
+6. **First Light standoff as a mission file**
+   - The *Meridian*, the *Gilded Oath*, the moon Orr and the wreck. Hask's hails,
+     Dravec's pressure, the Charter hold, and the endings from the design.
+   - Written entirely in the mission format, with no mission-specific code.
+7. **Builds and checks**
    - GitHub Actions: core tests on every push; macOS and Windows builds attached
      to each pull request.
    - DCO sign-off check on every commit.
 
 ## Out of scope for 0.1
 
-The Bridge Commander converter, a walkable bridge interior, 3D away missions,
-audio and voice, editors, Linux builds, multiplayer, save files beyond the
-command log.
+A visual mission editor (planned for 0.2), walkable bridge interiors, away
+missions, the campaign and fleet layers, voice acting, multiplayer, Linux builds,
+and distributing any converted third-party models.
 
 ## Done when
 
-- The episode plays from start to finish in both builds.
-- Every ending is reachable, and all tests pass.
-- Replaying a recorded game rebuilds identical state.
-- Swapping a ship package's files changes that ship with no code change.
-- Miguel has playtested it and the open issues from his playtest are triaged.
+- You can command a ship in real time in 3D against an AI ship: steer, route
+  power, scan, hail and fight.
+- A Bridge Commander model converted on Miguel's machine appears in the game with
+  working weapon and engine positions, or the feasibility report explains exactly
+  why not.
+- Someone can write a new mission file by following `docs/MISSION-FORMAT.md` and
+  play it with no code changes.
+- The First Light mission plays through to each of its endings.
+- All tests pass, and replaying a recorded session rebuilds identical state.
+- Mac and Windows builds come from CI, and Miguel has playtested them.
 
 ## Milestones
 
 | # | Milestone | Done when |
 | --- | --- | --- |
-| 1 | Repository setup | Godot .NET project and core solution build; CI runs core tests; DCO check active |
-| 2 | Simulation core | All rules ported; tests cover every ending and the replay check |
-| 3 | Scene and interface | The episode plays in the editor, wired to the core |
-| 4 | Content packages | Both ships load from packages at runtime; swap test passes |
-| 5 | Builds and playtest | Mac and Windows builds from CI; Miguel's playtest done |
+| 1 | Repository setup | Done (pull request #1) |
+| 2 | Ship simulation core | Flight, subsystems, power, shields, weapons, damage, sensors, hailing and AI orders work headless; tests cover combat, intercept and replay |
+| 3 | 3D sandbox | One ship commanded against one AI ship in Godot, with cameras and station panels |
+| 4 | Ship packages and converter prototype | Both ships load from packages; converter tried on real Bridge Commander files, with a feasibility report |
+| 5 | Mission system | Format documented, loader and runner working, First Light written as a mission, mission selection screen |
+| 6 | Builds and playtest | Mac and Windows builds from CI; Miguel's playtest done |
+
+## About the earlier milestone 2 branch
+
+The branch `milestone-2-simulation-core` ports the browser demo's menu-driven
+rules. That is not the goal of this version, and it should not be merged. Its
+stance logic (fear, trust, standing, Dravec's pressure, the Charter hold) can be
+reused as a mission-usable system after review.
 
 ## Pinned versions
 
