@@ -249,7 +249,7 @@ public partial class SpaceView : Node3D
     private void AddBody(Body body)
     {
         var at = body.Position.ToUnits();
-        if (body.Radius > 2000) 
+        if (body.Radius > 2000)
         {
             var moon = Ball("res://space/orr.gdshader", (float)body.Radius / MetersPerUnit, at);
             ((ShaderMaterial)moon.MaterialOverride).SetShaderParameter("radius", (float)body.Radius / MetersPerUnit);

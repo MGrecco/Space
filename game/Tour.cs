@@ -53,7 +53,8 @@ public partial class Tour : Node
         ],
         ["orbit"] =
         [
-            "press:NEXT", "press:NEXT", "press:ORBIT", "run:100", "see:orbit", "press:NEXT", "press:SCAN", "run:10", "check:scanned", "press:FINDINGS", "see:wreck",
+            "press:NEXT", "press:NEXT", "press:NEXT", "press:SCAN", "run:10", "check:scanned", "press:FINDINGS", "see:wreck", "press:FINDINGS",
+            "press:NEXT", "press:NEXT", "press:ORBIT", "run:100", "see:orbit",
         ],
     };
 
