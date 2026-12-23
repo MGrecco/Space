@@ -21,13 +21,15 @@ internal static class Flight
         var topSpeed = engines.MaxSpeed * effect;
         var (heading, speed) = Plan(w, ship, engines, topSpeed);
 
+        // Steering by hand and ramming are the only ways to run into something.
+        if (ship.Maneuver.Kind is not (ManeuverKind.Helm or ManeuverKind.Ram or ManeuverKind.FullStop) && (ship.Maneuver.Kind != ManeuverKind.Course || ship.Order is not null))
+            heading = Collisions.Clear(w, ship, heading);
         Turn(w, ship, engines, effect, heading);
         var wanted = ship.Bow * Math.Min(speed, topSpeed);
         ship.Velocity += (wanted - ship.Velocity).AtMost(engines.Acceleration * effect * World.Step);
         // A ship whose engines are out slowly loses way, or it would drift off for good.
         if (effect <= 0) ship.Velocity *= 1 - LosingWay * World.Step;
         ship.Position += ship.Velocity * World.Step;
-        StayOutside(w, ship);
     }
 
     /// <summary>The heading and speed the current maneuver calls for.</summary>
@@ -88,6 +90,12 @@ internal static class Flight
                 var speed = Math.Min(topSpeed * 0.75, Exact.Radians(engines.TurnRate) * 0.6 * distance);
                 return ((side + direction * lean).Direction(side), speed);
             }
+            case ManeuverKind.Ram:
+            {
+                // Straight at where the target will be, as fast as she goes.
+                var closing = Math.Max(1, (ship.Velocity - target.Velocity).Dot(direction));
+                return ((toward + (target.Velocity - (ship.Velocity - ship.Bow * ship.Velocity.Dot(ship.Bow))) * Math.Min(away / closing, 15)).Direction(direction), topSpeed);
+            }
             case ManeuverKind.Skirmish:
             {
                 // Fight in passes: run in with our guns bearing, break away past
@@ -103,6 +111,16 @@ internal static class Flight
                 {
                     var leansRight = ship.Attitude.ToLocal(across).X > 0; // which shows the left side
                     if (leansRight == (weak == Facing.Left)) across = -across;
+                }
+                // Close in, keep to the side we are already passing on, or two ships
+                // that weave would run into each other.
+                var closing = ship.Velocity - target.Velocity;
+                if (closing.Dot(direction) > 0 && away < closing.Dot(direction) * 6 + ship.Radius + target.Radius && away < distance)
+                {
+                    var miss = closing * (toward.Dot(closing) / closing.Dot(closing)) - toward;
+                    var beside = miss - direction * miss.Dot(direction);
+                    if (beside.Length > 1) across = beside.Direction();
+                    if (miss.Length < (ship.Radius + target.Radius) * 0.9) return ((direction + across * 1.2).Direction(direction), ship.Bow.Dot(direction) > 0.85 ? 0 : topSpeed * 0.7); // brake until the bow is clear
                 }
                 if (ship.Extending) return ((across - direction * 0.35).Direction(ship.Bow), topSpeed);
                 // An enemy that is getting away is chased flat out.
@@ -174,28 +192,5 @@ internal static class Flight
 
         // Fast while there is far to turn, slowing in time to stop on the heading.
         double Rate(double angle) => Math.Min(Math.Min(most, Math.Sqrt(2 * push * 0.7 * angle)), angle / (World.Step * 4));
-    }
-
-    /// <summary>Ships slide around moons, planets and each other rather than through them.</summary>
-    private static void StayOutside(World w, Ship ship)
-    {
-        foreach (var body in w.bodies)
-        {
-            var out_ = ship.Position - body.Position;
-            var least = body.Radius + ship.Radius;
-            if (out_.Length >= least) continue;
-            var normal = out_.Direction(Vec3.Up);
-            ship.Position = body.Position + normal * least;
-            var sinking = ship.Velocity.Dot(normal);
-            if (sinking < 0) ship.Velocity -= normal * sinking;
-        }
-        foreach (var other in w.ships)
-        {
-            // Ships that touch push apart; neither is harmed.
-            if (other == ship || other.Destroyed) continue;
-            var apart = ship.Position - other.Position;
-            var least = ship.Radius + other.Radius;
-            if (apart.Length < least) ship.Position = other.Position + apart.Direction(Vec3.Up) * least;
-        }
     }
 }

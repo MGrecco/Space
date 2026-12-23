@@ -24,7 +24,9 @@ public partial class Main : Node
     private Markers markers = null!;
     private VBoxContainer callouts = null!;
     private Label state = null!, ending = null!;
-    private Tile pause = null!, camera = null!;
+    private Tile pause = null!, camera = null!, sound = null!;
+    private readonly Sounds sounds = new();
+    private PanelContainer danger = null!;
     private readonly List<(string Time, string Who, string Text, Color Color)> said = [];
     private int eventsShown, pace;
     private double untilStep, untilRefresh;
@@ -52,11 +54,21 @@ public partial class Main : Node
             SetProcess(false);
             return;
         }
+        const string writeSounds = "--write-sounds=";
+        if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith(writeSounds)) is { } sounding)
+        {
+            foreach (var (name, wave) in Sounds.All) wave.SaveToWav(System.IO.Path.Combine(sounding[writeSounds.Length..], name.Replace(' ', '-') + ".wav"));
+            GetTree().Quit();
+            SetProcess(false);
+            return;
+        }
         // On very dense screens the 3D is drawn a little smaller and sharpened,
         // which keeps it smooth. The deck stays at full sharpness.
         GetViewport().Scaling3DMode = Viewport.Scaling3DModeEnum.Fsr;
         GetWindow().SizeChanged += FitDetail;
         FitDetail();
+        Sounds.Silent = OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--tour="));
+        AddChild(sounds);
         Start();
         Tour.StartIfAsked(this);
     }
@@ -92,9 +104,17 @@ public partial class Main : Node
         alerts.MouseFilter = Control.MouseFilterEnum.Ignore;
         Place(alerts, 0.5f, 0, 0.5f, 0, -230, 176, 230, 300);
 
+        // A warning that stays until the danger is over.
+        danger = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+        danger.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = Ui.Alarm, ContentMarginTop = 9, ContentMarginBottom = 9 });
+        var warning = Ui.Strong("", Ui.Abyss, 22);
+        warning.HorizontalAlignment = HorizontalAlignment.Center;
+        danger.AddChild(warning);
+        Place(danger, 0.5f, 0, 0.5f, 0, -260, 112, 260, 160);
+
         said.Clear();
         AddStations();
-        Place(TimeBar(), 1, 0, 1, 0, -580, 10, -10, 52);
+        Place(TimeBar(), 1, 0, 1, 0, -680, 10, -10, 52);
         Step(); // so that sensors have looked around once
         if (Sandbox.Problem is { } problem) Alert(problem);
     }
@@ -137,6 +157,8 @@ public partial class Main : Node
         row.AddChild(new Tile("FASTER", color, () => ChangePace(1), "=", 34));
         camera = new Tile("", color, NextCamera, "C", 34) { AccessibilityName = "CAMERA" };
         row.AddChild(camera);
+        sound = new Tile("SOUND", color, () => { Sounds.NextLevel(); Refresh(); }, "/", 34);
+        row.AddChild(sound);
         row.AddChild(new Tile("RESTART", color, () => Callable.From(Start).CallDeferred(), height: 34));
         return row;
     }
@@ -178,6 +200,16 @@ public partial class Main : Node
         state.Text = $"{(int)w.Seconds / 60:00}:{(int)w.Seconds % 60:00}  {(Paused ? "paused" : $"×{Paces[pace]}")}";
         pause.Show(Paused, true, Paused ? "RESUME" : "PAUSE");
         camera.Show(space.Tracking, true, space.Tracking ? "LOCKED ON" : space.Mode == CameraMode.Tactical ? "TACTICAL" : "CHASE");
+        sound.Show(Sounds.Level == "SOUND", true, Sounds.Level);
+        var ahead = Us.Destroyed ? null : Collisions.Ahead(w, Us);
+        danger.Visible = ahead is not null;
+        if (ahead is { } threat)
+        {
+            var rammed = threat.What is Ship { Maneuver.Kind: ManeuverKind.Ram } rammer && rammer.Maneuver.Target == Us.Id;
+            danger.GetChild<Label>(0).Text = $"{(rammed ? "THEY ARE RAMMING US" : Us.Maneuver.Kind == ManeuverKind.Ram ? "BRACE FOR IMPACT" : "COLLISION AHEAD")}  ·  {Math.Ceiling(threat.Seconds):0} s";
+            danger.Modulate = Colors.White with { A = w.Time / 5 % 2 == 0 ? 1 : 0.7f };
+        }
+        sounds.Keep(Us, Paused, ahead is not null);
         deck.Refresh();
         drawers.Refresh();
         space.Track();
@@ -202,6 +234,7 @@ public partial class Main : Node
         for (; eventsShown < w.Events.Count; eventsShown++)
         {
             var e = w.Events[eventsShown];
+            sounds.Hear(w, e, Us);
             if (Callouts.For(w, e) is not var (who, text, color)) continue;
             var seconds = e.Tick / World.TicksPerSecond;
             said.Add(($"{seconds / 60:00}:{seconds % 60:00}", who, text, color));
@@ -270,6 +303,8 @@ public partial class Main : Node
             case Key.Key3: deck.Do(Drill.Overload); return true;
             case Key.Key4: Send(new Board(Us.Id)); return true;
             case Key.Key5: deck.ToggleBeams(); return true;
+            case Key.Key6: deck.Ram(); return true;
+            case Key.Slash: Sounds.NextLevel(); Refresh(); return true;
             case Key.T: Send(new Scan(Us.Id, Us.Target ?? "")); return true;
             case Key.R: ChangeSpeed(0.1); return true;
             case Key.F: ChangeSpeed(-0.1); return true;

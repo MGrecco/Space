@@ -78,7 +78,8 @@ public partial class SpaceView : Node3D
         sky.AddChild(Ball("res://space/selir.gdshader", 2100, selir));
         sky.AddChild(Ball("res://space/air.gdshader", 2100 * 1.035f, selir));
         foreach (var body in world.Bodies) AddBody(body);
-        foreach (var ship in world.Ships) AddChild(ships[ship.Id] = new ShipView(ship));
+        foreach (var ship in world.Ships) colors[ship.Id] = world.Factions[ship.Faction].WeaponColor;
+        foreach (var ship in world.Ships) AddChild(ships[ship.Id] = new ShipView(ship, world.Factions[ship.Faction].WeaponColor));
         AddDust();
     }
 
@@ -121,9 +122,19 @@ public partial class SpaceView : Node3D
             case EventKind.HullHit: ship.AttackedFrom(PlaceOf(e.Other) ?? Vector3.Zero); break;
             case EventKind.SectionLost: ship.BreakOff(e.Detail!, this); break;
             case EventKind.ShipDestroyed: ship.Finish(); break;
+            case EventKind.Collided:
+                ship.AttackedFrom(PlaceOf(e.Other) ?? Vector3.Zero);
+                ship.Crash(PlaceOf(e.Other) ?? Vector3.Zero, Mathf.Clamp((float)e.Amount / 700, 0.1f, 1.5f));
+                if (e.Ship == Sandbox.Player) shake = Mathf.Clamp((float)e.Amount / 300, 0.2f, 1.6f);
+                break;
             case EventKind.Boarded when ships.TryGetValue(e.Other ?? "", out var sender): AddChild(new StrikePods(sender, ship)); break;
         }
     }
+
+    /// <summary>What ships fire in when a weapon has no color of its own: that of
+    /// the people who built them, even after they are taken.</summary>
+    private readonly Dictionary<string, string> colors = [];
+    private float shake;
 
     private void DrawShots()
     {
@@ -141,10 +152,11 @@ public partial class SpaceView : Node3D
             var shot = shots.TryGetValue(p.Number, out var known) ? known.Shape : null;
             if (shot is null)
             {
-                shot = p.Type == WeaponType.Torpedo ? ShipModels.Dart() : ShipModels.Bolt();
+                var color = ShipModels.Bright(world.FindShip(p.From) is { } shooter ? shooter.Weapons.First(w => w.Id == p.Weapon).Spec.Color ?? colors[p.From] : "#ffffff");
+                shot = p.Type == WeaponType.Torpedo ? ShipModels.Dart(color) : ShipModels.Bolt(color);
                 shots[p.Number] = (shot, p.Type == WeaponType.Torpedo);
                 AddChild(shot);
-                if (p.Type == WeaponType.Torpedo) AddChild(new Thread(shot, new Color("#8a5cff")));
+                if (p.Type == WeaponType.Torpedo) AddChild(new Thread(shot, color));
             }
             // The next step is not known yet, so shots are drawn a step ahead.
             shot.Position = (p.Position - p.Velocity * (World.Step * (1 - part))).ToUnits();
@@ -161,6 +173,9 @@ public partial class SpaceView : Node3D
 
     private void MoveCamera(float dt)
     {
+        // A crash shakes the view for a moment.
+        shake = Mathf.MoveToward(shake, 0, dt * 0.9f);
+        camera.HOffset = shake * shake * 0.25f * Mathf.Sin(Time.GetTicksMsec() * 0.055f);
         if (Portrait is { Id: "torpedo" } close && shots.Values.LastOrDefault().Shape is { } dart)
         {
             camera.VOffset = 0;

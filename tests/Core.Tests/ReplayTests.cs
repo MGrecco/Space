@@ -50,6 +50,6 @@ public class ReplayTests
     public void The_battle_is_identical_on_every_machine()
     {
         var mark = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Battle().DescribeWorld())))[..16];
-        Assert.Equal("87BED5CB368BD935", mark);
+        Assert.Equal("92EC568E93BC7B06", mark);
     }
 }

@@ -63,7 +63,7 @@ public static class Sandbox
             [Gesture.Courtesy] = new(0, 8, 5), [Gesture.Question] = new(0, 3, 0), [Gesture.Demand] = new(8, -6, -8),
             [Gesture.Warning] = new(20, -10, -10), [Gesture.ShieldsRaised] = new(20, -15, 0),
             [Gesture.WeaponsLocked] = new(10, -10, 0), [Gesture.Attack] = new(30, -40, -10),
-        }, Shame: 65, Discipline: 50));
+        }, Shame: 65, Discipline: 50, WeaponColor: "#b366ff"));
         // Who commands is chance, but the choice is part of the command log, so a
         // recorded game still plays back exactly.
         var captain = Captains.TryGetValue(TheirCaptain, out var chosen) ? chosen.Captain : Captains.Values.ElementAt(Random.Shared.Next(Captains.Count)).Captain;

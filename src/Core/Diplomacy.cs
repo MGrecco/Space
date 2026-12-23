@@ -21,11 +21,12 @@ public readonly record struct Shift(int Fear, int Trust, int Standing);
 /// trust they need before they accept an offer or request. A captain whose ship
 /// cannot fight, or who is at least FearToYield afraid with half the hull gone,
 /// gives in to a demand. Shame is how disgraceful these people find surrender, and
-/// Discipline how firmly crews obey, each from 0 to 100. A gesture that is not listed leaves them unmoved.
+/// Discipline how firmly crews obey, each from 0 to 100.
+/// WeaponColor is for ships whose weapons do not have a color of their own. A gesture that is not listed leaves them unmoved.
 /// </summary>
 public sealed record Faction(
     string Id, string Name, Shift FirstStance, IReadOnlyDictionary<Gesture, Shift> Values, int TrustToAccept = 40, int FearToYield = 80,
-    int Shame = 50, int Discipline = 70);
+    int Shame = 50, int Discipline = 70, string WeaponColor = "#ff5a1f");
 
 /// <summary>One captain's view of another ship, each from 0 to 100. Standing is
 /// how secure that captain feels before their own crew.</summary>

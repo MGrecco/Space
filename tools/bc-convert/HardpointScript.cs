@@ -17,6 +17,9 @@ internal sealed class Hardpoint(string kind, string name)
     public Dictionary<string, List<string[]>> Settings { get; } = [];
     public Dictionary<string, Vector3[]> Directions { get; } = [];
 
+    /// <summary>Colors, such as "#ff3f00".</summary>
+    public Dictionary<string, string> Colors { get; } = [];
+
     public double Number(string setting, double usual = 0) =>
         Settings.TryGetValue(setting, out var set) && double.TryParse(set[^1][0], NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : usual;
 
@@ -54,6 +57,7 @@ internal static partial class HardpointScript
         var all = new List<Hardpoint>();
         var byName = new Dictionary<string, Hardpoint>();
         var points = new Dictionary<string, Vector3>();
+        var colors = new Dictionary<string, string>();
         foreach (var line in text.Split('\n').Select(l => l.TrimEnd()))
         {
             if (Create().Match(line) is { Success: true } made)
@@ -65,14 +69,28 @@ internal static partial class HardpointScript
                 var values = set.Groups[3].Value.Split(',').Select(v => v.Trim().Trim('"')).ToArray();
                 if (what == "SetXYZ" && points.ContainsKey(who) && values.Length == 3)
                     points[who] = new(float.Parse(values[0], CultureInfo.InvariantCulture), float.Parse(values[1], CultureInfo.InvariantCulture), float.Parse(values[2], CultureInfo.InvariantCulture));
+                else if (what == "SetRGBA" && values.Length == 4) colors[who] = Color(values); // the same name is used again and again
                 else if (byName.TryGetValue(who, out var hardpoint))
                 {
-                    if (values.All(points.ContainsKey)) hardpoint.Directions[what] = [.. values.Select(v => points[v])];
+                    if (values.Length == 1 && colors.TryGetValue(values[0], out var color)) hardpoint.Colors[what] = color;
+                    else if (values.All(points.ContainsKey)) hardpoint.Directions[what] = [.. values.Select(v => points[v])];
                     else if (hardpoint.Settings.TryGetValue(what, out var list)) list.Add(values);
                     else hardpoint.Settings[what] = [values];
                 }
             }
         }
         return all;
+    }
+
+    /// <summary>Red, green and blue from 0 to 1, each perhaps written as a fraction
+    /// such as 45.0 / 255.0, as a color code.</summary>
+    internal static string Color(IReadOnlyList<string> parts)
+    {
+        return "#" + string.Concat(parts.Take(3).Select(p => ((int)Math.Round(Math.Clamp(Value(p), 0, 1) * 255)).ToString("x2")));
+        static double Value(string text)
+        {
+            var sides = text.Split('/').Select(t => double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0).ToArray();
+            return sides.Length == 2 && sides[1] != 0 ? sides[0] / sides[1] : sides[0];
+        }
     }
 }

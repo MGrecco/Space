@@ -72,6 +72,14 @@ public partial class Tour : Node
         [
             "press:NEXT", "run:8", "press:INTERCEPT", "until:tube bears", "press:LAUNCH SALVO", "real:0.5", "portrait:player 0.55,0.22,0.5", "see:launch", "portrait:torpedo 0.42,0.20,-0.38", "real:1", "see:dart", "portrait:", "see:trails", "real:3", "see:hit",
         ],
+        ["ram"] =
+        [
+            "press:NEXT", "press:SCAN", "press:PRACTICE", "press:HOLD STILL", "press:PRACTICE", "run:9", "press:FINDINGS", "see:odds", "press:FINDINGS", "press:RAM", "until:danger", "real:0.4", "see:warning", "until:collided", "real:0.12", "see:impact", "real:0.5", "see:after", "check:harmed",
+        ],
+        ["firing"] =
+        [
+            "press:NEXT", "press:SKIRMISH", "press:SHIELDS", "press:BEAMS", "until:fight", "portrait:player -0.35,0.4,-0.75", "real:0.35", "see:bow", "until:fight", "real:0.2", "see:bow-again", "portrait:player 0.7,0.5,0.35", "until:fight", "real:0.15", "see:side", "until:struck", "portrait:other -0.5,0.3,-0.8", "real:0.1", "see:theirs",
+        ],
         ["orbit"] =
         [
             "press:NEXT", "press:NEXT", "press:NEXT", "press:SCAN", "run:10", "check:scanned", "press:FINDINGS", "see:wreck", "press:FINDINGS",
@@ -166,6 +174,7 @@ public partial class Tour : Node
         "swapped" => Us.Spec.Name == "Gilded Oath" && Them.Spec.Name == "Meridian",
         "in command" => Us.Id == Sandbox.Other && Us.Order is null && World.FindShip(Sandbox.Own)!.Order?.Kind == OrderKind.Approach,
         "towed" => Them.Held && Them.Order?.Kind == OrderKind.Hold,
+        "harmed" => Us.Hull < Us.Spec.Hull * 0.5 && Them.Hull < Them.Spec.Hull,
         "restarted" => World.Seconds < 5 && !Us.Destroyed,
         _ => throw new ArgumentException($"unknown check {what}")
     };
@@ -173,6 +182,9 @@ public partial class Tour : Node
     private bool Reached(string what) => what switch
     {
         "fight" => Us.Weapons.Any(w => w.FiringAt is not null),
+        "struck" => Them.Weapons.Any(w => w.FiringAt is not null),
+        "danger" => Collisions.Ahead(World, Us) is { Seconds: < 4 },
+        "collided" => World.Events.Any(e => e.Kind == EventKind.Collided && e.Ship == Us.Id),
         "open" => Crews.WhyNotBoard(World, Us) is null,
         "held" => Them.Held || Them.Captor is not null,
         "captured" => Them.Captor == Us.Id || Board(),

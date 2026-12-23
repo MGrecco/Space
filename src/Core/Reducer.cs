@@ -38,6 +38,8 @@ internal static class Reducer
         foreach (var ship in w.ships) if (!ship.Destroyed) Pilot.Think(w, ship);
         foreach (var ship in w.ships) if (!ship.Destroyed) Systems.Run(w, ship);
         foreach (var ship in w.ships) if (!ship.Destroyed) Flight.Move(w, ship);
+        Collisions.Settle(w);
+        Collisions.Warn(w);
         foreach (var ship in w.ships) if (!ship.Destroyed) Sensors.Look(w, ship);
         foreach (var ship in w.ships) ship.Held = false;
         foreach (var ship in w.ships) if (!ship.Destroyed) Combat.FireWeapons(w, ship);
@@ -82,6 +84,13 @@ internal static class Reducer
             case SetManeuver c:
                 if (c.Kind is ManeuverKind.Course or ManeuverKind.Helm) return "use a course or the helm for that";
                 if (c.Kind != ManeuverKind.FullStop && Unseen(w, ship, c.Target) is { } hidden) return hidden;
+                if (c.Kind == ManeuverKind.Ram)
+                {
+                    if (w.FindShip(c.Target) is not { Destroyed: false } victim) return "only a ship can be rammed";
+                    if (victim.Faction == ship.Faction) return "that ship is on our side";
+                    if (ship.Effect(PowerSystem.Engines) <= 0) return "the engines are out";
+                    if (ship.Maneuver.Kind != ManeuverKind.Ram) w.Report(EventKind.Ramming, ship.Id, victim.Id);
+                }
                 ship.Maneuver = new(c.Kind, Target: c.Target, Distance: Math.Max(0, c.Distance));
                 return null;
 

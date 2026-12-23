@@ -260,4 +260,20 @@ public class CombatTests
 
         static bool Out(Ship ship) => ship.Captor is not null || ship.Destroyed || ship.Surrendered || ship.Order!.Kind == OrderKind.Hold;
     }
+
+    [Fact]
+    public void A_strip_fires_from_the_point_nearest_the_target()
+    {
+        var strip = Setup.Meridian.Weapons[0] with { Strip = [new(-2, 0, 0), new(0, 0, -3), new(2, 0, 0)], Arc = new(180, 180, 90, 90) };
+        Vec3 From(Vec3 them)
+        {
+            var game = Setup.TwoShips(them, new Order(OrderKind.Hold), us: Setup.Meridian with { Weapons = [strip], Sections = null }).Do(new SetTarget("us", "them"), new OpenFire("us", WeaponType.Beam));
+            game.Until(() => game.Us().Weapons[0].FiringAt is not null, 10);
+            return game.Us().Weapons[0].FiresFrom;
+        }
+        var scale = Setup.Meridian.Scale;
+        Assert.True(From(new(0, 0, -9000)).DistanceTo(new Vec3(0, 0, -3) * scale) < 1);
+        Assert.True(From(new(9000, 0, 0)).DistanceTo(new Vec3(2, 0, 0) * scale) < 1);
+        Assert.True(From(new(-9000, 0, 0)).DistanceTo(new Vec3(-2, 0, 0) * scale) < 1);
+    }
 }

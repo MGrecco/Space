@@ -51,7 +51,8 @@ public partial class Thread : MeshInstance3D
             var toward = camera.GlobalPosition - points[i].At;
             var left = 1 - points[i].Age / Life;
             // Never thinner than a pixel or so, or it would break up far away.
-            var half = Mathf.Max(Width * (0.25f + 0.75f * left), toward.Length() * 0.0007f);
+            // Nor a broad band when an old thread drifts past the camera.
+            var half = Mathf.Clamp(Width * (0.25f + 0.75f * left), toward.Length() * 0.0007f, toward.Length() * 0.0022f);
             var across = along.Cross(toward).Normalized() * half;
             var shade = color * (0.25f + 0.75f * left);
             ribbon.SurfaceSetColor(shade with { A = left });

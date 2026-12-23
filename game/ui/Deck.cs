@@ -281,7 +281,7 @@ public partial class Deck : Control
         var drills = Ui.Row(5);
         foreach (var (drill, title, key) in new[] { (Drill.HardTurn, "HARD TURN", "1"), (Drill.ReinforceShield, "REINFORCE", "2"), (Drill.Overload, "OVERLOAD", "3") })
         {
-            var tile = new Tile(title, ShipColor, () => Do(drill), key, 28) { AccessibilityName = title };
+            var tile = new Tile(title, ShipColor, () => Do(drill), key, 40) { AccessibilityName = title };
             updates.Add(() =>
             {
                 var (needs, rest) = (Crews.Of(drill).Needs, Crews.RestLeft(World, Us, drill));
@@ -292,7 +292,26 @@ public partial class Deck : Control
             });
             drills.AddChild(tile);
         }
+        var ram = new Tile("RAM", ShipColor, Ram, "6", 40);
+        updates.Add(() =>
+        {
+            var target = World.FindShip(Us.Target) is { Destroyed: false } enemy && enemy.Faction != Us.Faction ? enemy : null;
+            ram.TooltipText = target is null ? "Run into an enemy ship. Choose a target first." : Odds(Us, target) + " Press again to turn away.";
+            ram.Show(Us.Maneuver.Kind == ManeuverKind.Ram, target is not null && !Us.Surrendered && Us.Effect(PowerSystem.Engines) > 0);
+        });
+        drills.AddChild(ram);
         return Ui.Column(6, Ui.Row(8, left, lamps), drills);
+    }
+
+    /// <summary>A last resort. Pressed again, the ship turns away.</summary>
+    public void Ram() => Maneuver(Us.Maneuver.Kind == ManeuverKind.Ram ? ManeuverKind.Evade : ManeuverKind.Ram);
+
+    /// <summary>What ramming would cost, in words.</summary>
+    public static string Odds(Ship us, Ship target)
+    {
+        var cost = Collisions.Cost(us, target, Collisions.RammingSpeed(us, target));
+        return $"Ramming them would take {Share(cost.Ours, us)}, and {Share(cost.Theirs, target).Replace("our", "their")}.";
+        static string Share(double cost, Ship ship) => cost >= ship.Hull / ship.Spec.Hull ? "all of our hull" : $"about {cost * 100:0}% of our hull";
     }
 
     /// <summary>Morale in a word.</summary>

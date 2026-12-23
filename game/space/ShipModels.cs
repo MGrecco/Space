@@ -228,7 +228,7 @@ public static class ShipModels
     }
 
     /// <summary>A torpedo: a slim polished dart with three fins and a bright tail.</summary>
-    public static Node3D Dart()
+    public static Node3D Dart(Color color)
     {
         var chrome = new StandardMaterial3D { AlbedoColor = new Color("#e8edf6"), Metallic = 0.55f, Roughness = 0.16f, EmissionEnabled = true, Emission = new Color("#8f9dc4"), EmissionEnergyMultiplier = 0.35f, RimEnabled = true, Rim = 1, RimTint = 0.2f };
         var dart = new Node3D();
@@ -240,15 +240,15 @@ public static class ShipModels
             fin.Transform = new Transform3D(new Basis(Vector3.Back, Mathf.Tau * i / 3) * new Basis(Vector3.Up, Mathf.Pi / 2), new Vector3(0, 0.055f, 0.09f).Rotated(Vector3.Back, Mathf.Tau * i / 3));
             dart.AddChild(fin);
         }
-        dart.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.019f, Height = 0.038f }, MaterialOverride = Glow("#c3a6ff", 8), Position = new(0, 0, 0.15f), Scale = new(1, 1, 1.8f) });
-        dart.AddChild(new OmniLight3D { LightColor = new Color("#a98be8"), LightEnergy = 0.7f, OmniRange = 2.2f, Position = new(0, 0, 0.2f) });
+        dart.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.019f, Height = 0.038f }, MaterialOverride = Glow(color.Lerp(Colors.White, 0.35f).ToHtml(false), 6), Position = new(0, 0, 0.15f), Scale = new(1, 1, 1.8f) });
+        dart.AddChild(new OmniLight3D { LightColor = color, LightEnergy = 0.7f, OmniRange = 2.2f, Position = new(0, 0, 0.2f) });
         return dart;
     }
 
     /// <summary>A pulse gun's shot: a short streak.</summary>
-    public static Node3D Bolt() => new MeshInstance3D
+    public static Node3D Bolt(Color color) => new MeshInstance3D
     {
-        Mesh = new SphereMesh { Radius = 0.035f, Height = 0.07f, RadialSegments = 10, Rings = 5 }, MaterialOverride = Glow("#ffb060", 7), Scale = new(1, 1, 11)
+        Mesh = new SphereMesh { Radius = 0.035f, Height = 0.07f, RadialSegments = 10, Rings = 5 }, MaterialOverride = Glow(color.ToHtml(false), 5), Scale = new(1, 1, 11)
     };
 
     private static MeshInstance3D Turned(Mesh mesh, Material material, float z) =>
@@ -277,6 +277,14 @@ public static class ShipModels
             wreck.AddChild(plate);
         }
         return wreck;
+    }
+
+    /// <summary>A weapon's color at full brightness, since light has no dark green.</summary>
+    public static Color Bright(string color)
+    {
+        var c = new Color(color);
+        var most = Mathf.Max(0.01f, Mathf.Max(c.R, Mathf.Max(c.G, c.B)));
+        return new Color(c.R / most, c.G / most, c.B / most);
     }
 
     public static StandardMaterial3D Glow(string color, float energy) => new()

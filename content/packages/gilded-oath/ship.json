@@ -4,6 +4,7 @@
   "model": "gilded-oath.glb",
   "scale": 135,
   "radius": 4.2,
+  "size": [1.82, 4.12, 8.3],
   "mass": 4300000,
   "hull": 3890,
   "look": { "plate": 0.17, "windows": 0.12, "windowLight": "#ffc070", "plume": "#ff9a4c" },
@@ -35,7 +36,7 @@
     {
       "id": "beam-prow", "name": "Prow lance", "type": "beam", "position": [0, 0, -4.0], "strength": 1090,
       "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 60, "right": 60, "down": 45, "up": 45 },
-      "range": 18000, "damage": 92, "blast": 0.5, "fullRange": 8000, "duration": 1.8, "recharge": 5.0
+      "range": 18000, "damage": 94.8, "blast": 0.5, "fullRange": 8000, "duration": 1.8, "recharge": 5.0
     },
     {
       "id": "battery-port", "name": "Port battery", "type": "pulse", "position": [-0.75, 0, -2.4], "strength": 975,
@@ -50,22 +51,22 @@
     {
       "id": "beam-tower", "name": "Tower", "type": "beam", "position": [0, 1.95, 0.55], "strength": 855,
       "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 180, "right": 180, "down": 15, "up": 90 },
-      "range": 16000, "damage": 39, "blast": 0.5, "fullRange": 8000, "duration": 1.2, "recharge": 3.4
+      "range": 16000, "damage": 40.2, "blast": 0.5, "fullRange": 8000, "duration": 1.2, "recharge": 3.4
     },
     {
       "id": "beam-port", "name": "Port side", "type": "beam", "position": [-0.86, 0.55, 0.9], "strength": 855,
       "forward": [-1, 0, 0], "up": [0, 1, 0], "arc": { "left": 80, "right": 80, "down": 60, "up": 60 },
-      "range": 16000, "damage": 39, "blast": 0.5, "fullRange": 8000, "duration": 1.2, "recharge": 3.4
+      "range": 16000, "damage": 40.2, "blast": 0.5, "fullRange": 8000, "duration": 1.2, "recharge": 3.4
     },
     {
       "id": "beam-starboard", "name": "Starboard side", "type": "beam", "position": [0.86, 0.55, 0.9], "strength": 855,
       "forward": [1, 0, 0], "up": [0, 1, 0], "arc": { "left": 80, "right": 80, "down": 60, "up": 60 },
-      "range": 16000, "damage": 39, "blast": 0.5, "fullRange": 8000, "duration": 1.2, "recharge": 3.4
+      "range": 16000, "damage": 40.2, "blast": 0.5, "fullRange": 8000, "duration": 1.2, "recharge": 3.4
     },
     {
       "id": "beam-stern", "name": "Stern", "type": "beam", "position": [0, 1.0, 3.2], "strength": 855,
       "forward": [0, 0, 1], "up": [0, 1, 0], "arc": { "left": 100, "right": 100, "down": 60, "up": 60 },
-      "range": 16000, "damage": 39, "blast": 0.5, "fullRange": 8000, "duration": 1.2, "recharge": 3.4
+      "range": 16000, "damage": 40.2, "blast": 0.5, "fullRange": 8000, "duration": 1.2, "recharge": 3.4
     },
     {
       "id": "tractor", "name": "Grapple", "type": "tractor", "position": [0, -0.7, -1.2], "strength": 700,

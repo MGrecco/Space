@@ -40,7 +40,8 @@ never ignored. Comments (`//`) are allowed in `ship.json`.
 | `model` | The GLB file, in the same folder |
 | `scale` | Meters in one unit of the model |
 | `radius` | How far the ship reaches from its middle, in model units. Shots that come this close hit. |
-| `mass` | In tonnes. A tractor beam moves a heavy ship less than a light one. |
+| `size` | Optional: width, height and length, in model units, such as `[4.3, 3.8, 6.6]`. Used for collisions, with an egg shape of that size. Left out, the ship is as wide as `radius` all around. |
+| `mass` | In tonnes. A tractor beam moves a heavy ship less than a light one. In a collision weight counts, and so does density: `mass` for the room that `size` takes up. |
 | `hull` | Damage the hull takes before the ship is lost. The hull cannot be repaired in flight. |
 
 ### The model
@@ -114,6 +115,8 @@ that lands nearest to it.
 | `type` | all | `beam` hits at once; a ship with several fires them in turn. `pulse` fires fast, straight shots. `torpedo` is slower, guided and limited in number. `tractor` does no damage: it holds a ship and draws it in, where that ship's shield is down. |
 | `forward`, `up` | all | The middle of the firing arc, and which way is up for it |
 | `arc` | all | How far the arc opens from `forward`: `left` and `right` up to 180, `down` and `up` up to 90 |
+| `strip` | beam | Optional. Points along a line on the hull, such as `[[-1, 0, -2], [0, 0, -2.4], [1, 0, -2]]`. The beam leaves from the point nearest the target. Without it, it leaves from `position`. |
+| `color` | all | Optional, such as `#ff5a1f`. Left out, the weapon has the color of the people who built the ship. |
 | `range` | all | How far it reaches |
 | `damage` | all | Each second for a beam, each hit for the others. |
 | `blast` | all | Optional. Other parts this close to the one that is hit are hurt too, less the further they are. In model units. |

@@ -25,7 +25,9 @@ public sealed record ShipSpec(
     string Name, string Class, string Model, double Scale, double Radius, double Mass, double Hull,
     PowerSpec Power, EngineSpec? Engines, ShieldSpec Shields, SensorSpec Sensors, RepairSpec Repair,
     IReadOnlyList<SubsystemSpec> Subsystems, IReadOnlyList<WeaponSpec> Weapons,
-    IReadOnlyList<SectionSpec>? Sections = null, LookSpec? Look = null, CrewSpec? Crew = null)
+    IReadOnlyList<SectionSpec>? Sections = null, LookSpec? Look = null, CrewSpec? Crew = null,
+    // Width, height and length, for collisions. Left out, it is as wide as Radius all around.
+    Vec3? Size = null)
 {
     [JsonIgnore] public double RadiusInMeters => Radius * Scale;
 }
@@ -93,7 +95,11 @@ public sealed record WeaponSpec(
     // Torpedo: seconds it can steer before it flies straight on. 0 is all the way.
     double Guidance = 0,
     // Tractor: its force, in the units of mass times meters a second squared.
-    double Pull = 0);
+    double Pull = 0,
+    // Beam: points along a strip on the hull. It fires from the one nearest the target.
+    IReadOnlyList<Vec3>? Strip = null,
+    // Such as "#ff5a1f". Left out, the color of the ship's people.
+    string? Color = null);
 
 /// <summary>How far the arc opens to each side of forward, in degrees.</summary>
 public sealed record ArcSpec(double Left, double Right, double Down, double Up);

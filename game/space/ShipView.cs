@@ -36,7 +36,7 @@ public partial class ShipView : Node3D
     private readonly ShaderMaterial shield = new() { Shader = GD.Load<Shader>("res://space/shield.gdshader") };
     private readonly List<ShaderMaterial> hull;
     private readonly LookSpec look;
-    private readonly List<(Weapon Weapon, MeshInstance3D Beam)> beams = [];
+    private readonly List<(Weapon Weapon, MeshInstance3D Beam, MeshInstance3D? Flare)> beams = [];
     private readonly List<(Subsystem Engine, ShaderMaterial Plume, MeshInstance3D Shape)> plumes = [];
     private readonly Dictionary<string, MeshInstance3D> pieces;
     private readonly Dictionary<string, Vector3[]> skin = [];
@@ -56,7 +56,7 @@ public partial class ShipView : Node3D
     private Wound? open;
     private int openUntil, blasts;
 
-    public ShipView(Ship ship)
+    public ShipView(Ship ship, string usualColor)
     {
         this.ship = ship;
         Name = ship.Id;
@@ -108,15 +108,25 @@ public partial class ShipView : Node3D
         foreach (var weapon in ship.Weapons.Where(w => w.Spec.Type is WeaponType.Beam or WeaponType.Tractor))
         {
             var pull = weapon.Spec.Type == WeaponType.Tractor;
+            var color = ShipModels.Bright(weapon.Spec.Color ?? usualColor);
             var beam = new MeshInstance3D
             {
                 // A tractor beam spreads out until it holds the whole ship.
                 Mesh = pull ? new CylinderMesh { TopRadius = 1, BottomRadius = 0.12f, Height = 1, RadialSegments = 48, CapTop = false, CapBottom = false }
                     : new CylinderMesh { TopRadius = 0.014f, BottomRadius = 0.022f, Height = 1, RadialSegments = 8 },
-                MaterialOverride = pull ? new ShaderMaterial { Shader = GD.Load<Shader>("res://space/tractor.gdshader") } : ShipModels.Glow(ship.Spec.Shields.Color, 5), TopLevel = true, Visible = false,
+                MaterialOverride = pull ? new ShaderMaterial { Shader = GD.Load<Shader>("res://space/tractor.gdshader") } : Halo(color), TopLevel = true, Visible = false,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             };
-            beams.Add((weapon, beam));
+            MeshInstance3D? flare = null;
+            if (!pull)
+            {
+                // A pale core inside the colored light, and a flare where it leaves the hull.
+                var core = ShipModels.Glow(color.Lerp(Colors.White, 0.7f).ToHtml(false), 2.6f);
+                beam.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.004f, BottomRadius = 0.007f, Height = 1, RadialSegments = 6 }, MaterialOverride = core, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+                flare = new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.045f, Height = 0.09f, RadialSegments = 12, Rings = 6 }, MaterialOverride = Halo(color), Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+                AddChild(flare);
+            }
+            beams.Add((weapon, beam, flare));
             AddChild(beam);
         }
         Capture();
@@ -307,6 +317,24 @@ public partial class ShipView : Node3D
         pieces.Clear();
     }
 
+    /// <summary>Colored light that adds to whatever is behind it.</summary>
+    private static StandardMaterial3D Halo(Color color)
+    {
+        var halo = ShipModels.Glow(color.ToHtml(false), 3);
+        halo.BlendMode = BaseMaterial3D.BlendModeEnum.Add;
+        halo.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+        halo.AlbedoColor = color with { A = 0.6f };
+        return halo;
+    }
+
+    /// <summary>Two hulls meet: fire and torn plating between them.</summary>
+    public void Crash(Vector3 other, float force)
+    {
+        var at = ToLocal(Position + (other - Position).Normalized() * scale * 2);
+        for (var i = 0; i < 3; i++) Effects.Fireball(this, at + Effects.Any(0.7f) * scale, (0.9f + force * 1.4f) * scale, 1.6f + i * 0.4f);
+        Effects.Sparks(this, at, at.Normalized(), 140, 7 + force * 6, 0.024f);
+    }
+
     // ---- Every frame ----
 
     private void AnimateShield(float dt)
@@ -348,11 +376,12 @@ public partial class ShipView : Node3D
             plume.SetShaderParameter("power", (0.25f + speed * 1.1f) * (float)ship.Power[PowerSystem.Engines]);
         }
 
-        foreach (var (weapon, beam) in beams)
+        foreach (var (weapon, beam, flare) in beams)
         {
-            var start = ToGlobal(weapon.Place.ToUnits());
+            var start = ToGlobal(weapon.FiresFrom.ToUnits());
             var target = weapon.FiringAt is { } id ? aim(id, start) : null;
             beam.Visible = target is not null;
+            if (flare is not null) (flare.Visible, flare.Position) = (beam.Visible, weapon.FiresFrom.ToUnits());
             if (target is not { } end) continue;
             var wide = 1f;
             if (beam.MaterialOverride is ShaderMaterial force) force.SetShaderParameter("reach", start.DistanceTo(end));
@@ -361,7 +390,7 @@ public partial class ShipView : Node3D
                 // Disabling beams are thinner and flutter. Beams against the crew
                 // are a faint, wide haze that throbs.
                 wide = ship.Beams switch { BeamSetting.Disable => 0.55f + 0.25f * Mathf.Sin(clock * 60), BeamSetting.Crew => 2.2f + 0.8f * Mathf.Sin(clock * 14), _ => 1 };
-                ((StandardMaterial3D)beam.MaterialOverride).EmissionEnergyMultiplier = ship.Beams switch { BeamSetting.Disable => 2.2f, BeamSetting.Crew => 1.1f, _ => 5 };
+                ((StandardMaterial3D)beam.MaterialOverride).EmissionEnergyMultiplier = ship.Beams switch { BeamSetting.Disable => 1.4f, BeamSetting.Crew => 0.7f, _ => 3 };
             }
             beam.GlobalTransform = new Transform3D(new Basis(new Quaternion(Vector3.Up, (end - start).Normalized())), (start + end) / 2)
                 .ScaledLocal(new(wide, start.DistanceTo(end), wide));

@@ -163,7 +163,7 @@ public partial class Drawers : Control
         if (!contact.Scanned) return $"{Callouts.Name(World, contact.Id)} has not been scanned. Scans reach {Markers.Kilometers(Us.Spec.Sensors.ScanRange)}.";
         if (TargetShip is not { } ship) return contact.Findings;
         var parts = ship.Parts.Select(p => $"{p.Name}: {(p.Destroyed ? "destroyed" : !p.Works ? "out" : $"{p.Condition / p.Strength * 100:0}%")}");
-        return $"{ship.Spec.Name}, {ship.Spec.Class}. Top speed {ship.Spec.Engines?.MaxSpeed ?? 0:0} m/s.\nCrew {ship.Crew:0}, {Crews.Rank(ship.Experience)}; {Crews.Defenders(ship):0} can bear arms. Morale: {Deck.Spirit(ship.Morale)}.\n\n{string.Join("\n", parts)}";
+        return $"{ship.Spec.Name}, {ship.Spec.Class}. Top speed {ship.Spec.Engines?.MaxSpeed ?? 0:0} m/s.\nCrew {ship.Crew:0}, {Crews.Rank(ship.Experience)}; {Crews.Defenders(ship):0} can bear arms. Morale: {Deck.Spirit(ship.Morale)}.{(ship.Faction == Us.Faction || ship.Destroyed ? "" : $"\n{Deck.Odds(Us, ship)}")}\n\n{string.Join("\n", parts)}";
     }
 
     /// <summary>Tells the other ship what to do, for trying things out.</summary>

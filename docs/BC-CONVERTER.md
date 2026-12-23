@@ -50,7 +50,10 @@ was fought against its twin to see that it can win and lose.
 - **Balance.** Numbers are scaled by fixed factors, so ships keep their strength
   compared to each other: a ship that was strong in the mod is strong here. The
   three test ships fight sensibly, but an even match needs tuning.
-- **Firing arcs** are opened by 20 degrees on each side. The originals are narrow
+- **Beam banks** become strips along the hull, and beams and shots keep their
+  colors. A strip's arc is only opened by 5 degrees up and down, so that beams do
+  not pass through the hull.
+- **Firing arcs** are otherwise opened by 20 degrees on each side. The originals are narrow
   and leave ships here with too many blind spots. Beams see at least 60 degrees to
   each side.
 - **Sections that break off.** The originals do not name them. Models made of

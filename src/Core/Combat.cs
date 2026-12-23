@@ -68,7 +68,7 @@ public static class Combat
         }
         weapon.FiringAt = target.Id;
         weapon.Charge = Math.Max(0, weapon.Charge - World.Step / spec.Duration);
-        var muzzle = Muzzle(ship, weapon);
+        var muzzle = Muzzle(ship, weapon, target);
         var force = Crews.Doing(w, ship, Drill.Overload) ? Overloaded : 1;
         Hit(w, target, ship.Id, muzzle, force * spec.Damage * Fade(spec, muzzle.DistanceTo(target.Position)) * Math.Min(effect, 1) * World.Step, ship.TargetPart, spec.Blast, ship.Beams);
     }
@@ -152,14 +152,14 @@ public static class Combat
     private static void Shoot(World w, Ship ship, Weapon weapon, Ship target)
     {
         var spec = weapon.Spec;
-        var muzzle = Muzzle(ship, weapon);
+        var muzzle = Muzzle(ship, weapon, target);
         // Aim where the target will be when the shot arrives.
         var time = muzzle.DistanceTo(target.Position) / spec.Speed;
         time = muzzle.DistanceTo(target.Position + target.Velocity * time) / spec.Speed;
         var aim = (target.Position + target.Velocity * time - muzzle).Direction(ship.Bow);
         w.projectiles.Add(new Projectile
         {
-            Number = ++w.ProjectilesFired, From = ship.Id, Type = spec.Type, Damage = spec.Damage, Speed = spec.Speed,
+            Number = ++w.ProjectilesFired, From = ship.Id, Type = spec.Type, Weapon = weapon.Id, Damage = spec.Damage, Speed = spec.Speed,
             TurnRate = Exact.Radians(spec.TurnRate), Target = target.Id, TargetPart = ship.TargetPart,
             Position = muzzle, Velocity = aim * spec.Speed, RangeLeft = spec.Range,
             Blast = spec.Blast, SteersFor = spec.Guidance > 0 ? spec.Guidance : spec.Range / spec.Speed
@@ -185,7 +185,7 @@ public static class Combat
     private static WeaponState Aim(World w, Ship ship, Weapon weapon, Ship target)
     {
         var spec = weapon.Spec;
-        var muzzle = Muzzle(ship, weapon);
+        var muzzle = Muzzle(ship, weapon, target);
         var line = target.Position - muzzle;
         if (line.Length > spec.Range) return WeaponState.OutOfRange;
 
@@ -221,7 +221,25 @@ public static class Combat
         return (torpedo ? weapon.Ready > 0 : weapon.Charge >= 1) ? WeaponState.Ready : WeaponState.Charging;
     }
 
-    internal static Vec3 Muzzle(Ship ship, Weapon weapon) => ship.Position + ship.Attitude.ToWorld(weapon.Place);
+    /// <summary>The point a weapon fires from: its place on the hull, or the point
+    /// of its strip that is nearest the target.</summary>
+    private static Vec3 Muzzle(Ship ship, Weapon weapon, Ship target)
+    {
+        weapon.FiresFrom = weapon.Place;
+        if (weapon.Strip.Count > 1)
+        {
+            var local = ship.Attitude.ToLocal(target.Position - ship.Position);
+            var best = double.MaxValue;
+            for (var i = 1; i < weapon.Strip.Count; i++)
+            {
+                var (from, along) = (weapon.Strip[i - 1], weapon.Strip[i] - weapon.Strip[i - 1]);
+                var part = along.Dot(along) is > 0 and var square ? Math.Clamp((local - from).Dot(along) / square, 0, 1) : 0;
+                var point = from + along * part;
+                if (point.DistanceTo(local) is var away && away < best) (best, weapon.FiresFrom) = (away, point);
+            }
+        }
+        return ship.Position + ship.Attitude.ToWorld(weapon.FiresFrom);
+    }
 
     /// <summary>True if the line from one point to another touches a sphere.</summary>
     private static bool Passes(Vec3 from, Vec3 to, Vec3 middle, double radius)
@@ -299,6 +317,32 @@ public static class Combat
             if (damage <= 0) return;
         }
 
+        Strike(w, ship, by, direction, damage, aimedAt, blast, setting);
+    }
+
+    /// <summary>How far a collision reaches into a ship, as a share of its size.</summary>
+    private const double CrashReach = 0.6;
+
+    /// <summary>The damage of a collision. A shield between the hulls takes at most
+    /// half of it, and collapses.</summary>
+    internal static void Crash(World w, Ship ship, string by, Vec3 toward, double damage)
+    {
+        var direction = ship.Attitude.ToLocal(toward).Direction(Vec3.Ahead);
+        var side = (int)FacingOf(direction);
+        if (ship.ShieldsRaised && ship.Effect(PowerSystem.Shields) > 0 && !ship.shieldsDown[side] && ship.shields[side] > 0)
+        {
+            damage -= Math.Min(damage / 2, ship.shields[side]);
+            (ship.shields[side], ship.shieldsDown[side]) = (0, true);
+            Morale.Lose(w, ship, by, Morale.ShieldLost);
+            w.Report(EventKind.ShieldDown, ship.Id, by, ((Facing)side).ToString());
+        }
+        Strike(w, ship, by, direction, damage, null, ship.Spec.Radius * CrashReach, BeamSetting.Full);
+    }
+
+    /// <summary>Damage that has reached the hull, from a direction.</summary>
+    private static void Strike(World w, Ship ship, string by, Vec3 direction, double damage, string? aimedAt, double blast, BeamSetting setting)
+    {
+        var disabling = setting != BeamSetting.Full;
         var toHull = !disabling ? damage : Math.Min(damage * DisablingOnHull, Math.Max(0, ship.Hull - ship.Spec.Hull * 0.05));
         ship.Hull = Math.Max(0, ship.Hull - toHull);
         Wound(w, ship, by, toHull, setting == BeamSetting.Crew ? damage * AtCrew : toHull * Casualties);

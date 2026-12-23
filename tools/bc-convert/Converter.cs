@@ -227,7 +227,28 @@ internal sealed class Converter(string mod, ModShip source)
             engines, new(Sides("SetMaxShields", Strength), Sides("SetShieldChargePerSecond", ShieldRecharge), "#7fb8ff"),
             new(Round(Math.Clamp((sensors?.Number("SetBaseSensorRange") ?? 1000) * 120, 40000, 250000)), 40000, 8),
             new((int)Math.Clamp(repair?.Number("SetNumRepairTeams") ?? 2, 0, 6), Math.Round(Math.Clamp((repair?.Number("SetMaxRepairPoints") ?? 10) * Repairs, 2, 30), 1)),
-            parts, weapons, Look: new(), Crew: new(crew, crew / 5));
+            parts, weapons, Look: new(), Crew: new(crew, crew / 5), Size: Size());
+
+        // Width, height and length around the middle, as the game's collisions see it.
+        Vec3 Size()
+        {
+            double Span(Func<Vector3, float> of) => Math.Round(Math.Max(0.05, points.Max(of) - points.Min(of)), 2);
+            return new(Span(p => p.X), Span(p => p.Y), Span(p => p.Z));
+        }
+    }
+
+    /// <summary>The points of a beam bank. The original describes a bank as part of
+    /// an oval around its position: as long as SetLength toward its front, as wide
+    /// as SetWidth to its side, and open as far as its arc.</summary>
+    private static List<Vector3> Strip(Hardpoint h, Vector3 ahead, Vector3 up)
+    {
+        var (wide, length) = ((float)h.Number("SetWidth"), (float)h.Number("SetLength"));
+        if (Math.Max(wide, length) < 0.03) return [h.Position];
+        var (from, to) = h.Arc("SetArcWidthAngles");
+        var side = Vector3.Cross(ahead, up);
+        var count = (int)Math.Clamp((to - from) / 30, 2, 12) * 2; // even, so that there is a middle
+        return [.. Enumerable.Range(0, count + 1).Select(i => (from + (to - from) * i / count) * Math.PI / 180)
+            .Select(angle => h.Position + ahead * length * (float)Math.Cos(angle) + side * wide * (float)Math.Sin(angle))];
     }
 
     private List<WeaponSpec> Weapons(List<Hardpoint> script, double radius, double mass, Func<string, string> id)
@@ -237,6 +258,8 @@ internal sealed class Converter(string mod, ModShip source)
         // Ships with many emitters share out about six emitters' worth. Emitters
         // fire in turn, so beyond eleven, more of them add angles but no strength.
         var share = Math.Min(1, 6.0 / Math.Clamp(beams.Count, 1, 11));
+        // Shots whose script is missing match the ship's beams.
+        var main = beams.Select(h => h.Colors.GetValueOrDefault("SetOuterShellColor")).FirstOrDefault(c => c is not null);
         foreach (var h in script.Where(h => h.Kind is "Phaser" or "PulseWeapon" or "TractorBeam"))
         {
             var beam = h.Kind == "Phaser";
@@ -255,12 +278,18 @@ internal sealed class Converter(string mod, ModShip source)
                     Pull: Math.Round(mass * PullPerTonne * Math.Clamp(h.Number("SetMaxDamage", 80) / 80, 0.5, 2))));
                 continue;
             }
+            // The middle of the strip is where the bank itself can be hit.
+            var strip = beam ? Strip(h, aim[0], aim[1]) : [h.Position];
+            var color = beam ? h.Colors.GetValueOrDefault("SetOuterShellColor") : ShotColor(h, "SetModuleName");
+            // A beam from a strip that lies on the hull should not pass through it.
+            if (strip.Count > 1) arc = arc with { Down = Limit(5 - rise.From, 90), Up = Limit(rise.To + 5, 90) };
             weapons.Add(beam
-                ? new(id(h.Name), Plain(h.Name), WeaponType.Beam, Ours(h.Position), strength, Ours(aim[0]), Ours(aim[1]), arc, 20000,
+                ? new(id(h.Name), Plain(h.Name), WeaponType.Beam, Ours(strip[strip.Count / 2]), strength, Ours(aim[0]), Ours(aim[1]), arc, 20000,
                     Math.Round(Math.Clamp(h.Number("SetMaxDamage", 400) * BeamDamage * share, 5, 150), 1), 2.8, works, Duration: 1.2,
-                    Blast: Blast(h.Number("SetDamageRadiusFactor", 0.1)), FullRange: Round(Math.Clamp(h.Number("SetMaxDamageDistance", 150) * 60, 4000, 16000)))
+                    Blast: Blast(h.Number("SetDamageRadiusFactor", 0.1)), FullRange: Round(Math.Clamp(h.Number("SetMaxDamageDistance", 150) * 60, 4000, 16000)),
+                    Strip: strip.Count > 1 ? [.. strip.Select(p => Ours(p))] : null, Color: color)
                 : new(id(h.Name), Plain(h.Name), WeaponType.Pulse, Ours(h.Position), strength, Ours(aim[0]), Ours(aim[1]), arc, 14000,
-                    Math.Round(Math.Clamp((ShotFile(h, "SetModuleName", "GetDamage") ?? 300) * ShotDamage, 10, 80), 1), Math.Round(Math.Clamp(h.Number("SetCooldownTime", 0.5) * 3, 0.8, 6), 1), works, Speed: 6000, Blast: Blast(h.Number("SetDamageRadiusFactor", 0.1))));
+                    Math.Round(Math.Clamp((ShotFile(h, "SetModuleName", "GetDamage") ?? 300) * ShotDamage, 10, 80), 1), Math.Round(Math.Clamp(h.Number("SetCooldownTime", 0.5) * 3, 0.8, 6), 1), works, Speed: 6000, Blast: Blast(h.Number("SetDamageRadiusFactor", 0.1)), Color: color ?? main));
         }
 
         var tubes = script.Where(h => h.Kind == "TorpedoTube").ToList();
@@ -274,7 +303,8 @@ internal sealed class Converter(string mod, ModShip source)
                 Ours(ahead), Ours(up), new(45, 45, 45, 45), 45000, Math.Round(Math.Clamp((system is null ? null : ShotFile(system, "SetTorpedoScript", "GetDamage")) * TorpedoDamage ?? 200, 100, 400)),
                 Math.Round(Math.Clamp(h.Number("SetReloadDelay", 40) * 0.4, 8, 30), 1), Speed: 2200, TurnRate: 25,
                 Ready: (int)Math.Clamp(h.Number("SetMaxReady", 1), 1, 6), Ammunition: Math.Max(1, aboard / tubes.Count),
-                Blast: Blast(h.Number("SetDamageRadiusFactor", 0.15) * 2), Guidance: Math.Clamp((system is null ? null : ShotFile(system, "SetTorpedoScript", "GetGuidanceLifetime")) ?? 8, 1, 20)));
+                Blast: Blast(h.Number("SetDamageRadiusFactor", 0.15) * 2), Guidance: Math.Clamp((system is null ? null : ShotFile(system, "SetTorpedoScript", "GetGuidanceLifetime")) ?? 8, 1, 20),
+                Color: (system is null ? null : ShotColor(system, "SetTorpedoScript")) ?? main));
         }
         if (!weapons.Exists(w => w.Type != WeaponType.Tractor)) check.Add("It has no weapons.");
         return weapons;
@@ -297,6 +327,17 @@ internal sealed class Converter(string mod, ModShip source)
         if (now >= needed) return weapons;
         check.Add($"Its beams were weak for a ship this size, and were made {needed / now:0.0} times stronger.");
         return [.. weapons.Select(w => w.Type == WeaponType.Beam ? w with { Damage = Math.Round(w.Damage * needed / now, 1) } : w)];
+    }
+
+    /// <summary>The color of the glow around a shot, from its own script.</summary>
+    private string? ShotColor(Hardpoint h, string setting)
+    {
+        if (!h.Settings.TryGetValue(setting, out var set)) return null;
+        var file = Directory.GetFiles(mod, set[0][^1].Split('.')[^1] + ".py", SearchOption.AllDirectories).FirstOrDefault();
+        if (file is null) return null;
+        var text = File.ReadAllText(file);
+        var glow = Regex.Match(text, @"Glow\w*\.SetRGBA\(([^)]*)\)");
+        return glow.Success && glow.Groups[1].Value.Split(',') is { Length: >= 3 } parts ? HardpointScript.Color(parts) : null;
     }
 
     /// <summary>A number from the script of the shot a weapon fires, if the mod

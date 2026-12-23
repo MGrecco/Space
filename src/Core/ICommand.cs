@@ -122,7 +122,7 @@ public sealed record SetOrder(string Ship, Order? Order) : IShipCommand;
 
 public enum PowerSystem { Engines, Shields, Sensors, Weapons }
 
-public enum ManeuverKind { FullStop, Course, Helm, Intercept, Follow, KeepDistance, Orbit, Skirmish, Evade }
+public enum ManeuverKind { FullStop, Course, Helm, Intercept, Follow, KeepDistance, Orbit, Skirmish, Evade, Ram }
 
 public enum OrderKind { Hold, Approach, Orbit, Attack, Flee, Hail }
 

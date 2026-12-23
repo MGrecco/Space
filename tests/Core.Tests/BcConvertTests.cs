@@ -49,6 +49,13 @@ public sealed class BcConvertTests : IDisposable
             Gun.SetMaxDamageDistance(150.000000)
             Gun.SetArcWidthAngles(0.500000, -0.300000)
             Gun.SetArcHeightAngles(0.000000, 1.000000)
+            Gun.SetWidth(0.500000)
+            Gun.SetLength(0.200000)
+            kColor = App.TGColorA()
+            kColor.SetRGBA(1.000000, 0.250000, 0.000000, 1.000000)
+            Gun.SetOuterShellColor(kColor)
+            kColor.SetRGBA(1.000000, 1.000000, 1.000000, 1.000000)
+            Gun.SetInnerCoreColor(kColor)
             Beam = App.TractorBeamProperty_Create("Tractor")
             Beam.SetMaxDamage(80.000000)
             Cloak = App.CloakingSubsystemProperty_Create("Cloak")
@@ -125,7 +132,7 @@ public sealed class BcConvertTests : IDisposable
         var gun = Assert.Single(ship.Weapons, w => w.Type == WeaponType.Beam);
         Assert.True(Assert.Single(ship.Weapons, w => w.Type == WeaponType.Tractor).Pull > 0);
         Assert.True(ship.Crew!.Size > ship.Crew.StrikeTeam);
-        Assert.Equal(new Vec3(-0.3, 0.2, -1), gun.Position); // ahead is -z here
+        Assert.True(gun.Position.X is < -0.45 and > -0.5 && gun.Position.Y == 0.2, "the middle of its strip"); // ahead is -z here
         Assert.Equal(new Vec3(-1, 0, 0), gun.Forward);
         Assert.Equal((ship.Radius * 0.2, 9000), (gun.Blast, gun.FullRange), (a, b) => Math.Abs(a.Item1 - b.Item1) < 0.001 && a.Item2 == b.Item2);
         // The script lists the arc backward: -17 to 29 degrees. Beams see 60 to each side at least.
@@ -161,5 +168,17 @@ public sealed class BcConvertTests : IDisposable
     public void Other_files_are_refused()
     {
         Assert.Contains("not a NIF 3.1 file", Assert.Throws<InvalidDataException>(() => new NifFile(new byte[200])).Message);
+    }
+
+    [Fact]
+    public void A_beam_bank_becomes_a_strip_with_its_own_color()
+    {
+        var ship = Converted();
+        var gun = ship.Weapons.Single(w => w.Type == WeaponType.Beam);
+        Assert.Equal("#ff4000", gun.Color);
+        // The bank faces port, 0.2 outward from (-0.3, 0.2, -1), and is 0.5 wide.
+        Assert.All(gun.Strip!, p => Assert.Equal(1, Math.Pow((p.X + 0.3) / 0.2, 2) + Math.Pow((p.Z + 1) / 0.5, 2), 0.01));
+        Assert.All(gun.Strip!, p => Assert.True(p.X < -0.3 && Math.Abs(p.Y - 0.2) < 0.001));
+        Assert.Equal(1.0, ship.Size!.Value.X, 0.01);
     }
 }

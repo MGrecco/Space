@@ -33,6 +33,12 @@ action, never instead of it.
    - Ways to win without destroying: beams that disable or that strike
      only the crew, tractor beams (a mission can say that a tow is welcome), and strike
      teams that wreck a part or take the ship, which its new owner can command.
+   - Collisions: hitting a ship or a moon at speed is close to the end. Ships that
+     fly themselves steer clear and crews warn before an impact. Ramming is an
+     order, and a last resort for a captain whose denser hull favors it.
+   - Weapons fire from their own places on the model, in the color of the people
+     who built the ship, or the weapon's own.
+   - Sounds for weapons, damage, engines, alarms and messages, made in code.
    - AI ships with orders: hold, approach, orbit, attack, flee, hail.
    - The design's systems as building blocks missions can use: standing orders,
      the escalation ladder, the Charter hold, and officer reports.

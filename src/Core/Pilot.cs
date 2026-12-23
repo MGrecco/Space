@@ -62,16 +62,24 @@ internal static class Pilot
                 Fly(new(ManeuverKind.KeepDistance, Target: enemy.Id));
                 return;
             }
+            if (w.Time < ship.RamsUntil && ship.Effect(PowerSystem.Engines) > 0)
+            {
+                Fly(new(ManeuverKind.Ram, Target: enemy.Id));
+                return;
+            }
             if (!ship.CanFight)
             {
+                if (Collisions.WorthRamming(ship, enemy)) { Ram(enemy); return; }
                 // Run if there is a chance: behind shields, or from an enemy
                 // that cannot fight either. Otherwise give up.
                 if (ship.CanShield || !enemy.CanFight) Retreat(enemy);
                 else Give(new Surrender(ship.Id));
                 return;
             }
+            var captain = ship.Captain;
             if (w.Time % Command.Interval == 0 && Command.HasHadEnough(w, ship, enemy))
             {
+                if (ship.Captain == captain && Collisions.WorthRamming(ship, enemy)) { Ram(enemy); return; }
                 Reducer.GiveUp(w, ship);
                 return;
             }
@@ -107,6 +115,14 @@ internal static class Pilot
             {
                 if (ship.Experience >= Crews.Of(drill).Needs && Crews.RestLeft(w, ship, drill) <= 0) Give(new DoDrill(ship.Id, drill));
             }
+        }
+
+        // The last resort. The guns keep firing on the way in.
+        void Ram(Ship enemy)
+        {
+            (ship.HasRammed, ship.RamsUntil) = (true, w.Time + (int)(Collisions.Tries * World.TicksPerSecond));
+            Fly(new(ManeuverKind.Ram, Target: enemy.Id));
+            w.Report(EventKind.Ramming, ship.Id, enemy.Id);
         }
 
         void Retreat(Ship enemy)

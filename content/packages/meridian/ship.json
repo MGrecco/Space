@@ -4,6 +4,7 @@
   "model": "meridian.glb",
   "scale": 120,
   "radius": 3.3,
+  "size": [4.34, 3.75, 6.6],
   "mass": 2400000,
   "hull": 2780,
   "look": { "plate": 0.115, "windows": 0.12, "windowLight": "#cfeaff", "plume": "#6fd4ff" },
@@ -35,12 +36,12 @@
     {
       "id": "beam-dorsal", "name": "Fore upper", "type": "beam", "position": [0, 0.5, -1.0], "strength": 695,
       "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 130, "right": 130, "down": 10, "up": 90 },
-      "range": 20000, "damage": 40, "blast": 0.5, "fullRange": 9000, "duration": 1.2, "recharge": 2.8
+      "range": 20000, "damage": 40.8, "blast": 0.5, "fullRange": 9000, "duration": 1.2, "recharge": 2.8
     },
     {
       "id": "beam-ventral", "name": "Fore lower", "type": "beam", "position": [0, -0.5, -1.0], "strength": 695,
       "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 130, "right": 130, "down": 90, "up": 10 },
-      "range": 20000, "damage": 40, "blast": 0.5, "fullRange": 9000, "duration": 1.2, "recharge": 2.8
+      "range": 20000, "damage": 40.8, "blast": 0.5, "fullRange": 9000, "duration": 1.2, "recharge": 2.8
     },
     {
       "id": "tube-bow", "name": "Bow tube", "type": "torpedo", "position": [0, -0.2, -2.6], "strength": 1110,
@@ -50,22 +51,22 @@
     {
       "id": "beam-port", "name": "Port vane", "type": "beam", "position": [-2.10, -1.22, 1.73], "strength": 695,
       "forward": [-1, 0, 0], "up": [0, 1, 0], "arc": { "left": 110, "right": 110, "down": 60, "up": 60 },
-      "range": 20000, "damage": 40, "blast": 0.5, "fullRange": 9000, "duration": 1.2, "recharge": 2.8
+      "range": 20000, "damage": 40.8, "blast": 0.5, "fullRange": 9000, "duration": 1.2, "recharge": 2.8
     },
     {
       "id": "beam-starboard", "name": "Starboard vane", "type": "beam", "position": [2.10, -1.22, 1.73], "strength": 695,
       "forward": [1, 0, 0], "up": [0, 1, 0], "arc": { "left": 110, "right": 110, "down": 60, "up": 60 },
-      "range": 20000, "damage": 40, "blast": 0.5, "fullRange": 9000, "duration": 1.2, "recharge": 2.8
+      "range": 20000, "damage": 40.8, "blast": 0.5, "fullRange": 9000, "duration": 1.2, "recharge": 2.8
     },
     {
       "id": "beam-mast", "name": "Dorsal vane", "type": "beam", "position": [0, 2.43, 1.73], "strength": 695,
       "forward": [0, 0, 1], "up": [0, 1, 0], "arc": { "left": 140, "right": 140, "down": 25, "up": 90 },
-      "range": 20000, "damage": 40, "blast": 0.5, "fullRange": 9000, "duration": 1.2, "recharge": 2.8
+      "range": 20000, "damage": 40.8, "blast": 0.5, "fullRange": 9000, "duration": 1.2, "recharge": 2.8
     },
     {
       "id": "beam-keel", "name": "Keel", "type": "beam", "position": [0, -0.82, 1.9], "strength": 695,
       "forward": [0, 0, 1], "up": [0, 1, 0], "arc": { "left": 130, "right": 130, "down": 90, "up": 15 },
-      "range": 20000, "damage": 40, "blast": 0.5, "fullRange": 9000, "duration": 1.2, "recharge": 2.8
+      "range": 20000, "damage": 40.8, "blast": 0.5, "fullRange": 9000, "duration": 1.2, "recharge": 2.8
     },
     {
       "id": "tractor", "name": "Tractor", "type": "tractor", "position": [0, -0.6, -0.4], "strength": 700,

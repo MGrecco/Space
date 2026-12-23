@@ -47,6 +47,8 @@ public static class ShipFile
         Positive(s.Radius, "radius");
         Positive(s.Mass, "mass");
         Positive(s.Hull, "hull");
+        Require(s.Size is not { } size || size.X > 0 && size.Y > 0 && size.Z > 0, "size", "the width, height and length must all be more than 0");
+        Color(s.Shields.Color, "shields.color");
         Positive(s.Power.Output, "power.output");
         NotNegative(s.Power.Battery, "power.battery");
         foreach (var (need, name) in new[] {
@@ -113,6 +115,9 @@ public static class ShipFile
             Positive(w.Range, $"{at}.range");
             NotNegative(w.Damage, $"{at}.damage");
             NotNegative(w.Blast, $"{at}.blast");
+            if (w.Color is not null) Color(w.Color, $"{at}.color");
+            Require(w.Strip is null || w.Type == WeaponType.Beam, $"{at}.strip", "only a beam can have one");
+            Require(w.Strip is not { Count: < 2 }, $"{at}.strip", "needs at least two points");
             NotNegative(w.Guidance, $"{at}.guidance");
             Require(w.FullRange >= 0 && w.FullRange <= w.Range, $"{at}.fullRange", "must be from 0 up to the weapon's range");
             Positive(w.Recharge, $"{at}.recharge");
@@ -132,6 +137,7 @@ public static class ShipFile
 
         void Require(bool ok, string place, string problem) { if (!ok) problems.Add($"{place}: {problem}"); }
         void Positive(double value, string place) => Require(value > 0, place, $"must be more than 0, but is {value}");
+        void Color(string value, string place) => Require(value.Length == 7 && value[0] == '#' && value.Skip(1).All(char.IsAsciiHexDigit), place, $"must be a color such as \"#ff5a1f\", but is \"{value}\"");
         void NotNegative(double value, string place) => Require(value >= 0, place, $"cannot be negative, but is {value}");
         void Share(double value, string place) => Require(value is >= 0 and < 1, place, $"must be from 0 up to 1, but is {value}");
     }

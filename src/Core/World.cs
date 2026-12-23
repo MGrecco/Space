@@ -11,7 +11,8 @@ public enum EventKind
     Refused, ShipArrived, Detected, LostContact, ScanStarted, ScanCompleted, ScanBroken,
     Hailed, Answered, WeaponFired, ShieldHit, ShieldDown, HullHit, PartDisabled, PartDestroyed, PartRepaired,
     PowerShort, SectionLost, ShipDestroyed, Surrendered, BrokeOff, Escaped,
-    Wavering, Mutiny, Boarded, BoardersLost, Captured, DrillDone, Shaken
+    Wavering, Mutiny, Boarded, BoardersLost, Captured, DrillDone, Shaken,
+    CollisionAhead, Collided, Ramming
 }
 
 /// <summary>Something that happened, for callouts, logs and mission triggers.
@@ -135,6 +136,8 @@ public sealed class Weapon : Part
         : base(spec.Id, spec.Name, spec.Strength, spec.DisabledAt, spec.Position * scale)
     {
         Spec = spec;
+        Strip = [.. (spec.Strip ?? []).Select(p => p * scale)];
+        FiresFrom = Place;
         Charge = 1;
         Ready = spec.Type == WeaponType.Torpedo ? Math.Min(spec.Ready, spec.Ammunition) : 0;
         Aboard = spec.Type == WeaponType.Torpedo ? spec.Ammunition - Ready : 0;
@@ -148,6 +151,12 @@ public sealed class Weapon : Part
     /// <summary>Torpedoes loaded, and torpedoes still in store for this tube.</summary>
     public int Ready { get; internal set; }
     public int Aboard { get; internal set; }
+
+    /// <summary>The strip a beam can fire from, in meters like Place.</summary>
+    [JsonIgnore] public IReadOnlyList<Vec3> Strip { get; }
+
+    /// <summary>The point on the hull it last fired from, in meters like Place.</summary>
+    [JsonIgnore] public Vec3 FiresFrom { get; internal set; }
 
     /// <summary>What a beam is hitting at this moment, for drawing it.</summary>
     public string? FiringAt { get; internal set; }
@@ -213,6 +222,24 @@ public sealed class Ship : ISpaceObject
     public string Faction { get; internal set; }
     [JsonIgnore] public ShipSpec Spec { get; }
     [JsonIgnore] public double Radius => Spec.RadiusInMeters;
+
+    /// <summary>Half its width, height and length, in meters.</summary>
+    [JsonIgnore] public Vec3 HalfSize => Spec.Size is { } size ? size * (Spec.Scale / 2) : new(Radius, Radius, Radius);
+
+    /// <summary>How far the hull reaches in a direction, taken as an egg shape.</summary>
+    internal double ReachToward(Vec3 way)
+    {
+        var (d, half) = (Attitude.ToLocal(way).Direction(Vec3.Ahead), HalfSize);
+        double x = d.X / half.X, y = d.Y / half.Y, z = d.Z / half.Z;
+        return 1 / Math.Sqrt(x * x + y * y + z * z);
+    }
+
+    // Collisions
+    internal string? WarnedOf;
+    internal int WarnedUntil, RamsUntil;
+
+    /// <summary>True once its captain has tried to ram as a last resort.</summary>
+    public bool HasRammed { get; internal set; }
 
     // Flight
     public Vec3 Position { get; internal set; }
@@ -356,6 +383,9 @@ public sealed class Projectile : ISpaceObject
     public required int Number { get; init; }
     public required string From { get; init; }
     public required WeaponType Type { get; init; }
+
+    /// <summary>The id of the weapon that fired it.</summary>
+    public required string Weapon { get; init; }
     public required double Damage { get; init; }
     public required double Speed { get; init; }
 
