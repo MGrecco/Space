@@ -7,67 +7,100 @@ using Godot;
 
 namespace FirstLight.Game;
 
-/// <summary>One ship on screen: its model, shield, engine glow and beams.</summary>
+/// <summary>One ship on screen: its model, shield, engines and beams, and what
+/// fighting has done to it. Damage is drawn where it landed, and sections that
+/// break off drift away.</summary>
 public partial class ShipView : Node3D
 {
+    private const int MostHits = 24;
+
+    private sealed class Wound(Vector3 at, float amount)
+    {
+        public Vector3 At = at;
+        public float Amount = amount, Heat = 1;
+        public float Radius => Mathf.Min(0.10f + Mathf.Sqrt(Amount) * 0.0185f, 0.62f);
+        public GpuParticles3D? Fire;
+    }
+
     private readonly Ship ship;
     private readonly ShaderMaterial shield = new() { Shader = GD.Load<Shader>("res://space/shield.gdshader") };
+    private readonly ShaderMaterial hull;
     private readonly List<(Weapon Weapon, MeshInstance3D Beam)> beams = [];
-    private readonly StandardMaterial3D engineGlow = ShipModels.Glow("#9fe8ff", 0);
+    private readonly List<(Subsystem Engine, ShaderMaterial Plume, MeshInstance3D Shape)> plumes = [];
+    private readonly Dictionary<string, MeshInstance3D> pieces = [];
+    private readonly Dictionary<string, Vector3[]> skin = [];
+    private readonly List<Wound> wounds = [];
     private readonly Node3D model;
-    private readonly MeshInstance3D blast;
-    private readonly StandardMaterial3D blastGlow = ShipModels.Glow("#ff9a4a", 2);
-    private Vector3 from, to;
+    private readonly Random chance;
+    private readonly float scale;
+    private readonly float[] before;
+    private Vector3 from, to, lastAttacker;
     private Quaternion turnFrom, turnTo;
-    private float flare, blastAge = -1;
+    private float flare, hullBefore, endAge = -1;
+    private Wound? open;
+    private int openUntil, blasts;
 
     public ShipView(Ship ship)
     {
         this.ship = ship;
         Name = ship.Id;
-        var scale = (float)ship.Spec.Scale / SpaceView.MetersPerUnit;
-        model = ShipModels.For(ship.Spec.Model);
+        chance = new Random(ship.Spec.Name.Length * 31);
+        scale = (float)ship.Spec.Scale / SpaceView.MetersPerUnit;
+        model = ShipModels.For(ship.Spec.Model, out hull);
         model.Scale = Vector3.One * scale;
         AddChild(model);
+        foreach (var piece in model.GetChildren().OfType<MeshInstance3D>())
+        {
+            pieces[piece.Name] = piece;
+            skin[piece.Name] = piece.Mesh.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        }
+        hullBefore = (float)ship.Hull;
+        before = [.. ship.Parts.Select(p => (float)p.Condition)];
 
         shield.SetShaderParameter("tint", new Color(ship.Spec.Shields.Color));
         var size = (float)ship.Spec.Radius * scale;
         AddChild(new MeshInstance3D
         {
-            Mesh = new SphereMesh { Radius = 1, Height = 2 }, MaterialOverride = shield, Scale = new(size * 0.75f, size * 0.7f, size * 1.2f)
+            Mesh = new SphereMesh { Radius = 1, Height = 2 }, MaterialOverride = shield, Scale = new(size * 0.85f, size * 0.85f, size * 1.25f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
-        foreach (var part in ship.Subsystems.Where(p => p.Spec.Kind == SubsystemKind.Engines))
-            AddChild(new MeshInstance3D
+        foreach (var engine in ship.Subsystems.Where(p => p.Spec.Kind == SubsystemKind.Engines))
+        {
+            var plume = new ShaderMaterial { Shader = GD.Load<Shader>("res://space/plume.gdshader") };
+            plume.SetShaderParameter("tint", new Color(ship.Spec.Model.StartsWith("gilded") ? "#ff9a4c" : "#6fd4ff"));
+            var shape = new MeshInstance3D
             {
-                Mesh = new SphereMesh { Radius = 0.18f * scale, Height = 0.36f * scale }, MaterialOverride = engineGlow,
-                Position = part.Place.ToUnits()
-            });
+                Mesh = new CylinderMesh { TopRadius = 0.22f, BottomRadius = 0.05f, Height = 1, CapTop = false, CapBottom = false, RadialSegments = 24 },
+                MaterialOverride = plume, Rotation = new(-Mathf.Pi / 2, 0, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            };
+            plumes.Add((engine, plume, shape));
+            AddChild(shape);
+        }
         foreach (var weapon in ship.Weapons.Where(w => w.Spec.Type == WeaponType.Beam))
         {
             var beam = new MeshInstance3D
             {
-                Mesh = new CylinderMesh { TopRadius = 0.05f, BottomRadius = 0.05f, Height = 1, RadialSegments = 6 },
-                MaterialOverride = ShipModels.Glow(ship.Spec.Shields.Color, 5), TopLevel = true, Visible = false
+                Mesh = new CylinderMesh { TopRadius = 0.035f, BottomRadius = 0.05f, Height = 1, RadialSegments = 8 },
+                MaterialOverride = ShipModels.Glow(ship.Spec.Shields.Color, 5), TopLevel = true, Visible = false,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             };
             beams.Add((weapon, beam));
             AddChild(beam);
         }
-        blastGlow.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
-        blast = new MeshInstance3D { Mesh = new SphereMesh { Radius = 1, Height = 2 }, MaterialOverride = blastGlow, Visible = false };
-        AddChild(blast);
         Capture();
         Capture();
         Place(1);
     }
 
     /// <summary>Remembers where the ship is after a step, so that frames between
-    /// steps can show it part of the way.</summary>
+    /// steps can show it part of the way, and marks any new damage.</summary>
     public void Capture()
     {
         (from, turnFrom) = (to, turnTo);
         to = ship.Position.ToUnits();
         var a = ship.Attitude;
         turnTo = new Quaternion((float)a.X, (float)a.Y, (float)a.Z, (float)a.W).Normalized();
+        MarkDamage();
     }
 
     public void Place(float part)
@@ -83,42 +116,178 @@ public partial class ShipView : Node3D
         shield.SetShaderParameter("hit_from", (Quaternion.Inverse() * (attacker - Position)).Normalized());
     }
 
-    /// <summary>A flash on the hull, or, for a lost ship, an explosion.</summary>
-    public void Burst(bool lost)
+    public void AttackedFrom(Vector3 attacker) => lastAttacker = attacker;
+
+    /// <summary>Where a beam aimed at this ship ends: on the shield if it holds,
+    /// or on the hull where it is burning.</summary>
+    public Vector3 Surface(Vector3 shooter)
     {
-        if (blastAge >= 0 && !lost) return;
-        blastAge = 0;
-        blast.SetMeta("lost", lost);
-        if (lost) model.Visible = false;
+        var way = (Quaternion.Inverse() * (shooter - Position)).Normalized();
+        var side = Combat.FacingOf(new Vec3(way.X, way.Y, way.Z));
+        var size = (float)ship.Spec.Radius * scale;
+        if (ship.ShieldsRaised && !ship.ShieldsDown[(int)side] && ship.Effect(PowerSystem.Shields) > 0)
+        {
+            var shell = new Vector3(size * 0.85f, size * 0.85f, size * 1.25f);
+            return ToGlobal(way / (way / shell).Length());
+        }
+        return ToGlobal(open is not null ? open.At * scale : Vector3.Zero);
     }
 
-    public void Animate(float dt, Func<string, Vector3?> find)
+    // ---- Damage ----
+
+    private void MarkDamage()
+    {
+        var parts = ship.Parts.ToList();
+        var lost = hullBefore - (float)ship.Hull;
+        hullBefore = (float)ship.Hull;
+        var struck = -1;
+        for (var i = 0; i < before.Length; i++)
+        {
+            if (before[i] - parts[i].Condition > 0.01 && struck < 0) struck = i;
+            before[i] = (float)parts[i].Condition;
+        }
+        if (lost <= 0.01f) return;
+
+        // A beam keeps burning one place for a while; anything else hits anew.
+        if (open is null || --openUntil <= 0 || lost > 20)
+        {
+            var way = (turnTo.Inverse() * (lastAttacker - to)).Normalized();
+            var near = struck >= 0 ? parts[struck].Place.ToUnits() / scale : Vector3.Zero;
+            var place = OnSkin(near + way * 0.9f + Effects.Any(0.45f));
+            open = wounds.Find(w => w.At.DistanceTo(place) < 0.22f);
+            if (open is null)
+            {
+                open = new Wound(place, 0);
+                wounds.Add(open);
+                if (wounds.Count > MostHits) Forget(wounds.MinBy(w => w == open ? float.MaxValue : w.Amount)!);
+            }
+            openUntil = 14;
+            Effects.Sparks(this, open.At * scale, Outward(open.At), lost > 20 ? 40 : 14, lost > 20 ? 5 : 2.5f);
+            if (lost > 20) Effects.Fireball(this, open.At * scale, 0.45f + lost * 0.0018f, 0.7f);
+        }
+        open.Amount += lost;
+        open.Heat = 1;
+        if (open is { Amount: > 160, Fire: null } && wounds.Count(w => w.Fire is not null) < 5)
+        {
+            open.Fire = Effects.Fire(open.At * scale, Outward(open.At), 0.32f * scale);
+            AddChild(open.Fire);
+        }
+    }
+
+    private void Forget(Wound wound)
+    {
+        wound.Fire?.QueueFree();
+        wounds.Remove(wound);
+    }
+
+    private static Vector3 Outward(Vector3 at) => (at with { Z = at.Z * 0.15f }).Normalized() is var way && way.IsNormalized() ? way : Vector3.Up;
+
+    /// <summary>The nearest place on what is left of the hull.</summary>
+    private Vector3 OnSkin(Vector3 near)
+    {
+        var (best, distance) = (Vector3.Zero, float.MaxValue);
+        foreach (var points in skin.Values)
+            for (var i = chance.Next(3); i < points.Length; i += 3)
+                if (points[i].DistanceSquaredTo(near) is var d && d < distance) (best, distance) = (points[i], d);
+        return best;
+    }
+
+    /// <summary>A section breaks away, burning, and leaves a hole behind.</summary>
+    public void BreakOff(string id, Node3D space)
+    {
+        var section = ship.Sections.FirstOrDefault(s => s.Id == id);
+        if (section is null || !pieces.Remove(id, out var piece)) return;
+        skin.Remove(id, out var edge);
+        var middle = piece.Mesh.GetAabb().GetCenter();
+        // It tears where the section and the rest of the hull are closest.
+        var stump = Enumerable.Range(0, 80).Select(_ => edge![chance.Next(edge.Length)]).Select(p => (Joint: OnSkin(p), From: p))
+            .MinBy(pair => pair.Joint.DistanceTo(pair.From)).Joint;
+        foreach (var wound in wounds.Where(w => w.At.DistanceTo(middle) < 0.9f).ToList()) Forget(wound);
+        open = null;
+        var tear = new Wound(stump, 620);
+        wounds.Add(tear);
+        AddChild(tear.Fire = Effects.Fire(stump * scale, Outward(middle), 0.5f * scale));
+
+        // The piece keeps its scars, and gets a torn end of its own.
+        var own = (ShaderMaterial)hull.Duplicate();
+        own.SetShaderParameter("hits", new Vector4[] { new(stump.X, stump.Y, stump.Z, 0.55f), new(middle.X, middle.Y, middle.Z, 0.22f) });
+        own.SetShaderParameter("heat", new[] { 1f, 0.6f });
+        own.SetShaderParameter("hit_count", 2);
+        own.SetShaderParameter("glow", 0.0f);
+        piece.MaterialOverride = own;
+        var cool = piece.CreateTween();
+        cool.TweenMethod(Callable.From<float>(h => own.SetShaderParameter("heat", new[] { h, h * 0.6f })), 1f, 0.05f, 25);
+
+        var away = (Quaternion * Outward(middle)).Normalized();
+        for (var i = 0; i < 4; i++) Effects.Fireball(this, (stump.Lerp(middle, i / 3f) + Effects.Any(0.15f)) * scale, 0.8f + i * 0.25f, 0.8f + i * 0.25f);
+        Effects.Sparks(this, stump * scale, Outward(middle), 60, 5, 0.018f);
+        Effects.SetAdrift(space, piece, ship.Velocity.ToUnits() * 0.92f + away * 1.6f, Effects.Any(0.8f));
+    }
+
+    /// <summary>The ship is lost: blasts run along it, then it comes apart.</summary>
+    public void Finish() => endAge = 0;
+
+    private void ComeApart(Node3D space)
+    {
+        foreach (var wound in wounds) wound.Fire?.QueueFree();
+        foreach (var (_, piece) in pieces)
+        {
+            var away = piece.Mesh.GetAabb().GetCenter();
+            Effects.SetAdrift(space, piece, ship.Velocity.ToUnits() * 0.12f + Quaternion * away.Normalized() * (piece.Name == "hull" ? 0.05f : 0.75f), Effects.Any(piece.Name == "hull" ? 0.18f : 0.7f), 8);
+        }
+        pieces.Clear();
+    }
+
+    // ---- Every frame ----
+
+    public void Animate(float dt, Func<string, Vector3, Vector3?> aim)
     {
         flare = Mathf.MoveToward(flare, 0, dt * 1.6f);
         shield.SetShaderParameter("flare", flare);
         shield.SetShaderParameter("strength", ship.ShieldsRaised && !ship.Destroyed ? 0.035f : 0f);
+
         var speed = ship.Spec.Engines is { } engines ? (float)(ship.Velocity.Length / engines.MaxSpeed) : 0;
-        engineGlow.EmissionEnergyMultiplier = ship.Destroyed ? 0 : (0.3f + speed * 3) * (float)ship.Effect(PowerSystem.Engines);
+        foreach (var (engine, plume, shape) in plumes)
+        {
+            var on = !ship.Destroyed && engine.Works && !engine.Gone;
+            var length = (0.35f + speed * 2.6f) * scale;
+            shape.Visible = on;
+            shape.Scale = new(scale, length, scale);
+            shape.Position = engine.Place.ToUnits() + new Vector3(0, 0, length / 2 + 0.22f * scale);
+            plume.SetShaderParameter("power", (0.25f + speed * 1.1f) * (float)ship.Power[PowerSystem.Engines]);
+        }
+        hull.SetShaderParameter("glow", ship.Destroyed ? 0f : 1f);
 
         foreach (var (weapon, beam) in beams)
         {
-            var target = weapon.FiringAt is { } id ? find(id) : null;
+            var start = ToGlobal(weapon.Place.ToUnits());
+            var target = weapon.FiringAt is { } id ? aim(id, start) : null;
             beam.Visible = target is not null;
             if (target is not { } end) continue;
-            var start = ToGlobal(weapon.Place.ToUnits());
-            beam.GlobalTransform = new Transform3D(new Basis(new Quaternion(Vector3.Up, (end - start).Normalized())).Scaled(Vector3.One), (start + end) / 2)
+            beam.GlobalTransform = new Transform3D(new Basis(new Quaternion(Vector3.Up, (end - start).Normalized())), (start + end) / 2)
                 .ScaledLocal(new(1, start.DistanceTo(end), 1));
         }
 
-        if (blastAge < 0) return;
-        blastAge += dt;
-        var lost = blast.GetMeta("lost").AsBool();
-        var life = lost ? 2.5f : 0.35f;
-        var age = blastAge / life;
-        blast.Visible = age < 1;
-        blast.Scale = Vector3.One * (lost ? 1 + 6 * Mathf.Sqrt(age) : 0.5f + age);
-        blastGlow.AlbedoColor = blastGlow.AlbedoColor with { A = 1 - age };
-        blastGlow.EmissionEnergyMultiplier = 2.5f * (1 - age);
-        if (age >= 1) blastAge = -1;
+        var hits = new Vector4[MostHits];
+        var heat = new float[MostHits];
+        for (var i = 0; i < Math.Min(wounds.Count, MostHits); i++)
+        {
+            var w = wounds[i];
+            w.Heat = Mathf.MoveToward(w.Heat, 0.08f, dt * 0.07f);
+            (hits[i], heat[i]) = (new(w.At.X, w.At.Y, w.At.Z, w.Radius), w.Heat);
+        }
+        hull.SetShaderParameter("hits", hits);
+        hull.SetShaderParameter("heat", heat);
+        hull.SetShaderParameter("hit_count", Math.Min(wounds.Count, MostHits));
+
+        if (endAge < 0) return;
+        endAge += dt;
+        for (; blasts < 9 && endAge > blasts * 0.16f; blasts++)
+            Effects.Fireball(this, OnSkin(Effects.Any(2.5f)) * scale, 1.1f + blasts * 0.16f, 0.9f);
+        if (endAge < 1.6f || pieces.Count == 0) return;
+        Effects.Fireball(this, Vector3.Zero, 6.5f * scale, 2.2f);
+        Effects.Fireball(this, Effects.Any(1), 4.2f * scale, 1.7f);
+        Effects.Sparks(this, Vector3.Zero, Vector3.Up, 160, 13, 0.028f);
+        ComeApart(GetParent<Node3D>());
     }
 }

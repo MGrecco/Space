@@ -55,6 +55,20 @@ kind `power`, `shields` and `sensors`, and of `engines` if it can move.
 | `disabledAt` | It stops working at or below this share of its strength. Normally 0.5. |
 | `critical` | `true` if losing it destroys the ship. Normally `false`. |
 
+## Sections
+
+Optional. Pieces of the hull that break off when they have taken enough damage and
+drift away. A section takes the damage meant for its parts, and any other damage
+that lands nearest to it.
+
+| Field | Meaning |
+| --- | --- |
+| `id` | Its own name. The model needs a node with the same name, which is what breaks off; everything else belongs in a node called `hull`. |
+| `name` | What the crew calls it |
+| `position` | Its middle |
+| `strength` | Damage it takes before it breaks off |
+| `parts` | The ids of subsystems and weapons that go with it, for good. A critical part cannot be in a section. |
+
 ## Weapons
 
 | Field | Used by | Meaning |

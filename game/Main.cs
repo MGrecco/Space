@@ -32,6 +32,9 @@ public partial class Main : Node
     public Session Session { get; private set; } = new();
     public bool Paused { get; private set; }
     public SpaceView Space => space;
+
+    /// <summary>For pictures: the view without the deck.</summary>
+    public bool DeckHidden { set => root.Visible = !value; }
     private Ship Us => Session.World.FindShip(Sandbox.Player)!;
 
     public override void _Ready()
@@ -105,7 +108,7 @@ public partial class Main : Node
             untilStep = Math.Min(untilStep + delta * Paces[pace], World.Step * 40);
             for (; untilStep >= World.Step; untilStep -= World.Step) Step();
         }
-        space.Draw((float)(untilStep / World.Step), (float)delta * (Paused ? 0 : 1));
+        space.Draw((float)(untilStep / World.Step), (float)delta, Paused ? 0 : Paces[pace]);
         untilRefresh -= delta;
         if (untilRefresh > 0) return;
         untilRefresh = 0.1;

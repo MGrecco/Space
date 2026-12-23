@@ -21,7 +21,7 @@ action, never instead of it.
      available.
    - Subsystems: power plant, engines, shields by facing, sensors, weapons with
      firing arcs, hull. Each can be damaged, repaired in priority order, and
-     given more or less power.
+     given more or less power. Hull sections can be shot off, with their parts.
    - Sensors: detection range, targeting, and scans that reveal information
      about ships and objects.
    - Communications: hailing with stance (fear, trust, standing) shaped by each
@@ -42,8 +42,8 @@ action, never instead of it.
      core.
    - Missions load from `content/missions/` and from a user content folder.
 3. **3D sandbox (Godot)**
-   - Space scene: star field, planet or moon, ships, simple effects for shields,
-     weapons and damage.
+   - Space scene: star field, planet or moon, ships, effects for shields and
+     weapons, and damage that shows on the hull where it landed.
    - Cameras: chase, free tactical orbit, and target view.
    - Station panels: helm (heading, speed, manoeuvres), tactical (power, shields,
      weapons, targeting), science (sensors and scans), engineering (damage and

@@ -25,6 +25,8 @@ public class ShipFileTests
     [InlineData("\"id\": \"tube-bow\"", "\"id\": \"plant\"", "the id \"plant\" is used 2 times")]
     [InlineData("\"duration\": 3, ", "", "weapons[0] \"beam-dorsal\".duration: must be more than 0")]
     [InlineData("\"kind\": \"sensors\"", "\"kind\": \"bridge\"", "needs at least one of kind \"sensors\"")]
+    [InlineData("\"parts\": [\"drive-keel\"]", "\"parts\": [\"plant\"]", "is critical, so it cannot be in a section")]
+    [InlineData("\"parts\": [\"drive-keel\"]", "\"parts\": [\"rudder\"]", "there is no subsystem or weapon \"rudder\"")]
     [InlineData("\"up\": 80", "\"up\": 95", "down and up must be from 0 to 90")]
     public void Mistakes_are_explained(string from, string to, string problem)
     {

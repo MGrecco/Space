@@ -37,6 +37,8 @@ public static class Callouts
             EventKind.PartDisabled => Say("Calder", $"Their {part.ToLowerInvariant()} is out."),
             EventKind.PartDestroyed when ours => Say("Oduya", $"The {part.ToLowerInvariant()} is destroyed. We'll try to patch it up.", Ui.Alarm),
             EventKind.PartDestroyed => Say("Calder", $"Their {part.ToLowerInvariant()} is destroyed."),
+            EventKind.SectionLost when ours => Say("Oduya", $"The {SectionName(w, e)} has broken away!", Ui.Alarm),
+            EventKind.SectionLost => Say("Calder", $"Their {SectionName(w, e)} is breaking away."),
             EventKind.PartRepaired when ours => Say("Oduya", $"{part} is working again."),
             EventKind.PowerShort when ours => Say("Oduya", "The battery is empty. We're short of power.", Ui.Alarm),
             EventKind.BrokeOff => Say("Vance", $"{ship} is breaking off."),
@@ -55,6 +57,9 @@ public static class Callouts
 
     public static string PartName(World w, string? ship, string? part) =>
         w.FindShip(ship)?.Parts.FirstOrDefault(p => p.Id == part)?.Name ?? part ?? "";
+
+    private static string SectionName(World w, SimEvent e) =>
+        (w.FindShip(e.Ship)?.Sections.FirstOrDefault(s => s.Id == e.Detail)?.Spec.Name ?? "hull").ToLowerInvariant();
 
     private static string Side(string? facing) => facing switch
     {

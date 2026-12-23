@@ -39,6 +39,13 @@ public partial class Tour : Node
             "press:NEXT", "press:SKIRMISH", "press:SHIELDS", "press:BEAMS", "press:TORPEDOES", "until:fight", "see:beams", "press:FASTER", "watch:45", "check:kept in view", "press:SLOWER",
             "see:battle", "until:gun lost", "see:gun-lost", "run:1", "until:gun back", "see:gun-back", "until:over", "see:over", "press:RESTART", "check:restarted",
         ],
+        ["portraits"] =
+        [
+            "portrait:meridian -0.55,0.28,-0.75", "see:meridian-bow", "portrait:meridian 0.6,0.35,0.85", "see:meridian-stern",
+            "portrait:gilded-oath -0.6,0.25,-0.8", "see:oath-bow", "portrait:gilded-oath 0.75,0.3,0.6", "see:oath-side", "portrait:", "see:scene",
+            "press:NEXT", "press:SKIRMISH", "press:SHIELDS", "press:BEAMS", "press:TORPEDOES", "until:section", "real:0.3", "portrait:gilded-oath -0.7,0.3,-0.75", "see:oath-damaged",
+            "portrait:meridian -0.6,0.3,-0.8", "see:meridian-damaged", "portrait:", "press:PRACTICE", "press:HOLD STILL", "press:INTERCEPT", "until:destroyed", "portrait:gilded-oath 1.1,0.5,1.1", "real:0.7", "see:blast", "real:2.0", "see:apart", "real:4", "see:adrift",
+        ],
         ["orbit"] =
         [
             "press:NEXT", "press:NEXT", "press:ORBIT", "run:100", "see:orbit", "press:NEXT", "press:SCAN", "run:10", "check:scanned", "press:FINDINGS", "see:wreck",
@@ -81,6 +88,13 @@ public partial class Tour : Node
                     case "set": Set(what.Split('=')[0], double.Parse(what.Split('=')[1])); break;
                     case "steer": Steer(float.Parse(what)); break;
                     case "watch": await Watch(double.Parse(what)); break;
+                    case "portrait":
+                        main.DeckHidden = what != "";
+                        main.Space.Portrait = null;
+                        if (what == "") break;
+                        var way = what.Split(' ')[1].Split(',').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                        main.Space.Portrait = (what.Split(' ')[0], new Vector3(way[0], way[1], way[2]));
+                        break;
                     case "key": SendKey(Enum.Parse<Key>(what), true); SendKey(Enum.Parse<Key>(what), false); break;
                     case "hold": SendKey(Enum.Parse<Key>(what), true); await Seconds(1); SendKey(Enum.Parse<Key>(what), false); break;
                     case "run": Run(double.Parse(what), () => false); break;
@@ -124,6 +138,8 @@ public partial class Tour : Node
     private bool Reached(string what) => what switch
     {
         "fight" => Us.Weapons.Any(w => w.FiringAt is not null),
+        "destroyed" => Them.Destroyed,
+        "section" => World.Events.Count(e => e.Kind == EventKind.SectionLost) >= 2 || Over,
         "gun lost" => Us.Weapons.Any(w => w.Destroyed) || Over,
         "gun back" => Us.Weapons.Any(w => w.Wrecked && w.Works) || Over,
         _ => Over
@@ -136,6 +152,7 @@ public partial class Tour : Node
     private async Task Watch(double seconds)
     {
         int seen = 0, frames = 0;
+        var started = (double)Time.GetTicksMsec();
         var until = World.Seconds + seconds;
         while (World.Seconds < until && !Over)
         {
@@ -148,7 +165,7 @@ public partial class Tour : Node
             if (new Rect2(0, 0, size.X, size.Y - Deck.Height - 10).HasPoint(point)) seen++;
         }
         inView = frames == 0 ? 0 : (double)seen / frames;
-        GD.Print($"Tour {name}: target in view {inView * 100:0}% of {frames} frames");
+        GD.Print($"Tour {name}: target in view {inView * 100:0}% of {frames} frames, {frames / (Time.GetTicksMsec() - started) * 1000:0} a second at {GetWindow().Size}");
     }
 
     private bool Run(double seconds, Func<bool> done)
@@ -202,7 +219,7 @@ public partial class Tour : Node
     private async Task See(string what)
     {
         if (shots is null) return;
-        await Seconds(1.2); // lets the camera settle
+        await Seconds(what is "blast" or "apart" ? 0.05 : 1.2); // lets the camera settle
         // Draw now: a hidden window would otherwise never draw another frame.
         RenderingServer.ForceDraw();
         RenderingServer.ForceDraw(); // the close-up viewer is drawn one frame behind

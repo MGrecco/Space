@@ -7,13 +7,13 @@ namespace FirstLight.Core;
 /// <summary>What a weapon is doing, or what stops it from firing.</summary>
 public enum WeaponState
 {
-    Ready, Firing, Charging, OutOfRange, OutOfArc, Blocked, NoTarget, NoFireControl, NoPower, Empty, Disabled, Destroyed
+    Ready, Firing, Charging, OutOfRange, OutOfArc, Blocked, NoTarget, NoFireControl, NoPower, Empty, Disabled, Destroyed, Gone
 }
 
 /// <summary>Weapons, shots in flight, and damage.</summary>
-internal static class Combat
+public static class Combat
 {
-    public static void FireWeapons(World w, Ship ship)
+    internal static void FireWeapons(World w, Ship ship)
     {
         var effect = ship.Effect(PowerSystem.Weapons);
         var target = ship.Sees(ship.Target) ? w.FindShip(ship.Target) : null;
@@ -73,7 +73,7 @@ internal static class Combat
         weapon.Aboard--;
     }
 
-    public static bool LaunchSalvo(World w, Ship ship)
+    internal static bool LaunchSalvo(World w, Ship ship)
     {
         if (w.FindShip(ship.Target) is not { Destroyed: false } target || !ship.Sees(target.Id)) return false;
         var any = false;
@@ -121,7 +121,7 @@ internal static class Combat
     }
 
     /// <summary>In range, inside the firing arc, and with no moon in the way.</summary>
-    public static bool CanHit(World w, Ship ship, Weapon weapon, Ship target) => Aim(w, ship, weapon, target) == WeaponState.Ready;
+    internal static bool CanHit(World w, Ship ship, Weapon weapon, Ship target) => Aim(w, ship, weapon, target) == WeaponState.Ready;
 
     /// <summary>Why a weapon can or cannot reach a target from here.</summary>
     private static WeaponState Aim(World w, Ship ship, Weapon weapon, Ship target)
@@ -145,8 +145,9 @@ internal static class Combat
     }
 
     /// <summary>What a weapon is doing now, or what is stopping it.</summary>
-    public static WeaponState StateOf(World w, Ship ship, Weapon weapon)
+    internal static WeaponState StateOf(World w, Ship ship, Weapon weapon)
     {
+        if (weapon.Gone) return WeaponState.Gone;
         if (weapon.Destroyed) return WeaponState.Destroyed;
         if (!weapon.Works) return WeaponState.Disabled;
         if (weapon.FiringAt is not null) return WeaponState.Firing;
@@ -160,7 +161,7 @@ internal static class Combat
         return (torpedo ? weapon.Ready > 0 : weapon.Charge >= 1) ? WeaponState.Ready : WeaponState.Charging;
     }
 
-    public static Vec3 Muzzle(Ship ship, Weapon weapon) => ship.Position + ship.Attitude.ToWorld(weapon.Place);
+    internal static Vec3 Muzzle(Ship ship, Weapon weapon) => ship.Position + ship.Attitude.ToWorld(weapon.Place);
 
     /// <summary>True if the line from one point to another touches a sphere.</summary>
     private static bool Passes(Vec3 from, Vec3 to, Vec3 middle, double radius)
@@ -170,7 +171,7 @@ internal static class Combat
         return (from + path * along).DistanceTo(middle) < radius;
     }
 
-    public static void MoveProjectiles(World w)
+    internal static void MoveProjectiles(World w)
     {
         for (var i = 0; i < w.projectiles.Count; i++)
         {
@@ -231,10 +232,10 @@ internal static class Combat
         }
 
         ship.Hull = Math.Max(0, ship.Hull - damage);
-        w.ReportHit(EventKind.HullHit, ship.Id, by, null, damage);
         var place = direction * ship.Radius;
         var part = ship.Parts.FirstOrDefault(p => p.Id == aimedAt && !p.Destroyed)
             ?? ship.Parts.Where(p => !p.Destroyed).OrderBy(p => p is Subsystem { Spec.Critical: true }).ThenBy(p => p.Place.DistanceTo(place)).FirstOrDefault();
+        w.ReportHit(EventKind.HullHit, ship.Id, by, part?.Id, damage);
         var critical = false;
         if (part is not null)
         {
@@ -248,11 +249,29 @@ internal static class Combat
             else if (worked && !part.Works) w.Report(EventKind.PartDisabled, ship.Id, by, part.Id);
             critical = part is Subsystem { Destroyed: true, Spec.Critical: true };
         }
+        Strain(w, ship, by, damage, place, part);
         if (ship.Hull > 0 && !critical) return;
         ship.Destroyed = true;
         ship.firing.Clear();
         foreach (var weapon in ship.weapons) weapon.FiringAt = null;
         w.Report(EventKind.ShipDestroyed, ship.Id, by);
+    }
+
+    /// <summary>The section that holds the part that was hit, or else the nearest,
+    /// takes the damage too. Past its strength it breaks off with all its parts.</summary>
+    private static void Strain(World w, Ship ship, string by, double damage, Vec3 place, Part? part)
+    {
+        var section = ship.sections.Find(s => !s.Lost && part is not null && s.Spec.Parts.Contains(part.Id))
+            ?? ship.sections.Where(s => !s.Lost).MinBy(s => s.Place.DistanceTo(place));
+        if (section is null) return;
+        section.Condition = Math.Max(0, section.Condition - damage);
+        if (!section.Lost) return;
+        foreach (var lost in ship.Parts.Where(p => section.Spec.Parts.Contains(p.Id)))
+        {
+            (lost.Condition, lost.Wrecked, lost.Gone) = (0, true, true);
+            if (lost is Weapon weapon) (weapon.FiringAt, weapon.Ready, weapon.Aboard) = (null, 0, 0);
+        }
+        w.Report(EventKind.SectionLost, ship.Id, by, section.Id);
     }
 
     public static Facing FacingOf(Vec3 local)

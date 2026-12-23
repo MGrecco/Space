@@ -10,7 +10,7 @@ public enum EventKind
 {
     Refused, ShipArrived, Detected, LostContact, ScanStarted, ScanCompleted, ScanBroken,
     Hailed, Answered, WeaponFired, ShieldHit, ShieldDown, HullHit, PartDisabled, PartDestroyed, PartRepaired,
-    PowerShort, ShipDestroyed, Surrendered, BrokeOff, Escaped
+    PowerShort, SectionLost, ShipDestroyed, Surrendered, BrokeOff, Escaped
 }
 
 /// <summary>Something that happened, for callouts, logs and mission triggers.
@@ -113,8 +113,11 @@ public class Part
     /// but never fully restored.</summary>
     public bool Wrecked { get; internal set; }
 
+    /// <summary>True once the section it was in has broken off. It cannot be repaired.</summary>
+    public bool Gone { get; internal set; }
+
     /// <summary>The most it can be repaired to.</summary>
-    [JsonIgnore] public double RepairLimit => Wrecked ? Strength * Math.Min(1, DisabledAt + 0.1) : Strength;
+    [JsonIgnore] public double RepairLimit => Gone ? 0 : Wrecked ? Strength * Math.Min(1, DisabledAt + 0.1) : Strength;
 }
 
 public sealed class Subsystem : Part
@@ -149,6 +152,18 @@ public sealed class Weapon : Part
     public string? FiringAt { get; internal set; }
 }
 
+/// <summary>A piece of the hull that can break off.</summary>
+public sealed class Section
+{
+    internal Section(SectionSpec spec, double scale) => (Spec, Condition, Place) = (spec, spec.Strength, spec.Position * scale);
+
+    public string Id => Spec.Id;
+    [JsonIgnore] public SectionSpec Spec { get; }
+    [JsonIgnore] public Vec3 Place { get; }
+    public double Condition { get; internal set; }
+    [JsonIgnore] public bool Lost => Condition <= 0;
+}
+
 /// <summary>What one ship knows about another object.</summary>
 public sealed class Contact(string id)
 {
@@ -168,6 +183,7 @@ public sealed class Ship : ISpaceObject
     internal readonly bool[] shieldsDown;
     internal readonly List<Subsystem> subsystems;
     internal readonly List<Weapon> weapons;
+    internal readonly List<Section> sections;
     internal readonly List<Contact> contacts = [];
     internal readonly SortedDictionary<string, Stance> stances = new(StringComparer.Ordinal);
     internal readonly SortedSet<WeaponType> firing = [];
@@ -182,6 +198,7 @@ public sealed class Ship : ISpaceObject
         shieldsDown = new bool[shields.Length];
         subsystems = [.. spec.Subsystems.Select(p => new Subsystem(p, spec.Scale))];
         weapons = [.. spec.Weapons.Select(w => new Weapon(w, spec.Scale))];
+        sections = [.. (spec.Sections ?? []).Select(s => new Section(s, spec.Scale))];
     }
 
     public string Id { get; }
@@ -221,6 +238,7 @@ public sealed class Ship : ISpaceObject
     public IReadOnlyList<bool> ShieldsDown => shieldsDown;
     public IReadOnlyList<Subsystem> Subsystems => subsystems;
     public IReadOnlyList<Weapon> Weapons => weapons;
+    public IReadOnlyList<Section> Sections => sections;
     public IReadOnlyList<string> RepairsFirst => repairsFirst;
 
     // Tactical, sensors and communications

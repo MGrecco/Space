@@ -45,5 +45,11 @@
       "forward": [0.5, 0, -0.866], "up": [0, 1, 0], "arc": { "left": 40, "right": 70, "down": 40, "up": 40 },
       "range": 12000, "damage": 48, "speed": 5000, "recharge": 1.5
     }
+  ],
+  "sections": [
+    { "id": "section-prow", "name": "Prow", "position": [0, 0, -3.8], "strength": 1600, "parts": ["beam-prow"] },
+    { "id": "section-port", "name": "Port bastion", "position": [-1.0, 0, -1.6], "strength": 1400, "parts": ["battery-port"] },
+    { "id": "section-starboard", "name": "Starboard bastion", "position": [1.0, 0, -1.6], "strength": 1400, "parts": ["battery-starboard"] },
+    { "id": "section-tower", "name": "Tower", "position": [0, 1.6, 1.0], "strength": 1200, "parts": ["sensor-mast", "bridge"] }
   ]
 }

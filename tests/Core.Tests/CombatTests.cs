@@ -99,6 +99,20 @@ public class CombatTests
     }
 
     [Fact]
+    public void A_section_breaks_off_with_its_parts_and_they_cannot_be_repaired()
+    {
+        var game = Setup.TwoShips(Near);
+        var prow = game.Them().Sections.Single(s => s.Id == "section-prow");
+        prow.Condition = 10;
+        game.Do(new SetTarget("us", "them", "beam-prow"), new OpenFire("us", WeaponType.Beam)).Run(1);
+        Assert.True(prow.Lost);
+        Assert.Single(game.World.Events, e => e is { Kind: EventKind.SectionLost, Ship: "them", Detail: "section-prow" });
+        Assert.Equal(WeaponState.Gone, game.World.StateOf(game.Them(), (Weapon)game.Them().Part("beam-prow")));
+        game.Do(new CeaseFire("us", WeaponType.Beam)).Run(200);
+        Assert.Equal(0, game.Them().Part("beam-prow").Condition);
+    }
+
+    [Fact]
     public void Beams_must_recharge()
     {
         var game = Setup.TwoShips(Near).Do(new SetTarget("us", "them"), new OpenFire("us", WeaponType.Beam)).Run(1);

@@ -23,7 +23,8 @@ public enum WeaponType { Beam, Pulse, Torpedo }
 public sealed record ShipSpec(
     string Name, string Class, string Model, double Scale, double Radius, double Mass, double Hull,
     PowerSpec Power, EngineSpec? Engines, ShieldSpec Shields, SensorSpec Sensors, RepairSpec Repair,
-    IReadOnlyList<SubsystemSpec> Subsystems, IReadOnlyList<WeaponSpec> Weapons)
+    IReadOnlyList<SubsystemSpec> Subsystems, IReadOnlyList<WeaponSpec> Weapons,
+    IReadOnlyList<SectionSpec>? Sections = null)
 {
     [JsonIgnore] public double RadiusInMeters => Radius * Scale;
 }
@@ -57,6 +58,11 @@ public sealed record RepairSpec(int Teams, double Rate);
 /// DisabledAt (a share of its strength). Losing a critical part loses the ship.</summary>
 public sealed record SubsystemSpec(
     string Id, string Name, SubsystemKind Kind, Vec3 Position, double Strength, double DisabledAt = 0.5, bool Critical = false);
+
+/// <summary>A piece of the hull that breaks off when it has taken its strength in
+/// damage, and takes the listed parts with it for good. The model's node with the
+/// same name as the id is what breaks off.</summary>
+public sealed record SectionSpec(string Id, string Name, Vec3 Position, double Strength, IReadOnlyList<string> Parts);
 
 /// <summary>A weapon and its firing arc. Forward is the middle of the arc and Up
 /// says which way is up for it.</summary>

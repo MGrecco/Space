@@ -130,9 +130,9 @@ public partial class Drawers : Control
             var lamp = new Lamp("");
             updates.Add(() =>
             {
-                tile.Show(Us.RepairsFirst.FirstOrDefault() == part.Id, true, part.Name);
+                tile.Show(Us.RepairsFirst.FirstOrDefault() == part.Id, !part.Gone, part.Name);
                 var share = part.Condition / part.Strength;
-                lamp.Show(part.Works ? $"{share * 100:0}%{(part.Wrecked ? " patched" : "")}" : $"{(part.Destroyed ? "DESTROYED" : "OUT")} {Deck.Mending(part)}",
+                lamp.Show(part.Works ? $"{share * 100:0}%{(part.Wrecked ? " patched" : "")}" : part.Gone ? "LOST WITH ITS SECTION" : $"{(part.Destroyed ? "DESTROYED" : "OUT")} {Deck.Mending(part)}",
                     !part.Works ? Ui.Alarm : share > 0.8 ? Ui.Current : Ui.Twilight);
             });
             column.AddChild(Ui.Row(8, tile, lamp));

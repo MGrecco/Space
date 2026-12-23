@@ -51,22 +51,32 @@ public partial class SpaceView : Node3D
     public override void _Ready()
     {
         AddChild(camera);
+        var toStar = new Vector3(-0.75f, 0.42f, 0.5f).Normalized();
         AddChild(new WorldEnvironment
         {
             Environment = new Godot.Environment
             {
-                BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color("#050912"),
-                AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color("#7f93b8"), AmbientLightEnergy = 0.5f,
-                TonemapMode = Godot.Environment.ToneMapper.Filmic, GlowEnabled = true, GlowIntensity = 0.7f,
+                BackgroundMode = Godot.Environment.BGMode.Sky,
+                Sky = new Sky { SkyMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://space/sky.gdshader") }, RadianceSize = Sky.RadianceSizeEnum.Size128, ProcessMode = Sky.ProcessModeEnum.Quality },
+                AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color("#8b94a8"), AmbientLightEnergy = 0.20f,
+                ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
+                TonemapMode = Godot.Environment.ToneMapper.Aces, TonemapExposure = 1.05f, TonemapWhite = 6,
+                GlowEnabled = true, GlowIntensity = 0.55f, GlowBloom = 0.02f, GlowHdrThreshold = 1.1f,
+                SsaoEnabled = true, SsaoRadius = 0.6f, SsaoIntensity = 1.6f,
             }
         });
-        var star = new DirectionalLight3D { LightColor = new Color("#ffe6c0"), LightEnergy = 1.7f };
+        var star = new DirectionalLight3D { LightColor = new Color("#ffe9cc"), LightEnergy = 2.3f, ShadowEnabled = true, DirectionalShadowMaxDistance = 260, ShadowBias = 0.03f };
         AddChild(star);
-        star.LookAtFromPosition(new(-80, 50, 60), Vector3.Zero);
+        star.LookAtFromPosition(toStar * 100, Vector3.Zero);
+        // A weak light from the far side, as if from the gas, so nothing is lost in black.
+        var fill = new DirectionalLight3D { LightColor = new Color("#8198c4"), LightEnergy = 0.22f };
+        AddChild(fill);
+        fill.LookAtFromPosition(-toStar * 100, Vector3.Zero);
 
         AddChild(sky);
-        AddStars();
-        sky.AddChild(Ball("res://space/selir.gdshader", 1500, new(3600, 1100, -8000)));
+        var selir = new Vector3(3900, 900, -8200);
+        sky.AddChild(Ball("res://space/selir.gdshader", 2100, selir));
+        sky.AddChild(Ball("res://space/air.gdshader", 2100 * 1.035f, selir));
         foreach (var body in world.Bodies) AddBody(body);
         foreach (var ship in world.Ships) AddChild(ships[ship.Id] = new ShipView(ship));
         AddDust();
@@ -85,16 +95,18 @@ public partial class SpaceView : Node3D
     /// <summary>Call after each step of the simulation.</summary>
     public void Stepped()
     {
-        foreach (var ship in ships.Values) ship.Capture();
+        // What happened comes first, so that damage knows where it came from.
         for (; eventsShown < world.Events.Count; eventsShown++) Show(world.Events[eventsShown]);
+        foreach (var ship in ships.Values) ship.Capture();
     }
 
     /// <summary>Draws the moment a part of the way from the last step to the next.</summary>
-    public void Draw(float partOfStep, float dt)
+    public void Draw(float partOfStep, float dt, float pace)
     {
         part = partOfStep;
         foreach (var ship in ships.Values) ship.Place(part);
-        foreach (var ship in ships.Values) ship.Animate(dt, PlaceOf);
+        Adrift.Pace = pace;
+        foreach (var ship in ships.Values) ship.Animate(dt * pace, (id, shooter) => ships.TryGetValue(id, out var target) ? target.Surface(shooter) : PlaceOf(id));
         DrawShots();
         MoveCamera(dt);
         MoveDust();
@@ -106,8 +118,9 @@ public partial class SpaceView : Node3D
         switch (e.Kind)
         {
             case EventKind.ShieldHit: ship.Strike(PlaceOf(e.Other) ?? Vector3.Zero, 0.6f); break;
-            case EventKind.HullHit: ship.Burst(lost: false); break;
-            case EventKind.ShipDestroyed: ship.Burst(lost: true); break;
+            case EventKind.HullHit: ship.AttackedFrom(PlaceOf(e.Other) ?? Vector3.Zero); break;
+            case EventKind.SectionLost: ship.BreakOff(e.Detail!, this); break;
+            case EventKind.ShipDestroyed: ship.Finish(); break;
         }
     }
 
@@ -140,8 +153,20 @@ public partial class SpaceView : Node3D
 
     // ---- Camera ----
 
+    /// <summary>For pictures: a ship to look at, from a direction and distance in
+    /// ship lengths, instead of the usual view.</summary>
+    public (string Id, Vector3 From)? Portrait { get; set; }
+
     private void MoveCamera(float dt)
     {
+        if (Portrait is { } portrait && ships.TryGetValue(portrait.Id, out var sitter))
+        {
+            var span = (float)world.FindShip(portrait.Id)!.Radius / MetersPerUnit * 2;
+            camera.VOffset = 0;
+            camera.LookAtFromPosition(sitter.ToGlobal(portrait.From * span), sitter.Position);
+            sky.Position = camera.Position;
+            return;
+        }
         var own = ships[Sandbox.Player];
         var size = (float)world.FindShip(Sandbox.Player)!.Radius / MetersPerUnit;
         var distance = size * 4.5f * zoom;
@@ -234,14 +259,6 @@ public partial class SpaceView : Node3D
         Mesh = new SphereMesh { Radius = radius, Height = radius * 2, RadialSegments = 128, Rings = 64 },
         MaterialOverride = new ShaderMaterial { Shader = GD.Load<Shader>(shader) }, Position = at,
     };
-
-    private void AddStars()
-    {
-        var random = new Random(4);
-        sky.AddChild(Dots(1600, "#dce6f5", _ =>
-            (new Vector3(Next(), Next(), Next()).Normalized() * 15000, 12 + 26 * Mathf.Pow(random.NextSingle(), 4))));
-        float Next() => random.NextSingle() * 2 - 1 + 0.0001f;
-    }
 
     // Specks drifting past, which make the ship's speed visible.
     private const float DustBox = 120;

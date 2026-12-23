@@ -80,8 +80,21 @@ public static class ShipFile
         }
         for (var i = 0; i < s.Weapons.Count; i++) CheckWeapon(s.Weapons[i], $"weapons[{i}] \"{s.Weapons[i].Id}\"");
 
-        foreach (var id in s.Subsystems.Select(p => p.Id).Concat(s.Weapons.Select(w => w.Id)).GroupBy(id => id).Where(g => g.Count() > 1))
-            problems.Add($"the id \"{id.Key}\" is used {id.Count()} times; every subsystem and weapon needs its own");
+        var sections = s.Sections ?? [];
+        for (var i = 0; i < sections.Count; i++)
+        {
+            var (section, at) = (sections[i], $"sections[{i}] \"{sections[i].Id}\"");
+            Positive(section.Strength, $"{at}.strength");
+            foreach (var id in section.Parts)
+            {
+                var part = s.Subsystems.FirstOrDefault(p => p.Id == id);
+                Require(part is not null || s.Weapons.Any(w => w.Id == id), $"{at}.parts", $"there is no subsystem or weapon \"{id}\"");
+                Require(part?.Critical != true, $"{at}.parts", $"\"{id}\" is critical, so it cannot be in a section that breaks off");
+                Require(sections.Count(other => other.Parts.Contains(id)) == 1, $"{at}.parts", $"\"{id}\" is in more than one section");
+            }
+        }
+        foreach (var id in s.Subsystems.Select(p => p.Id).Concat(s.Weapons.Select(w => w.Id)).Concat(sections.Select(x => x.Id)).GroupBy(id => id).Where(g => g.Count() > 1))
+            problems.Add($"the id \"{id.Key}\" is used {id.Count()} times; every subsystem, weapon and section needs its own");
         foreach (var needed in new[] { SubsystemKind.Power, SubsystemKind.Shields, SubsystemKind.Sensors })
             Require(s.Subsystems.Any(p => p.Kind == needed), "subsystems", $"needs at least one of kind \"{needed.ToString().ToLowerInvariant()}\"");
         Require(s.Engines is null || s.Subsystems.Any(p => p.Kind == SubsystemKind.Engines), "subsystems",

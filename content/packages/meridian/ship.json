@@ -45,5 +45,12 @@
       "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 45, "right": 45, "down": 45, "up": 45 },
       "range": 45000, "damage": 220, "speed": 2200, "turnRate": 25, "recharge": 15, "ready": 2, "ammunition": 24
     }
+  ],
+  "sections": [
+    { "id": "section-bow", "name": "Bow", "position": [0, 0, -2.8], "strength": 1300, "parts": ["lantern", "tube-bow"] },
+    { "id": "section-vane-dorsal", "name": "Dorsal vane", "position": [0, 1.4, 0.9], "strength": 750, "parts": [] },
+    { "id": "section-vane-port", "name": "Port vane", "position": [-1.2, -0.7, 0.9], "strength": 750, "parts": [] },
+    { "id": "section-vane-starboard", "name": "Starboard vane", "position": [1.2, -0.7, 0.9], "strength": 750, "parts": [] },
+    { "id": "section-keel", "name": "Keel pod", "position": [0, -0.6, 1.8], "strength": 1100, "parts": ["drive-keel"] }
   ]
 }

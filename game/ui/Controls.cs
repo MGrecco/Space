@@ -47,6 +47,7 @@ public partial class Tile : BaseButton
     {
         var fill = Disabled ? color with { A = 0.07f } : lit ? color : color with { A = IsHovered() ? 0.42f : 0.22f };
         if (ButtonPressed || GetDrawMode() == DrawMode.Pressed) fill = color.Lightened(0.3f);
+        DrawColoredPolygon(Deck.Cut(new(Vector2.Zero, Size)), Ui.Hull with { A = 0.88f }); // readable over anything
         DrawColoredPolygon(Deck.Cut(new(Vector2.Zero, Size)), fill);
         var ink = Disabled ? color with { A = 0.35f } : lit ? Ui.Abyss : color.Lightened(0.45f);
         var room = Size.X - 15;

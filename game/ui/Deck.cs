@@ -168,18 +168,19 @@ public partial class Deck : Control
             WeaponState.NoFireControl => "FIRE CONTROL OUT",
             WeaponState.NoPower => "NO POWER",
             WeaponState.Empty => "NONE LEFT",
+            WeaponState.Gone => "LOST",
             WeaponState.Disabled => $"DAMAGED {Mending(weapon)}",
             _ => $"DESTROYED {Mending(weapon)}",
         };
     }
 
     /// <summary>How far a part that is out has come toward working again.</summary>
-    public static string Mending(Part part) => $"· repair {part.Condition / (part.Strength * part.DisabledAt) * 100:0}%";
+    public static string Mending(Part part) => part.Gone ? "· lost" : $"· repair {part.Condition / (part.Strength * part.DisabledAt) * 100:0}%";
 
     private static Color Shade(WeaponState state) => state switch
     {
         WeaponState.Ready or WeaponState.Firing => Ui.Current,
-        WeaponState.NoFireControl or WeaponState.NoPower or WeaponState.Empty or WeaponState.Disabled or WeaponState.Destroyed => Ui.Alarm,
+        WeaponState.NoFireControl or WeaponState.NoPower or WeaponState.Empty or WeaponState.Disabled or WeaponState.Destroyed or WeaponState.Gone => Ui.Alarm,
         WeaponState.NoTarget => Ui.Dim,
         _ => Ui.Twilight,
     };
@@ -201,7 +202,8 @@ public partial class Deck : Control
             {
                 var working = parts.Count(p => p.Works);
                 var worst = parts.MinBy(p => p.Condition / p.Strength)!;
-                if (working == 0) lamp.Show($"OUT · {worst.Condition / (worst.Strength * worst.DisabledAt) * 100:0}%", Ui.Alarm);
+                if (parts.All(p => p.Gone)) lamp.Show("LOST", Ui.Alarm);
+                else if (working == 0) lamp.Show($"OUT · {worst.Condition / (worst.Strength * worst.DisabledAt) * 100:0}%", Ui.Alarm);
                 else if (working < parts.Count) lamp.Show($"{working} of {parts.Count}", Ui.Twilight);
                 else lamp.Show(worst.Condition / worst.Strength is < 0.995 and var c ? $"{c * 100:0}%" : "good", Ui.Current);
             });
