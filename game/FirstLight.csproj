@@ -1,0 +1,13 @@
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<Project Sdk="Godot.NET.Sdk/4.8.0">
+  <PropertyGroup>
+    <RootNamespace>FirstLight.Game</RootNamespace>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../src/Core/Core.csproj" />
+  </ItemGroup>
+</Project>

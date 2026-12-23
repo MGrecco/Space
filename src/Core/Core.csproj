@@ -1,0 +1,10 @@
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The simulation core. It must never reference Godot. -->
+  <PropertyGroup>
+    <AssemblyName>FirstLight.Core</AssemblyName>
+    <RootNamespace>FirstLight.Core</RootNamespace>
+  </PropertyGroup>
+</Project>

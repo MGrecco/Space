@@ -62,4 +62,9 @@ command log.
 
 ## Pinned versions
 
-To be filled in at milestone 1: Godot version, .NET SDK version, xUnit version.
+| Tool | Version | Pinned in |
+| --- | --- | --- |
+| Godot, .NET edition | 4.8 stable (`4.8.stable.mono.official.6b1d9928d`) | `game/project.godot` (4.8), `game/FirstLight.csproj` (4.8.0) |
+| .NET SDK | 11.0.101 | `global.json` |
+| .NET target | .NET 10, the version Godot 4.8 is built for | `Directory.Build.props` |
+| xUnit | xunit.v3 4.0.4 | `tests/Core.Tests/Core.Tests.csproj` |
