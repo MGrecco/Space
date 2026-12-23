@@ -49,6 +49,7 @@ public static class ShipFile
         Positive(s.Hull, "hull");
         Require(s.Size is not { } size || size.X > 0 && size.Y > 0 && size.Z > 0, "size", "the width, height and length must all be more than 0");
         Color(s.Shields.Color, "shields.color");
+        if (s.Look is { } look) NotNegative(look.PlumeSize, "look.plumeSize");
         Positive(s.Power.Output, "power.output");
         NotNegative(s.Power.Battery, "power.battery");
         foreach (var (need, name) in new[] {

@@ -66,6 +66,10 @@ public partial class Tour : Node
             "until:open", "press:SEND TEAM", "real:0.9", "see:pods", "press:BEAM SETTING", "until:fight", "real:0.3", "see:disabling", "press:BEAM SETTING", "until:fight", "real:0.3", "see:at-crew", "press:BEAM SETTING",
             "until:captured", "see:captured", "target:other", "press:HAIL", "see:orders", "press:TAKE COMMAND", "real:0.5", "check:in command", "steer:90", "run:15", "see:prize",
         ],
+        ["engines"] =
+        [
+            "press:NEXT", "press:INTERCEPT", "run:12", "see:chase", "portrait:player 0.45,0.35,0.95", "see:stern", "portrait:player 0.9,0.2,0.4", "see:side", "portrait:player 0,0.05,1.1", "see:astern",
+        ],
         ["ships"] = ["portrait:player -0.62,0.42,-0.75", "see:player-bow", "portrait:player 0.6,0.4,0.8", "see:player-stern", "portrait:other -0.62,0.42,-0.75", "see:other-bow", "portrait:other 0.6,0.4,0.8", "see:other-stern"],
         ["speed"] = ["press:NEXT", "press:NEXT", "press:ORBIT", "run:20", "watch:8", "see:moon"],
         ["torpedo"] =

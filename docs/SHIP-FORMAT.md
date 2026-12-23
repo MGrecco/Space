@@ -51,7 +51,9 @@ surface, so that burns and holes show on it. A model with textures keeps its col
 glow, roughness and metal. A material whose name begins with `plating` is painted by
 its vertex colors instead and gets hull plates and windows, set by the optional
 `look`: `plate` (the size of a plate, in model units), `windows` (how many have
-lights, 0 to 1), `windowLight`, and `plume` (the color of the engines, for any model).
+lights, 0 to 1), `windowLight`, `plume` (the color of the engines,
+for any model) and `plumeSize` (how wide the glow behind them is; 1 suits a large open
+nozzle, and 0.3, the usual, a small one).
 
 ## Systems
 

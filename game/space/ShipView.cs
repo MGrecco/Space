@@ -89,6 +89,7 @@ public partial class ShipView : Node3D
         {
             var plume = new ShaderMaterial { Shader = GD.Load<Shader>("res://space/plume.gdshader") };
             plume.SetShaderParameter("tint", new Color(look.Plume));
+            plume.SetShaderParameter("strength", 0.45f + 0.55f * (float)look.PlumeSize);
             var shape = new MeshInstance3D
             {
                 Mesh = new CylinderMesh { TopRadius = 0.22f, BottomRadius = 0.05f, Height = 1, CapTop = false, CapBottom = false, RadialSegments = 24 },
@@ -378,10 +379,11 @@ public partial class ShipView : Node3D
         foreach (var (engine, plume, shape) in plumes)
         {
             var on = !ship.Destroyed && engine.Works && !engine.Gone;
-            var length = (0.35f + speed * 2.6f) * scale;
+            var size = (float)look.PlumeSize;
+            var length = (0.35f + speed * 2.6f) * scale * Mathf.Sqrt(size) * (0.4f + 0.6f * size);
             shape.Visible = on;
-            shape.Scale = new(scale, length, scale);
-            shape.Position = engine.Place.ToUnits() + new Vector3(0, 0, length / 2 + 0.22f * scale);
+            shape.Scale = new(scale * size, length, scale * size);
+            shape.Position = engine.Place.ToUnits() + new Vector3(0, 0, length / 2 + 0.22f * scale * size);
             plume.SetShaderParameter("power", (0.25f + speed * 1.1f) * (float)ship.Power[PowerSystem.Engines]);
         }
 

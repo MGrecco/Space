@@ -7,7 +7,7 @@
   "size": [1.82, 4.12, 8.3],
   "mass": 4300000,
   "hull": 3890,
-  "look": { "plate": 0.17, "windows": 0.12, "windowLight": "#ffc070", "plume": "#ff9a4c" },
+  "look": { "plate": 0.17, "windows": 0.12, "windowLight": "#ffc070", "plume": "#ff9a4c", "plumeSize": 1 },
   "crew": { "size": 290, "strikeTeam": 72, "experience": 52 },
   "power": {
     "output": 120,

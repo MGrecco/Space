@@ -40,7 +40,7 @@ public sealed record CrewSpec(int Size = 200, int StrikeTeam = 36, double Experi
 /// <summary>How a hull without textures is dressed: the size of its plates in model
 /// units, how many have lit windows (0 to 1), and the colors of its windows and
 /// engine plumes. Textured models only use the plume.</summary>
-public sealed record LookSpec(double Plate = 0.2, double Windows = 0.1, string WindowLight = "#ffe9c8", string Plume = "#6fd4ff");
+public sealed record LookSpec(double Plate = 0.2, double Windows = 0.1, string WindowLight = "#ffe9c8", string Plume = "#6fd4ff", double PlumeSize = 0.3);
 
 /// <summary>Output is per second; the battery covers a shortfall. The needs are
 /// what each system draws per second at its normal setting.</summary>
