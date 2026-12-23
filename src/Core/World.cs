@@ -10,7 +10,7 @@ public enum EventKind
 {
     Refused, ShipArrived, Detected, LostContact, ScanStarted, ScanCompleted, ScanBroken,
     Hailed, Answered, WeaponFired, ShieldHit, ShieldDown, HullHit, PartDisabled, PartDestroyed, PartRepaired,
-    PowerShort, ShipDestroyed
+    PowerShort, ShipDestroyed, Surrendered, BrokeOff, Escaped
 }
 
 /// <summary>Something that happened, for callouts, logs and mission triggers.
@@ -195,6 +195,7 @@ public sealed class Ship : ISpaceObject
     public double Supply { get; internal set; } = 1;
     public double Hull { get; internal set; }
     public bool Destroyed { get; internal set; }
+    public bool Surrendered { get; internal set; }
     public bool ShieldsRaised { get; internal set; }
 
     /// <summary>What is left of each shield, in the order of <see cref="Facing"/>.</summary>
@@ -221,6 +222,16 @@ public sealed class Ship : ISpaceObject
 
     /// <summary>True once a Hail order has been carried out.</summary>
     public bool OrderDone { get; internal set; }
+
+    /// <summary>True while a ship that can no longer fight is running for it.</summary>
+    public bool Retreating { get; internal set; }
+
+    /// <summary>True if any weapon still works and has something to fire.</summary>
+    [JsonIgnore] public bool CanFight => !Surrendered && weapons.Exists(w =>
+        w.Works && (w.Spec.Type != WeaponType.Torpedo || w.Ready + w.Aboard > 0));
+
+    /// <summary>True if the shields still work on at least one side.</summary>
+    [JsonIgnore] public bool CanShield => !Surrendered && Working(SubsystemKind.Shields) > 0 && shieldsDown.Contains(false);
 
     [JsonIgnore] public IEnumerable<Part> Parts => subsystems.Concat<Part>(weapons);
 

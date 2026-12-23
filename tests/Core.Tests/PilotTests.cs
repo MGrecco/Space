@@ -48,6 +48,63 @@ public class PilotTests
         Assert.Equal(4200, game.Them().Hull);
     }
 
+    private static void Break(Ship ship, bool weapons, bool shields)
+    {
+        if (weapons) foreach (var weapon in ship.Weapons) weapon.Condition = 0;
+        if (shields) ship.Part("shield-emitter").Condition = 0;
+    }
+
+    [Fact]
+    public void A_ship_with_no_defense_left_surrenders_and_is_spared()
+    {
+        var game = With(new(OrderKind.Attack, "us"), 8000).Do(new SetOrder("us", new Order(OrderKind.Attack, "them"))).Run(3);
+        Break(game.Them(), weapons: true, shields: true);
+        game.Run(1);
+        Assert.True(game.Them().Surrendered);
+        Assert.True(game.Happened(EventKind.Surrendered, "them"));
+        game.Run(2); // shots already in flight still land
+        var hull = game.Them().Hull;
+        game.Run(60);
+        Assert.Equal(hull, game.Them().Hull);
+        Assert.Empty(game.Us().Firing);
+        Assert.Equal(0, game.Them().Velocity.Length, 0.01);
+    }
+
+    [Fact]
+    public void A_disarmed_ship_with_shields_retreats()
+    {
+        var game = With(new(OrderKind.Attack, "us"), 8000).Run(3);
+        Break(game.Them(), weapons: true, shields: false);
+        game.Run(2);
+        Assert.True(game.Them().Retreating);
+        Assert.False(game.Them().Surrendered);
+        Assert.Single(game.World.Events, e => e.Kind == EventKind.BrokeOff);
+    }
+
+    [Fact]
+    public void When_both_ships_are_disarmed_both_get_away()
+    {
+        var game = With(new(OrderKind.Attack, "us"), 8000).Do(new SetOrder("us", new Order(OrderKind.Attack, "them"))).Run(3);
+        Break(game.Us(), weapons: true, shields: true);
+        Break(game.Them(), weapons: true, shields: true);
+        game.Until(() => game.Happened(EventKind.Escaped, "us") && game.Happened(EventKind.Escaped, "them"), 400);
+        Assert.False(game.Us().Surrendered || game.Them().Surrendered || game.Us().Destroyed || game.Them().Destroyed);
+    }
+
+    [Fact]
+    public void A_captain_can_surrender_only_when_defenseless_and_then_takes_no_orders()
+    {
+        var game = With(new(OrderKind.Hold), 8000).Do(new Surrender("us"));
+        Assert.True(game.Happened(EventKind.Refused, "us", "the ship can still fight"));
+        Break(game.Us(), weapons: true, shields: false);
+        game.Do(new Surrender("us"));
+        Assert.True(game.Happened(EventKind.Refused, "us", "the ship still has its shields"));
+        Break(game.Us(), weapons: false, shields: true);
+        game.Do(new Surrender("us"), new SetCourse("us", Vec3.Ahead, 1));
+        Assert.True(game.Us().Surrendered);
+        Assert.True(game.Happened(EventKind.Refused, "us", "the ship has surrendered"));
+    }
+
     [Fact]
     public void A_pilot_waits_until_it_can_see_its_target()
     {

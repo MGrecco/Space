@@ -20,7 +20,7 @@ internal static class Reducer
             case AddBody c: Add(w, c); break;
             case IShipCommand c:
                 if (w.FindShip(c.Ship) is not { Destroyed: false } ship) w.Report(EventKind.Refused, c.Ship, detail: "no such ship");
-                else if (Obey(w, ship, c) is { } reason) w.Report(EventKind.Refused, ship.Id, detail: reason);
+                else if ((ship.Surrendered ? "the ship has surrendered" : Obey(w, ship, c)) is { } reason) w.Report(EventKind.Refused, ship.Id, detail: reason);
                 break;
             default: throw new ArgumentException($"Unknown command {command.GetType().Name}");
         }
@@ -123,7 +123,17 @@ internal static class Reducer
             case Hail c: return Comms.Hail(w, ship, c.Target, c.Tone);
 
             case SetOrder c:
-                (ship.Order, ship.OrderDone) = (c.Order, false);
+                (ship.Order, ship.OrderDone, ship.Retreating) = (c.Order, false, false);
+                return null;
+
+            case Surrender _:
+                if (ship.CanFight) return "the ship can still fight";
+                if (ship.CanShield) return "the ship still has its shields";
+                (ship.Surrendered, ship.ShieldsRaised, ship.Retreating, ship.Order) = (true, false, false, null);
+                (ship.Target, ship.TargetPart, ship.Scanning) = (null, null, null);
+                ship.firing.Clear();
+                ship.Maneuver = new(ManeuverKind.FullStop);
+                w.Report(EventKind.Surrendered, ship.Id);
                 return null;
         }
         throw new ArgumentException($"Unknown command {command.GetType().Name}");

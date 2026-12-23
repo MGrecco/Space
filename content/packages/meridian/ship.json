@@ -33,17 +33,17 @@
     {
       "id": "beam-dorsal", "name": "Dorsal beam", "type": "beam", "position": [0, 0.5, -1.0], "strength": 300,
       "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 120, "right": 120, "down": 10, "up": 80 },
-      "range": 20000, "damage": 70, "duration": 3, "recharge": 6
+      "range": 20000, "damage": 60, "duration": 3, "recharge": 6
     },
     {
       "id": "beam-ventral", "name": "Ventral beam", "type": "beam", "position": [0, -0.5, -1.0], "strength": 300,
       "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 120, "right": 120, "down": 80, "up": 10 },
-      "range": 20000, "damage": 70, "duration": 3, "recharge": 6
+      "range": 20000, "damage": 60, "duration": 3, "recharge": 6
     },
     {
       "id": "tube-bow", "name": "Bow tube", "type": "torpedo", "position": [0, -0.2, -2.6], "strength": 300,
       "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 45, "right": 45, "down": 45, "up": 45 },
-      "range": 45000, "damage": 270, "speed": 2200, "turnRate": 25, "recharge": 15, "ready": 2, "ammunition": 24
+      "range": 45000, "damage": 240, "speed": 2200, "turnRate": 25, "recharge": 15, "ready": 2, "ammunition": 24
     }
   ]
 }

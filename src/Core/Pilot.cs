@@ -21,6 +21,7 @@ internal static class Pilot
         {
             Stop();
             Fly(new(ManeuverKind.FullStop));
+            if (ship.Retreating) Escape();
             return;
         }
         switch (order.Kind)
@@ -42,15 +43,32 @@ internal static class Pilot
         void Attack(Ship enemy)
         {
             Raise();
+            if (enemy.Surrendered) // no one fires on a ship that has given up
+            {
+                Stop();
+                Fly(new(ManeuverKind.KeepDistance, Target: enemy.Id));
+                return;
+            }
+            if (!ship.CanFight)
+            {
+                // Run if there is a chance: behind shields, or from an enemy
+                // that cannot fight either. Otherwise give up.
+                if (ship.CanShield || !enemy.CanFight) Retreat(enemy);
+                else Give(new Surrender(ship.Id));
+                return;
+            }
+            ship.Retreating = false;
             if (ship.Target != enemy.Id) Give(new SetTarget(ship.Id, enemy.Id));
-            var reach = 0.0;
+            double guns = 0, tubes = 0;
             foreach (var weapon in ship.weapons)
             {
                 if (!weapon.Works) continue;
-                reach = Math.Max(reach, weapon.Spec.Range);
+                if (weapon.Spec.Type == WeaponType.Torpedo) tubes = Math.Max(tubes, weapon.Spec.Range);
+                else guns = Math.Max(guns, weapon.Spec.Range);
                 if (!ship.firing.Contains(weapon.Spec.Type)) Give(new OpenFire(ship.Id, weapon.Spec.Type));
             }
-            if (reach == 0) { Fly(new(ManeuverKind.Evade, Target: enemy.Id)); return; } // nothing left to fight with
+            // Close enough for the guns; torpedoes reach much further.
+            var reach = guns > 0 ? guns : tubes;
 
             // With the forward shield nearly gone, circle to show another side.
             var front = ship.shields[(int)Facing.Front];
@@ -58,6 +76,21 @@ internal static class Pilot
             var circling = ship.Maneuver.Kind == ManeuverKind.Orbit;
             var distance = order.Distance > 0 ? order.Distance : reach * 0.4;
             Fly(new(front < full * (circling ? 0.6 : 0.25) ? ManeuverKind.Orbit : ManeuverKind.Intercept, Target: enemy.Id, Distance: distance));
+        }
+
+        void Retreat(Ship enemy)
+        {
+            Stop();
+            Fly(new(ManeuverKind.Evade, Target: enemy.Id));
+            if (ship.Retreating) return;
+            ship.Retreating = true;
+            w.Report(EventKind.BrokeOff, ship.Id, enemy.Id);
+        }
+
+        void Escape()
+        {
+            w.Report(EventKind.Escaped, ship.Id, order.Target);
+            (ship.Retreating, ship.Order) = (false, new Order(OrderKind.Hold));
         }
 
         void Give(ICommand command) => Reducer.Apply(w, command);

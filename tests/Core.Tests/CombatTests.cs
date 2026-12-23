@@ -92,7 +92,7 @@ public class CombatTests
         Assert.True(game.Happened(EventKind.Refused, "us", "no tube can fire at the target"));
         Assert.Equal(2, game.World.Projectiles.Count);
         game.Until(() => game.World.Projectiles.Count == 0, 30);
-        Assert.Equal(4200 - 540, game.Them().Hull);
+        Assert.Equal(4200 - 480, game.Them().Hull);
         game.Run(30);
         var tube = (Weapon)game.Us().Part("tube-bow");
         Assert.Equal((2, 20), (tube.Ready, tube.Aboard));

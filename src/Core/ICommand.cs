@@ -29,6 +29,7 @@ namespace FirstLight.Core;
 [JsonDerivedType(typeof(Scan), "scan")]
 [JsonDerivedType(typeof(Hail), "hail")]
 [JsonDerivedType(typeof(SetOrder), "setOrder")]
+[JsonDerivedType(typeof(Surrender), "surrender")]
 public interface ICommand;
 
 // ---- Setting up the world ----
@@ -82,6 +83,10 @@ public sealed record Launch(string Ship) : IShipCommand;
 public sealed record Scan(string Ship, string Target) : IShipCommand;
 
 public sealed record Hail(string Ship, string Target, Gesture Tone) : IShipCommand;
+
+/// <summary>Gives up. Only a ship with no way left to defend itself can. It
+/// stops, lowers its shields and takes no more orders.</summary>
+public sealed record Surrender(string Ship) : IShipCommand;
 
 /// <summary>Tells a ship to fly itself, or with no order, to stop doing so.</summary>
 public sealed record SetOrder(string Ship, Order? Order) : IShipCommand;
