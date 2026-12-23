@@ -92,7 +92,7 @@ public class CombatTests
         Assert.True(game.Happened(EventKind.Refused, "us", "no tube can fire at the target"));
         Assert.Equal(2, game.World.Projectiles.Count);
         game.Until(() => game.World.Projectiles.Count == 0, 30);
-        Assert.Equal(4200 - 700, game.Them().Hull);
+        Assert.Equal(4200 - 540, game.Them().Hull);
         game.Run(30);
         var tube = (Weapon)game.Us().Part("tube-bow");
         Assert.Equal((2, 20), (tube.Ready, tube.Aboard));
@@ -118,12 +118,26 @@ public class CombatTests
         Assert.Null(game.Run(1).Us().Target);
     }
 
+    /// <summary>Miguel's target: a duel between the two ships, both flying
+    /// themselves, normally takes 5 to 6 minutes, and either can win. Measured
+    /// from 24 places around the Meridian at four distances.</summary>
     [Fact]
-    public void Two_ships_ordered_to_attack_fight_to_the_end()
+    public void A_typical_duel_takes_five_to_six_minutes_and_either_ship_can_win()
     {
-        var game = Setup.TwoShips(new(5000, 1000, -30000), new Order(OrderKind.Attack, "us")).Do(new SetOrder("us", new Order(OrderKind.Attack, "them")));
-        var seconds = game.Until(() => game.Us().Destroyed || game.Them().Destroyed, 900);
-        Assert.InRange(seconds, 45, 900);
-        Assert.True(game.Us().Hull < 3000 && game.Them().Hull < 4200, "both were hurt");
+        var times = new List<double>();
+        var wins = 0;
+        for (var i = 0; i < 24; i++)
+        {
+            var (angle, distance) = (i * Exact.Pi / 12, 12000 + i % 4 * 8000);
+            var game = Setup.TwoShips(new(Exact.Sin(angle) * distance, (i % 5 - 2) * 2000, -Exact.Cos(angle) * distance), new Order(OrderKind.Attack, "us"))
+                .Do(new SetOrder("us", new Order(OrderKind.Attack, "them")));
+            times.Add(game.Until(() => game.Us().Destroyed || game.Them().Destroyed, 1200));
+            if (game.Them().Destroyed) wins++;
+        }
+        times.Sort();
+        var report = $"Meridian won {wins} of 24; seconds: {string.Join(" ", times.Select(t => Math.Round(t)))}";
+        TestContext.Current.TestOutputHelper?.WriteLine(report);
+        Assert.True((times[11] + times[12]) / 2 is >= 300 and <= 360, report);
+        Assert.True(wins is > 2 and < 22, report);
     }
 }

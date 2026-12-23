@@ -33,17 +33,17 @@
     {
       "id": "beam-prow", "name": "Prow beam", "type": "beam", "position": [0, 0, -4.0], "strength": 350,
       "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 60, "right": 60, "down": 45, "up": 45 },
-      "range": 18000, "damage": 150, "duration": 3, "recharge": 8
+      "range": 18000, "damage": 112, "duration": 3, "recharge": 8
     },
     {
       "id": "battery-port", "name": "Port battery", "type": "pulse", "position": [-0.75, 0, -2.4], "strength": 350,
       "forward": [-0.5, 0, -0.866], "up": [0, 1, 0], "arc": { "left": 70, "right": 40, "down": 40, "up": 40 },
-      "range": 12000, "damage": 60, "speed": 5000, "recharge": 1.5
+      "range": 12000, "damage": 33, "speed": 5000, "recharge": 1.5
     },
     {
       "id": "battery-starboard", "name": "Starboard battery", "type": "pulse", "position": [0.75, 0, -2.4], "strength": 350,
       "forward": [0.5, 0, -0.866], "up": [0, 1, 0], "arc": { "left": 40, "right": 70, "down": 40, "up": 40 },
-      "range": 12000, "damage": 60, "speed": 5000, "recharge": 1.5
+      "range": 12000, "damage": 33, "speed": 5000, "recharge": 1.5
     }
   ]
 }
