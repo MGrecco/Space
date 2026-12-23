@@ -121,8 +121,8 @@ public partial class Deck : Control
         updates.Add(() => salvo.Show(false, Us.Weapons.Any(w => w.Spec.Type == WeaponType.Torpedo && World.StateOf(Us, w) == WeaponState.Ready)));
         top.AddChild(salvo);
 
-        // Two to a row: emitters first, then tubes.
-        var lamps = Ui.Grid(2, Us.Weapons.OrderBy(w => w.Spec.Type).Select(weapon =>
+        // Emitters first, then tubes; more to a row on ships with many.
+        var lamps = Ui.Grid(Us.Weapons.Count > 8 ? 3 : 2, Us.Weapons.OrderBy(w => w.Spec.Type).Select(weapon =>
         {
             var lamp = new Lamp(weapon.Name);
             updates.Add(() => lamp.Show(Describe(weapon), Shade(World.StateOf(Us, weapon))));

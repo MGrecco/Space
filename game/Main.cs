@@ -43,6 +43,14 @@ public partial class Main : Node
         AddChild(layer);
         layer.AddChild(root);
         root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        const string write = "--write-ships=";
+        if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith(write)) is { } folder)
+        {
+            ShipModels.WriteShips(folder[write.Length..]);
+            GetTree().Quit();
+            SetProcess(false);
+            return;
+        }
         // On very dense screens the 3D is drawn a little smaller and sharpened,
         // which keeps it smooth. The deck stays at full sharpness.
         GetViewport().Scaling3DMode = Viewport.Scaling3DModeEnum.Fsr;
@@ -83,12 +91,13 @@ public partial class Main : Node
         alerts.MouseFilter = Control.MouseFilterEnum.Ignore;
         Place(alerts, 0.5f, 0, 0.5f, 0, -230, 176, 230, 300);
 
-        drawers = new Drawers(Session, Send);
+        drawers = new Drawers(Session, Send, () => Callable.From(Start).CallDeferred());
         Place(drawers, 0, 0, 1, 1, 10, 66, -10, -Deck.Height - 20);
         deck = new Deck(Session, Send, space, drawers, NextTarget);
         Place(deck, 0, 1, 1, 1, 10, -Deck.Height - 10, -10, -10);
         Place(TimeBar(), 1, 0, 1, 0, -580, 10, -10, 52);
         Step(); // so that sensors have looked around once
+        if (Sandbox.Problem is { } problem) Alert(problem);
     }
 
     private Control TimeBar()
@@ -146,9 +155,18 @@ public partial class Main : Node
         deck.Refresh();
         drawers.Refresh();
         space.Track();
-        ending.Text = Us.Destroyed ? "The Meridian is lost" : Us.Surrendered ? "The Meridian has surrendered"
-            : w.FindShip(Sandbox.Other) is not { } other ? "" : other.Destroyed ? "The Gilded Oath is lost" : other.Surrendered ? "The Gilded Oath has surrendered"
-            : w.Events.Any(e => e.Kind == EventKind.Escaped && e.Ship == other.Id) && !Us.Sees(other.Id) ? "The Gilded Oath got away" : "";
+        ending.Text = Outcome(w);
+    }
+
+    private string Outcome(World w)
+    {
+        var us = Us.Spec.Name;
+        if (Us.Destroyed) return $"The {us} is lost";
+        if (Us.Surrendered) return $"The {us} has surrendered";
+        if (w.FindShip(Sandbox.Other) is not { } other) return "";
+        var them = other.Spec.Name;
+        return other.Destroyed ? $"The {them} is lost" : other.Surrendered ? $"The {them} has surrendered"
+            : w.Events.Any(e => e.Kind == EventKind.Escaped && e.Ship == other.Id) && !Us.Sees(other.Id) ? $"The {them} got away" : "";
     }
 
     private void ShowEvents()

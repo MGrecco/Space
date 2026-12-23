@@ -24,10 +24,15 @@ public sealed record ShipSpec(
     string Name, string Class, string Model, double Scale, double Radius, double Mass, double Hull,
     PowerSpec Power, EngineSpec? Engines, ShieldSpec Shields, SensorSpec Sensors, RepairSpec Repair,
     IReadOnlyList<SubsystemSpec> Subsystems, IReadOnlyList<WeaponSpec> Weapons,
-    IReadOnlyList<SectionSpec>? Sections = null)
+    IReadOnlyList<SectionSpec>? Sections = null, LookSpec? Look = null)
 {
     [JsonIgnore] public double RadiusInMeters => Radius * Scale;
 }
+
+/// <summary>How a hull without textures is dressed: the size of its plates in model
+/// units, how many have lit windows (0 to 1), and the colors of its windows and
+/// engine plumes. Textured models only use the plume.</summary>
+public sealed record LookSpec(double Plate = 0.2, double Windows = 0.1, string WindowLight = "#ffe9c8", string Plume = "#6fd4ff");
 
 /// <summary>Output is per second; the battery covers a shortfall. The needs are
 /// what each system draws per second at its normal setting.</summary>

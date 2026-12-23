@@ -10,6 +10,7 @@
   <ItemGroup>
     <PackageReference Include="xunit.v3" Version="[4.0.4]" />
     <ProjectReference Include="../../src/Core/Core.csproj" />
+    <ProjectReference Include="../../tools/bc-convert/bc-convert.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="../../content/packages/**" LinkBase="packages" CopyToOutputDirectory="PreserveNewest" />

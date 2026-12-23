@@ -8,9 +8,14 @@ using Ring = FirstLight.Game.MeshBuilder.Ring;
 namespace FirstLight.Game;
 
 /// <summary>
-/// The ships and the wreck, built in code. Each ship is a set of meshes: "hull",
-/// and one for every section that can break off, named after its id in ship.json.
-/// The bow points toward -Z. Milestone 4 loads models from the packages instead.
+/// The wreck and the shots, built in code, and the source of the game's own two
+/// ships. The game loads those from their packages like any others; to write them
+/// again after a change here, run:
+///
+///   godot --headless --path game -- --write-ships=/path/to/content/packages
+///
+/// Each ship is a set of meshes: "hull", and one for every section that can break
+/// off, named after its id in ship.json. The bow points toward -Z.
 /// </summary>
 public static class ShipModels
 {
@@ -23,18 +28,28 @@ public static class ShipModels
         return material;
     }
 
-    public static Node3D For(string model, out ShaderMaterial material)
+    /// <summary>Writes the two ships as GLB files into their packages.</summary>
+    public static void WriteShips(string packages)
     {
-        material = model == "gilded-oath.glb" ? HullMaterial(0.12f, "#ffc070", 0.17f) : HullMaterial(0.12f, "#cfeaff", 0.115f);
-        var ship = new Node3D { Name = "Model" };
-        var parts = model switch
+        foreach (var (id, build) in new (string, Func<Material, IEnumerable<MeshInstance3D>>)[] { ("meridian", Meridian), ("gilded-oath", GildedOath) })
         {
-            "meridian.glb" => Meridian(material),
-            "gilded-oath.glb" => GildedOath(material),
-            _ => [new MeshBuilder().Paint("#8895a5").Box(Vector3.Zero, new(1.5f, 1, 5)).Finish("hull", material)],
-        };
-        foreach (var part in parts) ship.AddChild(part);
-        return ship;
+            // The name tells the loader that vertex colors are the paint.
+            var plating = new StandardMaterial3D { ResourceName = "plating", VertexColorUseAsAlbedo = true, Metallic = 0.5f, Roughness = 0.45f };
+            var ship = new Node3D { Name = id };
+            foreach (var part in build(plating))
+            {
+                part.Mesh.SurfaceSetMaterial(0, plating);
+                part.MaterialOverride = null;
+                ship.AddChild(part);
+            }
+            var document = new GltfDocument();
+            var state = new GltfState();
+            var file = $"{packages}/{id}/{id}.glb";
+            var result = document.AppendFromScene(ship, state);
+            if (result == Error.Ok) result = document.WriteToFilesystem(state, file);
+            GD.Print($"{file}: {result}");
+            ship.Free();
+        }
     }
 
     /// <summary>The Meridian: a slender survey ship. A long smooth hull, three swept

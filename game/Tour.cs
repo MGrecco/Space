@@ -32,7 +32,7 @@ public partial class Tour : Node
             "set:SHLD=125", "check:shield power", "press:SCAN", "run:12", "check:scanned", "press:Aim: ENGINES", "check:aiming", "see:scanned",
             "press:HAIL", "press:GREET", "press:ASK ABOUT THE WRECK", "press:OFFER TERMS", "run:4", "see:hail", "press:REPAIRS", "press:Repair Bridge", "see:repairs",
             "press:FINDINGS", "see:findings", "press:LOG", "see:log", "press:LOG", "press:CAMERA", "real:1", "see:chase", "press:CAMERA", "see:tactical",
-            "hold:A", "check:by hand", "press:PRACTICE", "press:HOLD STILL", "see:practice",
+            "hold:A", "check:by hand", "press:PRACTICE", "press:HOLD STILL", "see:practice", "press:Fly gilded-oath", "real:0.5", "check:flying the other", "press:PRACTICE", "press:Face meridian", "real:0.5", "check:swapped",
         ],
         ["battle"] =
         [
@@ -41,15 +41,20 @@ public partial class Tour : Node
         ],
         ["portraits"] =
         [
-            "portrait:meridian -0.55,0.28,-0.75", "see:meridian-bow", "portrait:meridian 0.6,0.35,0.85", "see:meridian-stern",
-            "portrait:gilded-oath -0.6,0.25,-0.8", "see:oath-bow", "portrait:gilded-oath 0.75,0.3,0.6", "see:oath-side", "portrait:", "see:scene",
-            "press:NEXT", "press:SKIRMISH", "press:SHIELDS", "press:BEAMS", "press:TORPEDOES", "until:section", "real:0.3", "portrait:gilded-oath -0.7,0.3,-0.75", "see:oath-damaged",
-            "portrait:meridian -0.6,0.3,-0.8", "see:meridian-damaged", "portrait:", "press:PRACTICE", "press:HOLD STILL", "press:INTERCEPT", "until:destroyed", "portrait:gilded-oath 1.1,0.5,1.1", "real:0.7", "see:blast", "real:2.0", "see:apart", "real:4", "see:adrift",
+            "portrait:player -0.55,0.28,-0.75", "see:meridian-bow", "portrait:player 0.6,0.35,0.85", "see:meridian-stern",
+            "portrait:other -0.6,0.25,-0.8", "see:oath-bow", "portrait:other 0.75,0.3,0.6", "see:oath-side", "portrait:", "see:scene",
+            "press:NEXT", "press:SKIRMISH", "press:SHIELDS", "press:BEAMS", "press:TORPEDOES", "until:section", "real:0.3", "portrait:other -0.7,0.3,-0.75", "see:oath-damaged",
+            "portrait:player -0.6,0.3,-0.8", "see:meridian-damaged", "portrait:", "press:PRACTICE", "press:HOLD STILL", "press:INTERCEPT", "until:destroyed", "portrait:other 1.1,0.5,1.1", "real:0.7", "see:blast", "real:2.0", "see:apart", "real:4", "see:adrift",
+        ],
+        ["converted"] =
+        [
+            "portrait:player -0.55,0.35,-0.7", "see:bow", "portrait:player 0.55,0.45,0.75", "see:stern", "portrait:player 0.05,-0.6,-0.65", "see:below", "portrait:",
+            "press:NEXT", "press:SKIRMISH", "press:SHIELDS", "press:BEAMS", "press:TORPEDOES", "until:fight", "see:fight", "until:hurt", "portrait:player -0.6,0.4,-0.6", "real:0.4", "see:hurt", "portrait:", "until:over",
         ],
         ["speed"] = ["press:NEXT", "press:NEXT", "press:ORBIT", "run:20", "watch:8", "see:moon"],
         ["torpedo"] =
         [
-            "press:NEXT", "run:8", "press:INTERCEPT", "until:tube bears", "press:LAUNCH SALVO", "real:0.5", "portrait:meridian 0.55,0.22,0.5", "see:launch", "portrait:torpedo 0.42,0.20,-0.38", "real:1", "see:dart", "portrait:", "see:trails", "real:3", "see:hit",
+            "press:NEXT", "run:8", "press:INTERCEPT", "until:tube bears", "press:LAUNCH SALVO", "real:0.5", "portrait:player 0.55,0.22,0.5", "see:launch", "portrait:torpedo 0.42,0.20,-0.38", "real:1", "see:dart", "portrait:", "see:trails", "real:3", "see:hit",
         ],
         ["orbit"] =
         [
@@ -137,6 +142,8 @@ public partial class Tour : Node
         "scanned" => Us.Contacts.Any(c => c.Id == Us.Target && c.Scanned),
         "by hand" => Us.Maneuver.Kind == ManeuverKind.Helm && Us.Maneuver.Turn == Vec3.Zero,
         "kept in view" => inView > 0.97,
+        "flying the other" => Us.Spec.Name == "Gilded Oath" && World.Seconds < 5,
+        "swapped" => Us.Spec.Name == "Gilded Oath" && Them.Spec.Name == "Meridian",
         "restarted" => World.Seconds < 5 && !Us.Destroyed,
         _ => throw new ArgumentException($"unknown check {what}")
     };
@@ -145,6 +152,7 @@ public partial class Tour : Node
     {
         "fight" => Us.Weapons.Any(w => w.FiringAt is not null),
         "destroyed" => Them.Destroyed,
+        "hurt" => Us.Hull < Us.Spec.Hull * 0.55 || Over,
         "tube bears" => Us.Weapons.Any(w => w.Spec.Type == WeaponType.Torpedo && World.StateOf(Us, w) == WeaponState.Ready),
         "section" => World.Events.Count(e => e.Kind == EventKind.SectionLost) >= 2 || Over,
         "gun lost" => Us.Weapons.Any(w => w.Destroyed) || Over,

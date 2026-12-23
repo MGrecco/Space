@@ -10,7 +10,7 @@ namespace FirstLight.Core;
 /// <summary>Reads ship.json files and says exactly what is wrong with a bad one.</summary>
 public static class ShipFile
 {
-    private static readonly JsonSerializerOptions Json = new()
+    internal static readonly JsonSerializerOptions Json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },

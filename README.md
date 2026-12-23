@@ -57,4 +57,5 @@ godot --path game -- --tour=battle --shots=/a/folder/for/screenshots
 | `tests/Core.Tests` | Tests for the rules |
 | `content/packages` | The ships; see `docs/SHIP-FORMAT.md` |
 | `game` | The Godot project: what the player sees |
+| `tools/bc-convert` | Converts Bridge Commander ships for your own use; see `docs/BC-CONVERTER.md` |
 | `scripts` | Checks used by CI (the automatic checks on GitHub) |

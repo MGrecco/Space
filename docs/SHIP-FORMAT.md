@@ -1,12 +1,28 @@
 # The ship format
 
-A ship is a folder in `content/packages/` with a `package.json`, a `ship.json` and
-a 3D model in GLB form (the single-file form of glTF). This page explains
-`ship.json`. The two ships in `content/packages/` are working examples.
+A ship is a folder with three files. The two ships in `content/packages/` are
+working examples.
 
-If a file has mistakes, the loader lists all of them, each with the place to look.
-A misspelled field name is a mistake; it is never ignored. Comments (`//`) are
-allowed.
+| File | What it is |
+| --- | --- |
+| `package.json` | `id` (the same as the folder's name), `version`, `type` (always `ship` for now), and `dependencies` on other packages |
+| `ship.json` | The ship itself, explained below |
+| a `.glb` file | Its 3D model (the single-file form of glTF), named by `model` in `ship.json` |
+
+The game looks for ships in these places, and the first that has an id wins:
+
+1. a folder given with `--content=` when starting the game
+2. `packages` in the game's own data folder. On a Mac that is
+   `~/Library/Application Support/Godot/app_userdata/First Light/packages`
+3. `content/packages`, and while developing, `local-test-models`
+
+To change a ship, replace its files; no code changes. Every ship that is installed
+can be flown or fought from the PRACTICE drawer. To convert ships from Bridge
+Commander, see `docs/BC-CONVERTER.md`.
+
+If a file has mistakes, the game lists all of them, each with the place to look,
+and uses one of its own ships instead. A misspelled field name is a mistake; it is
+never ignored. Comments (`//`) are allowed in `ship.json`.
 
 ## Units and directions
 
@@ -26,6 +42,15 @@ allowed.
 | `radius` | How far the ship reaches from its middle, in model units. Shots that come this close hit. |
 | `mass` | In tonnes. For information; the rules do not use it yet. |
 | `hull` | Damage the hull takes before the ship is lost. The hull cannot be repaired in flight. |
+
+### The model
+
+Any size will do; `scale` sets its real size. The game gives every model its own
+surface, so that burns and holes show on it. A model with textures keeps its color,
+glow, roughness and metal. A material whose name begins with `plating` is painted by
+its vertex colors instead and gets hull plates and windows, set by the optional
+`look`: `plate` (the size of a plate, in model units), `windows` (how many have
+lights, 0 to 1), `windowLight`, and `plume` (the color of the engines, for any model).
 
 ## Systems
 
@@ -84,17 +109,3 @@ that lands nearest to it.
 | `speed` | pulse, torpedo | How fast the shot flies |
 | `turnRate` | torpedo | How sharply it can turn to follow its target |
 | `ready`, `ammunition` | torpedo | How many are loaded at once, and how many are aboard in all, for each tube |
-
-## Coming from Bridge Commander
-
-The format covers what Bridge Commander's hardpoint scripts describe: subsystem
-positions and strengths, six shields, power, engines, and weapons with positions
-and arcs. Differences a converter has to handle:
-
-- Bridge Commander points the bow toward +y with +z up. Its (x, y, z) becomes
-  (x, z, -y) here.
-- Its arcs are in radians, measured from a direction the script gives.
-- Its distances and speeds are in its own units, not meters.
-- A torpedo's speed, damage and guidance are in a separate projectile script.
-- Its warp engines, tractor beams, cloaks, blinking lights and shuttle bays have
-  no counterpart in version 0.1.

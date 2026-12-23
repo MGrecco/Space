@@ -159,6 +159,7 @@ public sealed class MeshBuilder
         foreach (var (point, normal) in new[] { (a, na), (b, nb), (c, nc) })
         {
             tool.SetColor(paint);
+            tool.SetUV(finish);
             tool.SetUV2(finish);
             tool.SetNormal(normal);
             tool.AddVertex(point);

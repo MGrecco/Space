@@ -26,7 +26,7 @@ public partial class Drawers : Control
     /// <summary>The name of the open drawer, or empty.</summary>
     public string Shown { get; private set; } = "";
 
-    public Drawers(Session session, Action<ICommand> send)
+    public Drawers(Session session, Action<ICommand> send, Action restart)
     {
         (this.session, this.send) = (session, send);
         MouseFilter = MouseFilterEnum.Ignore;
@@ -37,7 +37,7 @@ public partial class Drawers : Control
         Add("REPAIRS", "U", Repairs());
         Add("FINDINGS", "J", Findings());
         Add("LOG", "P", Ui.Scroll(log));
-        Add("PRACTICE", "0", Practice());
+        Add("PRACTICE", "0", Practice(restart));
 
         void Add(string name, string key, Control content)
         {
@@ -158,17 +158,32 @@ public partial class Drawers : Control
     }
 
     /// <summary>Tells the other ship what to do, for trying things out.</summary>
-    private Control Practice()
+    private Control Practice(Action restart)
     {
-        var column = Ui.Column(6, Ui.Text("Give the Gilded Oath an order. Missions will do this from milestone 5.", Ui.Dim, 13));
+        var column = Ui.Column(6, Ui.Text("Give the other ship an order:", Ui.Dim, 13));
         foreach (var (kind, title, distance) in new[] {
             (OrderKind.Hold, "HOLD STILL", 0), (OrderKind.Approach, "APPROACH US", 7000), (OrderKind.Orbit, "ORBIT US", 6000),
             (OrderKind.Attack, "ATTACK US", 0), (OrderKind.Flee, "FLEE", 0) })
         {
-            var tile = new Tile(title, Color, () => send(new SetOrder(Sandbox.Other, new Order(kind, Us.Id, distance))), height: 38);
+            var tile = new Tile(title, Color, () => send(new SetOrder(Sandbox.Other, new Order(kind, Us.Id, distance))), height: 30);
             updates.Add(() => tile.Show(World.FindShip(Sandbox.Other)?.Order?.Kind == kind));
             column.AddChild(tile);
         }
-        return column;
+        // Any ship that is installed can be flown, or fought.
+        var ships = ShipPackage.List(ShipLoader.Folders());
+        foreach (var (words, color, now, choose) in new (string, Color, Func<string>, Action<string>)[] {
+            ("Fly a ship (starts again):", Ui.Current, () => Sandbox.PlayerShip, id => Sandbox.PlayerShip = id),
+            ("Face a ship (starts again):", Ui.Twilight, () => Sandbox.OtherShip, id => Sandbox.OtherShip = id) })
+        {
+            column.AddChild(Ui.Text(words, Ui.Dim, 13));
+            column.AddChild(Ui.Grid(2, ships.Select(id =>
+            {
+                var tile = new Tile(id.Replace('-', ' ').ToUpperInvariant(), color, () => { choose(id); restart(); }, height: 30) { SizeFlagsVertical = SizeFlags.Fill };
+                tile.AccessibilityName = $"{(color == Ui.Current ? "Fly" : "Face")} {id}";
+                updates.Add(() => tile.Show(now() == id));
+                return (Control)tile;
+            })));
+        }
+        return Ui.Scroll(column);
     }
 }

@@ -24,10 +24,11 @@ public partial class ShipView : Node3D
 
     private readonly Ship ship;
     private readonly ShaderMaterial shield = new() { Shader = GD.Load<Shader>("res://space/shield.gdshader") };
-    private readonly ShaderMaterial hull;
+    private readonly List<ShaderMaterial> hull;
+    private readonly LookSpec look;
     private readonly List<(Weapon Weapon, MeshInstance3D Beam)> beams = [];
     private readonly List<(Subsystem Engine, ShaderMaterial Plume, MeshInstance3D Shape)> plumes = [];
-    private readonly Dictionary<string, MeshInstance3D> pieces = [];
+    private readonly Dictionary<string, MeshInstance3D> pieces;
     private readonly Dictionary<string, Vector3[]> skin = [];
     private readonly List<Wound> wounds = [];
     private readonly List<StandardMaterial3D> lights = [];
@@ -36,6 +37,7 @@ public partial class ShipView : Node3D
     private readonly Random chance;
     private readonly float scale;
     private readonly float[] before;
+    private readonly Vector3 middle, shell;
     private Vector3 from, to, lastAttacker;
     private Quaternion turnFrom, turnTo;
     private float flare, hullBefore, endAge = -1;
@@ -47,29 +49,34 @@ public partial class ShipView : Node3D
         this.ship = ship;
         Name = ship.Id;
         chance = new Random(ship.Spec.Name.Length * 31);
-        scale = (float)ship.Spec.Scale / SpaceView.MetersPerUnit;
-        model = ShipModels.For(ship.Spec.Model, out hull);
-        model.Scale = Vector3.One * scale;
+        scale = (float)ship.Spec.RadiusInMeters / ShipLoader.Reach / SpaceView.MetersPerUnit;
+        look = ship.Spec.Look ?? new();
+        (pieces, hull) = ShipLoader.Load(Sandbox.PackageOf(ship.Id));
+        model = new Node3D { Name = "Model", Scale = Vector3.One * scale };
         AddChild(model);
-        foreach (var piece in model.GetChildren().OfType<MeshInstance3D>())
+        foreach (var piece in pieces.Values)
         {
-            pieces[piece.Name] = piece;
-            skin[piece.Name] = piece.Mesh.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            model.AddChild(piece);
+            skin[piece.Name] = [.. Enumerable.Range(0, piece.Mesh.GetSurfaceCount())
+                .SelectMany(i => piece.Mesh.SurfaceGetArrays(i)[(int)Mesh.ArrayType.Vertex].AsVector3Array())];
         }
         hullBefore = (float)ship.Hull;
         before = [.. ship.Parts.Select(p => (float)p.Condition)];
 
         shield.SetShaderParameter("tint", new Color(ship.Spec.Shields.Color));
-        var size = (float)ship.Spec.Radius * scale;
+        // The shield is an egg fitted loosely around whatever the model is.
+        var bounds = pieces.Values.Select(p => p.Mesh.GetAabb()).Aggregate((a, b) => a.Merge(b));
+        middle = bounds.GetCenter() * scale;
+        shell = (bounds.Size * 0.62f + Vector3.One * 0.9f) * scale;
         AddChild(new MeshInstance3D
         {
-            Mesh = new SphereMesh { Radius = 1, Height = 2 }, MaterialOverride = shield, Scale = new(size * 0.85f, size * 0.85f, size * 1.25f),
+            Mesh = new SphereMesh { Radius = 1, Height = 2, RadialSegments = 96, Rings = 48 }, MaterialOverride = shield, Scale = shell, Position = middle,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
         foreach (var engine in ship.Subsystems.Where(p => p.Spec.Kind == SubsystemKind.Engines))
         {
             var plume = new ShaderMaterial { Shader = GD.Load<Shader>("res://space/plume.gdshader") };
-            plume.SetShaderParameter("tint", new Color(ship.Spec.Model.StartsWith("gilded") ? "#ff9a4c" : "#6fd4ff"));
+            plume.SetShaderParameter("tint", new Color(look.Plume));
             var shape = new MeshInstance3D
             {
                 Mesh = new CylinderMesh { TopRadius = 0.22f, BottomRadius = 0.05f, Height = 1, CapTop = false, CapBottom = false, RadialSegments = 24 },
@@ -134,11 +141,9 @@ public partial class ShipView : Node3D
     {
         var way = (Quaternion.Inverse() * (shooter - Position)).Normalized();
         var side = Combat.FacingOf(new Vec3(way.X, way.Y, way.Z));
-        var size = (float)ship.Spec.Radius * scale;
         if (ship.ShieldsRaised && !ship.ShieldsDown[(int)side] && ship.Effect(PowerSystem.Shields) > 0)
         {
-            var shell = new Vector3(size * 0.85f, size * 0.85f, size * 1.25f);
-            return ToGlobal(way / (way / shell).Length());
+            return ToGlobal(middle + way / (way / shell).Length());
         }
         return ToGlobal(open is not null ? open.At * scale : Vector3.Zero);
     }
@@ -208,29 +213,32 @@ public partial class ShipView : Node3D
         var section = ship.Sections.FirstOrDefault(s => s.Id == id);
         if (section is null || !pieces.Remove(id, out var piece)) return;
         skin.Remove(id, out var edge);
-        var middle = piece.Mesh.GetAabb().GetCenter();
+        var center = piece.Mesh.GetAabb().GetCenter();
         // It tears where the section and the rest of the hull are closest.
         var stump = Enumerable.Range(0, 80).Select(_ => edge![chance.Next(edge.Length)]).Select(p => (Joint: OnSkin(p), From: p))
             .MinBy(pair => pair.Joint.DistanceTo(pair.From)).Joint;
-        foreach (var wound in wounds.Where(w => w.At.DistanceTo(middle) < 0.9f).ToList()) Forget(wound);
+        foreach (var wound in wounds.Where(w => w.At.DistanceTo(center) < 0.9f).ToList()) Forget(wound);
         open = null;
         var tear = new Wound(stump, 620);
         wounds.Add(tear);
-        AddChild(tear.Fire = Effects.Fire(stump * scale, Outward(middle), 0.5f * scale));
+        AddChild(tear.Fire = Effects.Fire(stump * scale, Outward(center), 0.5f * scale));
 
         // The piece keeps its scars, and gets a torn end of its own.
-        var own = (ShaderMaterial)hull.Duplicate();
-        own.SetShaderParameter("hits", new Vector4[] { new(stump.X, stump.Y, stump.Z, 0.55f), new(middle.X, middle.Y, middle.Z, 0.22f) });
-        own.SetShaderParameter("heat", new[] { 1f, 0.6f });
-        own.SetShaderParameter("hit_count", 2);
-        own.SetShaderParameter("glow", 0.0f);
-        piece.MaterialOverride = own;
-        var cool = piece.CreateTween();
-        cool.TweenMethod(Callable.From<float>(h => own.SetShaderParameter("heat", new[] { h, h * 0.6f })), 1f, 0.05f, 25);
+        for (var i = 0; i < piece.Mesh.GetSurfaceCount(); i++)
+        {
+            var own = (ShaderMaterial)piece.Mesh.SurfaceGetMaterial(i).Duplicate();
+            own.SetShaderParameter("hits", new Vector4[] { new(stump.X, stump.Y, stump.Z, 0.55f), new(center.X, center.Y, center.Z, 0.22f) });
+            own.SetShaderParameter("heat", new[] { 1f, 0.6f });
+            own.SetShaderParameter("hit_count", 2);
+            own.SetShaderParameter("glow", 0.0f);
+            piece.SetSurfaceOverrideMaterial(i, own);
+            var cool = piece.CreateTween();
+            cool.TweenMethod(Callable.From<float>(h => own.SetShaderParameter("heat", new[] { h, h * 0.6f })), 1f, 0.05f, 25);
+        }
 
-        var away = (Quaternion * Outward(middle)).Normalized();
-        for (var i = 0; i < 4; i++) Effects.Fireball(this, (stump.Lerp(middle, i / 3f) + Effects.Any(0.15f)) * scale, 0.7f + i * 0.25f, 1.5f + i * 0.4f);
-        Effects.Sparks(this, stump * scale, Outward(middle), 60, 5, 0.018f);
+        var away = (Quaternion * Outward(center)).Normalized();
+        for (var i = 0; i < 4; i++) Effects.Fireball(this, (stump.Lerp(center, i / 3f) + Effects.Any(0.15f)) * scale, 0.7f + i * 0.25f, 1.5f + i * 0.4f);
+        Effects.Sparks(this, stump * scale, Outward(center), 60, 5, 0.018f);
         Effects.SetAdrift(space, piece, ship.Velocity.ToUnits() * 0.92f + away * 1.6f, Effects.Any(0.8f));
     }
 
@@ -268,7 +276,6 @@ public partial class ShipView : Node3D
             shape.Position = engine.Place.ToUnits() + new Vector3(0, 0, length / 2 + 0.22f * scale);
             plume.SetShaderParameter("power", (0.25f + speed * 1.1f) * (float)ship.Power[PowerSystem.Engines]);
         }
-        hull.SetShaderParameter("glow", ship.Destroyed ? 0f : 1f);
 
         foreach (var (weapon, beam) in beams)
         {
@@ -288,9 +295,13 @@ public partial class ShipView : Node3D
             w.Heat = Mathf.MoveToward(w.Heat, 0.08f, dt * 0.04f);
             (hits[i], heat[i]) = (new(w.At.X, w.At.Y, w.At.Z, w.Radius), w.Heat);
         }
-        hull.SetShaderParameter("hits", hits);
-        hull.SetShaderParameter("heat", heat);
-        hull.SetShaderParameter("hit_count", Math.Min(wounds.Count, MostHits));
+        foreach (var material in hull)
+        {
+            material.SetShaderParameter("glow", ship.Destroyed ? 0f : 1f);
+            material.SetShaderParameter("hits", hits);
+            material.SetShaderParameter("heat", heat);
+            material.SetShaderParameter("hit_count", Math.Min(wounds.Count, MostHits));
+        }
 
         if (endAge < 0) return;
         endAge += dt;

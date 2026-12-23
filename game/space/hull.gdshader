@@ -18,6 +18,10 @@ uniform int hit_count = 0;
 uniform float glow = 1.0;
 uniform float plate = 0.34;
 uniform float windows = 0.10;
+uniform bool textured = false; // painted with images instead of plates
+uniform sampler2D skin : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D lights : source_color, hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D finish : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable; // green is roughness, blue is metal
 uniform vec3 window_light : source_color = vec3(1.0, 0.86, 0.6);
 
 varying vec3 at;
@@ -90,10 +94,21 @@ void fragment() {
 		vec2 pane = abs(fract(w) - 0.5);
 		float lit = row * step(pane.x, 0.26) * step(pane.y, 0.17) * step(0.35, hash13(vec3(floor(w), 11.0))) * step(0.5, plated) * far;
 
+		vec3 shine = vec3(0.0);
+		if (textured) {
+			color = texture(skin, UV).rgb;
+			shine = texture(lights, UV).rgb * 2.2;
+			lit = 0.0;
+		}
 		ALBEDO = mix(color, vec3(0.018, 0.016, 0.015), burn * 0.93);
 		METALLIC = mix(0.55, 0.1, burn);
 		ROUGHNESS = clamp(0.36 + tone * 0.22 * plated + wear * 0.16 + burn * 0.5, 0.05, 1.0);
-		EMISSION = paint * UV2.x * glow * (1.0 - burn)
+		if (textured) {
+			vec2 coat = texture(finish, UV).gb;
+			ROUGHNESS = clamp(coat.x + burn * 0.5, 0.05, 1.0);
+			METALLIC = mix(coat.y, 0.1, burn);
+		}
+		EMISSION = (textured ? shine : paint * UV2.x) * glow * (1.0 - burn)
 			+ window_light * lit * 1.5 * glow * (1.0 - step(0.12, burn))
 			+ mix(vec3(0.75, 0.10, 0.015), vec3(1.0, 0.42, 0.10), ember) * ember * ember * 3.0;
 	}

@@ -6,6 +6,7 @@
   "radius": 3.3,
   "mass": 2400000,
   "hull": 3708,
+  "look": { "plate": 0.115, "windows": 0.12, "windowLight": "#cfeaff", "plume": "#6fd4ff" },
   "power": {
     "output": 100,
     "battery": 3000,
