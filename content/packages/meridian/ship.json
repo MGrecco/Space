@@ -5,7 +5,7 @@
   "scale": 120,
   "radius": 3.3,
   "mass": 2400000,
-  "hull": 2852,
+  "hull": 3708,
   "power": {
     "output": 100,
     "battery": 3000,
@@ -13,44 +13,64 @@
   },
   "engines": { "maxSpeed": 900, "acceleration": 90, "turnRate": 12, "turnAcceleration": 8 },
   "shields": {
-    "strength": { "front": 1521, "rear": 1141, "top": 1331, "bottom": 1331, "left": 1331, "right": 1331 },
+    "strength": { "front": 1977, "rear": 1483, "top": 1730, "bottom": 1730, "left": 1730, "right": 1730 },
     "recharge": { "front": 3, "rear": 2.25, "top": 2.5, "bottom": 2.5, "left": 2.5, "right": 2.5 },
     "color": "#5fd0c4"
   },
   "sensors": { "range": 150000, "scanRange": 40000, "scanTime": 8 },
   "repair": { "teams": 2, "rate": 6 },
   "subsystems": [
-    { "id": "plant", "name": "Power plant", "kind": "power", "position": [0, 0, 0.8], "strength": 1710, "critical": true },
-    { "id": "drive-main", "name": "Main drive", "kind": "engines", "position": [0, 0, 2.6], "strength": 571 },
-    { "id": "drive-keel", "name": "Keel drive", "kind": "engines", "position": [0, -0.4, 2.0], "strength": 475 },
-    { "id": "shield-emitter", "name": "Shield emitter", "kind": "shields", "position": [0, 0.4, 0.2], "strength": 571 },
-    { "id": "lantern", "name": "Sensor lantern", "kind": "sensors", "position": [0, 0, -3.2], "strength": 475 },
-    { "id": "fire-control", "name": "Fire control", "kind": "weaponControl", "position": [0, 0.2, -0.8], "strength": 475 },
-    { "id": "workshop", "name": "Workshop", "kind": "repair", "position": [0, -0.2, 0.4], "strength": 475 },
-    { "id": "bridge", "name": "Bridge", "kind": "bridge", "position": [0, 0.3, -1.4], "strength": 475 }
+    { "id": "plant", "name": "Power plant", "kind": "power", "position": [0, 0, 0.8], "strength": 2223, "critical": true },
+    { "id": "drive-main", "name": "Main drive", "kind": "engines", "position": [0, 0, 2.6], "strength": 742 },
+    { "id": "drive-keel", "name": "Keel drive", "kind": "engines", "position": [0, -0.4, 2.0], "strength": 618 },
+    { "id": "shield-emitter", "name": "Shield emitter", "kind": "shields", "position": [0, 0.4, 0.2], "strength": 742 },
+    { "id": "lantern", "name": "Sensor lantern", "kind": "sensors", "position": [0, 0, -3.2], "strength": 618 },
+    { "id": "fire-control", "name": "Fire control", "kind": "weaponControl", "position": [0, 0.2, -0.8], "strength": 618 },
+    { "id": "workshop", "name": "Workshop", "kind": "repair", "position": [0, -0.2, 0.4], "strength": 618 },
+    { "id": "bridge", "name": "Bridge", "kind": "bridge", "position": [0, 0.3, -1.4], "strength": 618 }
   ],
   "weapons": [
     {
-      "id": "beam-dorsal", "name": "Dorsal beam", "type": "beam", "position": [0, 0.5, -1.0], "strength": 285,
-      "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 120, "right": 120, "down": 10, "up": 80 },
-      "range": 20000, "damage": 56, "duration": 3, "recharge": 6
+      "id": "beam-dorsal", "name": "Fore upper", "type": "beam", "position": [0, 0.5, -1.0], "strength": 370,
+      "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 130, "right": 130, "down": 10, "up": 90 },
+      "range": 20000, "damage": 40, "duration": 1.2, "recharge": 2.8
     },
     {
-      "id": "beam-ventral", "name": "Ventral beam", "type": "beam", "position": [0, -0.5, -1.0], "strength": 285,
-      "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 120, "right": 120, "down": 80, "up": 10 },
-      "range": 20000, "damage": 56, "duration": 3, "recharge": 6
+      "id": "beam-ventral", "name": "Fore lower", "type": "beam", "position": [0, -0.5, -1.0], "strength": 370,
+      "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 130, "right": 130, "down": 90, "up": 10 },
+      "range": 20000, "damage": 40, "duration": 1.2, "recharge": 2.8
     },
     {
-      "id": "tube-bow", "name": "Bow tube", "type": "torpedo", "position": [0, -0.2, -2.6], "strength": 285,
+      "id": "tube-bow", "name": "Bow tube", "type": "torpedo", "position": [0, -0.2, -2.6], "strength": 370,
       "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 45, "right": 45, "down": 45, "up": 45 },
-      "range": 45000, "damage": 220, "speed": 2200, "turnRate": 25, "recharge": 15, "ready": 2, "ammunition": 24
+      "range": 45000, "damage": 200, "speed": 2200, "turnRate": 25, "recharge": 15, "ready": 2, "ammunition": 24
+    },
+    {
+      "id": "beam-port", "name": "Port vane", "type": "beam", "position": [-2.10, -1.22, 1.73], "strength": 370,
+      "forward": [-1, 0, 0], "up": [0, 1, 0], "arc": { "left": 110, "right": 110, "down": 60, "up": 60 },
+      "range": 20000, "damage": 40, "duration": 1.2, "recharge": 2.8
+    },
+    {
+      "id": "beam-starboard", "name": "Starboard vane", "type": "beam", "position": [2.10, -1.22, 1.73], "strength": 370,
+      "forward": [1, 0, 0], "up": [0, 1, 0], "arc": { "left": 110, "right": 110, "down": 60, "up": 60 },
+      "range": 20000, "damage": 40, "duration": 1.2, "recharge": 2.8
+    },
+    {
+      "id": "beam-mast", "name": "Dorsal vane", "type": "beam", "position": [0, 2.43, 1.73], "strength": 370,
+      "forward": [0, 0, 1], "up": [0, 1, 0], "arc": { "left": 140, "right": 140, "down": 25, "up": 90 },
+      "range": 20000, "damage": 40, "duration": 1.2, "recharge": 2.8
+    },
+    {
+      "id": "beam-keel", "name": "Keel", "type": "beam", "position": [0, -0.82, 1.9], "strength": 370,
+      "forward": [0, 0, 1], "up": [0, 1, 0], "arc": { "left": 130, "right": 130, "down": 90, "up": 15 },
+      "range": 20000, "damage": 40, "duration": 1.2, "recharge": 2.8
     }
   ],
   "sections": [
     { "id": "section-bow", "name": "Bow", "position": [0, 0, -2.8], "strength": 1131, "parts": ["lantern", "tube-bow"] },
-    { "id": "section-vane-dorsal", "name": "Dorsal vane", "position": [0, 1.4, 0.9], "strength": 652, "parts": [] },
-    { "id": "section-vane-port", "name": "Port vane", "position": [-1.2, -0.7, 0.9], "strength": 652, "parts": [] },
-    { "id": "section-vane-starboard", "name": "Starboard vane", "position": [1.2, -0.7, 0.9], "strength": 652, "parts": [] },
-    { "id": "section-keel", "name": "Keel pod", "position": [0, -0.6, 1.8], "strength": 957, "parts": ["drive-keel"] }
+    { "id": "section-vane-dorsal", "name": "Dorsal vane", "position": [0, 1.4, 0.9], "strength": 652, "parts": ["beam-mast"] },
+    { "id": "section-vane-port", "name": "Port vane", "position": [-1.2, -0.7, 0.9], "strength": 652, "parts": ["beam-port"] },
+    { "id": "section-vane-starboard", "name": "Starboard vane", "position": [1.2, -0.7, 0.9], "strength": 652, "parts": ["beam-starboard"] },
+    { "id": "section-keel", "name": "Keel pod", "position": [0, -0.6, 1.8], "strength": 957, "parts": ["drive-keel", "beam-keel"] }
   ]
 }

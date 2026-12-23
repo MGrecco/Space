@@ -113,12 +113,32 @@ public class CombatTests
     }
 
     [Fact]
-    public void Beams_must_recharge()
+    public void Each_beam_must_recharge()
     {
-        var game = Setup.TwoShips(Near).Do(new SetTarget("us", "them"), new OpenFire("us", WeaponType.Beam)).Run(1);
-        Assert.Equal("them", game.Us().Weapons[0].FiringAt);
-        Assert.Null(game.Run(3).Us().Weapons[0].FiringAt);
-        Assert.Equal("them", game.Run(5.5).Us().Weapons[0].FiringAt);
+        var game = Setup.TwoShips(Near).Do(new SetTarget("us", "them"), new OpenFire("us", WeaponType.Beam)).Run(0.5);
+        var beam = game.Us().Weapons[0];
+        Assert.Equal("them", beam.FiringAt);
+        Assert.Null(game.Run(1.5).Us().Weapons[0].FiringAt);
+        game.Until(() => beam.FiringAt == "them", 5);
+    }
+
+    [Theory]
+    [InlineData(0, 0, -8000)]
+    [InlineData(-8000, 0, 0)]
+    [InlineData(8000, 0, 0)]
+    [InlineData(0, 0, 8000)]
+    [InlineData(3000, 8000, 0)]
+    [InlineData(-3000, -8000, 0)]
+    public void Beams_fire_from_several_places_on_any_side_and_far_more_often_than_torpedoes(double x, double y, double z)
+    {
+        var game = Setup.TwoShips(new(x, y, z), theirs: Setup.Oath with { Hull = 1e6 })
+            .Do(new SetTarget("us", "them"), new OpenFire("us", WeaponType.Beam), new OpenFire("us", WeaponType.Torpedo)).Run(30);
+        var shots = game.World.Events.Where(e => e.Kind == EventKind.WeaponFired && e.Ship == "us").Select(e => e.Detail!).ToList();
+        Assert.True(shots.Where(id => id.StartsWith("beam")).Distinct().Count() >= 2, "at least two emitters bear");
+        Assert.True(shots.Count(id => id.StartsWith("beam")) >= 5 * Math.Max(1, shots.Count(id => id.StartsWith("tube"))), string.Join(" ", shots));
+        // They take turns rather than firing all at once.
+        var starts = game.World.Events.Where(e => e.Kind == EventKind.WeaponFired && e.Detail!.StartsWith("beam")).Select(e => e.Tick).ToList();
+        Assert.Equal(starts.Count, starts.Distinct().Count());
     }
 
     [Fact]

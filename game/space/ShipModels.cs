@@ -97,7 +97,7 @@ public static class ShipModels
             Vector3[] edge = [place * new Vector3(0.13f, 0.60f, 0), place * new Vector3(0.99f, 1.74f, 0), place * new Vector3(1.56f, 2.47f, 0)];
             vane.Rod(edge[0], edge[1], 0.022f, 0.022f, 8).Rod(edge[1], edge[2], 0.022f, 0.016f, 8);
             for (var k = 0; k < 3; k++) vane.Rod(place * new Vector3(0.80f + k * 0.17f, 0.86f, 0.05f), place * new Vector3(1.20f + k * 0.10f, 1.60f, 0.05f), 0.008f, 0.008f, 6);
-            vane.Ball(place * new Vector3(1.73f, 2.43f, 0), 0.04f, 12);
+            vane.Paint(dark).Ball(place * new Vector3(1.73f, 2.43f, 0), 0.055f, 16).Paint(light, 2.6f, 0).Ball(place * new Vector3(1.75f, 2.47f, 0), 0.034f, 12);
             yield return vane.Finish($"section-vane-{name}", material);
         }
 
@@ -106,6 +106,7 @@ public static class ShipModels
             .Slab([new(0.7f, -0.30f), new(1.9f, -0.30f), new(1.75f, -0.56f), new(1.0f, -0.56f)], 0.12f, 0.03f, new(new Basis(Vector3.Up, -Mathf.Pi / 2), Vector3.Zero))
             .Paint(pale).Hull(28, false, new(0.25f, 0.03f, 0.03f, -0.66f), new(0.45f, 0.13f, 0.11f, -0.66f), new(0.9f, 0.19f, 0.15f, -0.66f, 2.4f), new(1.7f, 0.19f, 0.15f, -0.65f, 2.4f), new(2.1f, 0.15f, 0.13f, -0.64f))
             .Paint(dark).Hull(24, false, new(2.08f, 0.145f, 0.125f, -0.64f), new(2.14f, 0.175f, 0.155f, -0.64f), new(2.32f, 0.17f, 0.15f, -0.64f), new(2.36f, 0.14f, 0.13f, -0.64f))
+            .Paint(dark).Rod(new(0, -0.78f, 1.9f), new(0, -0.82f, 1.9f), 0.06f, 0.045f, 14).Paint(light, 2.2f, 0).Ball(new(0, -0.825f, 1.9f), 0.03f, 12)
             .Paint("#9fe8ff", 5, 0).Rod(new(0, -0.64f, 2.35f), new(0, -0.64f, 2.375f), 0.11f, 0.095f, 20)
             .Finish("section-keel", material);
     }
@@ -131,6 +132,10 @@ public static class ShipModels
                 foreach (var up in new[] { -1f, 1f })
                     hull.Paint(brass).Box(new(side * 0.24f, up * 0.90f, -0.9f + i * 0.72f), new(0.09f, 0.16f, 0.30f), new Basis(Vector3.Right, up * 0.15f));
         }
+        // Beam emitters on both sides and over the stern, where ship.json has them.
+        foreach (var at in new Vector3[] { new(-0.80f, 0.55f, 0.9f), new(0.80f, 0.55f, 0.9f) })
+            hull.Paint(iron).Ball(at, 0.09f, 16).Paint(ember, 2.6f, 0).Ball(at + new Vector3(Mathf.Sign(at.X) * 0.065f, 0, 0), 0.042f, 12);
+        hull.Paint(iron).Ball(new(0, 0.94f, 3.15f), 0.10f, 16).Paint(ember, 2.6f, 0).Ball(new(0, 0.98f, 3.21f), 0.045f, 12);
         // Keel blade, stern block and drives.
         hull.Paint(gold).Slab([new(-1.6f, -0.85f), new(2.7f, -0.85f), new(2.35f, -1.32f), new(0.2f, -1.42f), new(-0.9f, -1.15f)], 0.15f, 0.05f, new(new Basis(Vector3.Up, -Mathf.Pi / 2), Vector3.Zero))
             .Paint(iron).Box(new(0, 0, 3.15f), new(1.25f, 1.75f, 0.42f), bevel: 0.08f)
@@ -177,6 +182,7 @@ public static class ShipModels
         }
         foreach (var side in new[] { -1f, 1f })
             tower.Paint(brass).Slab([new(0.5f, 0.90f), new(1.9f, 0.90f), new(1.6f, 1.55f), new(1.1f, 1.72f)], 0.05f, 0.015f, new(new Basis(Vector3.Up, -Mathf.Pi / 2) * new Basis(Vector3.Right, side * 0.12f), new(side * 0.45f, 0, 0)));
+        tower.Paint(iron).Ball(new(0, 1.90f, 0.62f), 0.085f, 16).Paint(ember, 2.6f, 0).Ball(new(0, 1.94f, 0.56f), 0.042f, 12);
         tower.Paint(iron).Rod(new(0, 1.85f, 1.35f), new(0, 2.65f, 1.42f), 0.05f, 0.015f, 8);
         foreach (var (y, w) in new[] { (2.1f, 0.30f), (2.3f, 0.22f), (2.48f, 0.13f) }) tower.Paint(brass).Box(new(0, y, 1.385f), new(w * 2, 0.022f, 0.05f));
         tower.Paint(ember, 3, 0).Ball(new(0, 2.67f, 1.42f), 0.035f, 10);

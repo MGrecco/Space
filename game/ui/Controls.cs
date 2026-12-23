@@ -229,7 +229,11 @@ public partial class Lamp : Control
         var bright = !bad || Time.GetTicksMsec() % 1000 < 600;
         if (bad) DrawRect(new(0, 1, Size.X, Size.Y - 2), Ui.Alarm with { A = bright ? 0.28f : 0.12f });
         DrawRect(new(2, 4, 5, Size.Y - 8), bright ? color : color with { A = 0.3f });
-        DrawString(ThemeDB.FallbackFont, new(13, 14), name, fontSize: 12, modulate: Ui.Ink);
+        // The name shrinks if it would run into the state.
+        var room = Size.X - 24 - Ui.Bold.GetStringSize(state, fontSize: 12).X;
+        var type = 12;
+        while (type > 9 && ThemeDB.FallbackFont.GetStringSize(name, fontSize: type).X > room) type--;
+        DrawString(ThemeDB.FallbackFont, new(13, 14), name, HorizontalAlignment.Left, Mathf.Max(room, 20), type, Ui.Ink);
         DrawString(Ui.Bold, new(0, 14), state, HorizontalAlignment.Right, Size.X - 5, 12, color.Lightened(0.15f));
     }
 }

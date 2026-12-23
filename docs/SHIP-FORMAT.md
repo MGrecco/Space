@@ -74,7 +74,7 @@ that lands nearest to it.
 | Field | Used by | Meaning |
 | --- | --- | --- |
 | `id`, `name`, `position`, `strength`, `disabledAt` | all | As for subsystems |
-| `type` | all | `beam` hits at once. `pulse` fires fast, straight shots. `torpedo` is slower, guided and limited in number. |
+| `type` | all | `beam` hits at once; a ship with several fires them in turn. `pulse` fires fast, straight shots. `torpedo` is slower, guided and limited in number. |
 | `forward`, `up` | all | The middle of the firing arc, and which way is up for it |
 | `arc` | all | How far the arc opens from `forward`: `left` and `right` up to 180, `down` and `up` up to 90 |
 | `range` | all | How far it reaches |

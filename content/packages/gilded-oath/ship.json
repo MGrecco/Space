@@ -5,7 +5,7 @@
   "scale": 135,
   "radius": 4.2,
   "mass": 4300000,
-  "hull": 3992,
+  "hull": 5190,
   "power": {
     "output": 120,
     "battery": 3600,
@@ -13,43 +13,63 @@
   },
   "engines": { "maxSpeed": 750, "acceleration": 62, "turnRate": 8.5, "turnAcceleration": 5.5 },
   "shields": {
-    "strength": { "front": 2091, "rear": 1141, "top": 1521, "bottom": 1521, "left": 1710, "right": 1710 },
+    "strength": { "front": 2718, "rear": 1483, "top": 1977, "bottom": 1977, "left": 2223, "right": 2223 },
     "recharge": { "front": 3, "rear": 1.75, "top": 2.25, "bottom": 2.25, "left": 2.5, "right": 2.5 },
     "color": "#e5a55a"
   },
   "sensors": { "range": 120000, "scanRange": 30000, "scanTime": 10 },
   "repair": { "teams": 2, "rate": 5 },
   "subsystems": [
-    { "id": "plant", "name": "Power plant", "kind": "power", "position": [0, 0, 1.0], "strength": 2376, "critical": true },
-    { "id": "drive-port", "name": "Port drive", "kind": "engines", "position": [-0.3, 0, 3.2], "strength": 571 },
-    { "id": "drive-starboard", "name": "Starboard drive", "kind": "engines", "position": [0.3, 0, 3.2], "strength": 571 },
-    { "id": "shield-emitter", "name": "Shield emitter", "kind": "shields", "position": [0, 0.9, 1.4], "strength": 666 },
-    { "id": "sensor-mast", "name": "Sensor mast", "kind": "sensors", "position": [0, 1.4, 1.0], "strength": 428 },
-    { "id": "fire-control", "name": "Fire control", "kind": "weaponControl", "position": [0, 0.4, -1.6], "strength": 571 },
-    { "id": "workshop", "name": "Workshop", "kind": "repair", "position": [0, -0.6, 0.6], "strength": 475 },
-    { "id": "bridge", "name": "Bridge", "kind": "bridge", "position": [0, 1.0, 0.8], "strength": 571 }
+    { "id": "plant", "name": "Power plant", "kind": "power", "position": [0, 0, 1.0], "strength": 3089, "critical": true },
+    { "id": "drive-port", "name": "Port drive", "kind": "engines", "position": [-0.3, 0, 3.2], "strength": 742 },
+    { "id": "drive-starboard", "name": "Starboard drive", "kind": "engines", "position": [0.3, 0, 3.2], "strength": 742 },
+    { "id": "shield-emitter", "name": "Shield emitter", "kind": "shields", "position": [0, 0.9, 1.4], "strength": 866 },
+    { "id": "sensor-mast", "name": "Sensor mast", "kind": "sensors", "position": [0, 1.4, 1.0], "strength": 556 },
+    { "id": "fire-control", "name": "Fire control", "kind": "weaponControl", "position": [0, 0.4, -1.6], "strength": 742 },
+    { "id": "workshop", "name": "Workshop", "kind": "repair", "position": [0, -0.6, 0.6], "strength": 618 },
+    { "id": "bridge", "name": "Bridge", "kind": "bridge", "position": [0, 1.0, 0.8], "strength": 742 }
   ],
   "weapons": [
     {
-      "id": "beam-prow", "name": "Prow beam", "type": "beam", "position": [0, 0, -4.0], "strength": 332,
+      "id": "beam-prow", "name": "Prow lance", "type": "beam", "position": [0, 0, -4.0], "strength": 432,
       "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 60, "right": 60, "down": 45, "up": 45 },
-      "range": 18000, "damage": 160, "duration": 3, "recharge": 8
+      "range": 18000, "damage": 118, "duration": 1.8, "recharge": 5.0
     },
     {
-      "id": "battery-port", "name": "Port battery", "type": "pulse", "position": [-0.75, 0, -2.4], "strength": 332,
+      "id": "battery-port", "name": "Port battery", "type": "pulse", "position": [-0.75, 0, -2.4], "strength": 432,
       "forward": [-0.5, 0, -0.866], "up": [0, 1, 0], "arc": { "left": 70, "right": 40, "down": 40, "up": 40 },
-      "range": 12000, "damage": 57, "speed": 5000, "recharge": 1.5
+      "range": 12000, "damage": 31, "speed": 5000, "recharge": 1.5
     },
     {
-      "id": "battery-starboard", "name": "Starboard battery", "type": "pulse", "position": [0.75, 0, -2.4], "strength": 332,
+      "id": "battery-starboard", "name": "Starboard battery", "type": "pulse", "position": [0.75, 0, -2.4], "strength": 432,
       "forward": [0.5, 0, -0.866], "up": [0, 1, 0], "arc": { "left": 40, "right": 70, "down": 40, "up": 40 },
-      "range": 12000, "damage": 57, "speed": 5000, "recharge": 1.5
+      "range": 12000, "damage": 31, "speed": 5000, "recharge": 1.5
+    },
+    {
+      "id": "beam-tower", "name": "Tower", "type": "beam", "position": [0, 1.95, 0.55], "strength": 390,
+      "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 180, "right": 180, "down": 15, "up": 90 },
+      "range": 16000, "damage": 50, "duration": 1.2, "recharge": 3.4
+    },
+    {
+      "id": "beam-port", "name": "Port side", "type": "beam", "position": [-0.86, 0.55, 0.9], "strength": 390,
+      "forward": [-1, 0, 0], "up": [0, 1, 0], "arc": { "left": 80, "right": 80, "down": 60, "up": 60 },
+      "range": 16000, "damage": 50, "duration": 1.2, "recharge": 3.4
+    },
+    {
+      "id": "beam-starboard", "name": "Starboard side", "type": "beam", "position": [0.86, 0.55, 0.9], "strength": 390,
+      "forward": [1, 0, 0], "up": [0, 1, 0], "arc": { "left": 80, "right": 80, "down": 60, "up": 60 },
+      "range": 16000, "damage": 50, "duration": 1.2, "recharge": 3.4
+    },
+    {
+      "id": "beam-stern", "name": "Stern", "type": "beam", "position": [0, 1.0, 3.2], "strength": 390,
+      "forward": [0, 0, 1], "up": [0, 1, 0], "arc": { "left": 100, "right": 100, "down": 60, "up": 60 },
+      "range": 16000, "damage": 50, "duration": 1.2, "recharge": 3.4
     }
   ],
   "sections": [
     { "id": "section-prow", "name": "Prow", "position": [0, 0, -3.8], "strength": 1392, "parts": ["beam-prow"] },
     { "id": "section-port", "name": "Port bastion", "position": [-1.0, 0, -1.6], "strength": 1218, "parts": ["battery-port"] },
     { "id": "section-starboard", "name": "Starboard bastion", "position": [1.0, 0, -1.6], "strength": 1218, "parts": ["battery-starboard"] },
-    { "id": "section-tower", "name": "Tower", "position": [0, 1.6, 1.0], "strength": 1044, "parts": ["sensor-mast", "bridge"] }
+    { "id": "section-tower", "name": "Tower", "position": [0, 1.6, 1.0], "strength": 1044, "parts": ["sensor-mast", "bridge", "beam-tower"] }
   ]
 }

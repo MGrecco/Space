@@ -23,11 +23,11 @@ public class ShipFileTests
     [InlineData("\"kind\": \"power\"", "\"kind\": \"powr\"", "line 2")]
     [InlineData("\"position\": [0, 0, 0.8]", "\"position\": [0, 0]", "expected three numbers")]
     [InlineData("\"id\": \"tube-bow\"", "\"id\": \"plant\"", "the id \"plant\" is used 2 times")]
-    [InlineData("\"duration\": 3, ", "", "weapons[0] \"beam-dorsal\".duration: must be more than 0")]
+    [InlineData("\"duration\": 1.2, ", "", "weapons[0] \"beam-dorsal\".duration: must be more than 0")]
     [InlineData("\"kind\": \"sensors\"", "\"kind\": \"bridge\"", "needs at least one of kind \"sensors\"")]
-    [InlineData("\"parts\": [\"drive-keel\"]", "\"parts\": [\"plant\"]", "is critical, so it cannot be in a section")]
-    [InlineData("\"parts\": [\"drive-keel\"]", "\"parts\": [\"rudder\"]", "there is no subsystem or weapon \"rudder\"")]
-    [InlineData("\"up\": 80", "\"up\": 95", "down and up must be from 0 to 90")]
+    [InlineData("\"parts\": [\"drive-keel\", \"beam-keel\"]", "\"parts\": [\"plant\"]", "is critical, so it cannot be in a section")]
+    [InlineData("\"parts\": [\"drive-keel\", \"beam-keel\"]", "\"parts\": [\"rudder\"]", "there is no subsystem or weapon \"rudder\"")]
+    [InlineData("\"up\": 90", "\"up\": 95", "down and up must be from 0 to 90")]
     public void Mistakes_are_explained(string from, string to, string problem)
     {
         var at = Text.IndexOf(from, StringComparison.Ordinal);
@@ -39,7 +39,7 @@ public class ShipFileTests
     [Fact]
     public void All_problems_are_reported_together()
     {
-        var error = Assert.Throws<ContentException>(() => ShipFile.Read(Text.Replace("\"scale\": 120", "\"scale\": -1").Replace("\"hull\": 2852", "\"hull\": 0")));
+        var error = Assert.Throws<ContentException>(() => ShipFile.Read(Text.Replace("\"scale\": 120", "\"scale\": -1").Replace("\"hull\": 3708", "\"hull\": 0")));
         Assert.Equal(2, error.Problems.Count);
     }
 }

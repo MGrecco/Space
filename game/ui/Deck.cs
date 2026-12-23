@@ -121,13 +121,14 @@ public partial class Deck : Control
         updates.Add(() => salvo.Show(false, Us.Weapons.Any(w => w.Spec.Type == WeaponType.Torpedo && World.StateOf(Us, w) == WeaponState.Ready)));
         top.AddChild(salvo);
 
-        var lamps = Ui.Column(2);
-        foreach (var weapon in Us.Weapons)
+        // Two to a row: emitters first, then tubes.
+        var lamps = Ui.Grid(2, Us.Weapons.OrderBy(w => w.Spec.Type).Select(weapon =>
         {
             var lamp = new Lamp(weapon.Name);
             updates.Add(() => lamp.Show(Describe(weapon), Shade(World.StateOf(Us, weapon))));
-            lamps.AddChild(lamp);
-        }
+            return (Control)lamp;
+        }));
+        lamps.AddThemeConstantOverride("v_separation", 2);
 
         // Aiming at a kind of part picks the first one that still works.
         var aim = Ui.Row(5);
@@ -155,22 +156,21 @@ public partial class Deck : Control
     /// <summary>What a weapon is doing, or what is stopping it.</summary>
     private string Describe(Weapon weapon)
     {
-        var load = weapon.Spec.Type == WeaponType.Torpedo ? $"{weapon.Ready} loaded, {weapon.Aboard} left" : "";
+        var load = weapon.Spec.Type == WeaponType.Torpedo ? $"{weapon.Ready} of {weapon.Ready + weapon.Aboard} ready" : "";
         return World.StateOf(Us, weapon) switch
         {
             WeaponState.Ready => load == "" ? "ready" : load,
             WeaponState.Firing => "FIRING",
-            WeaponState.Charging => load == "" ? $"charging {weapon.Charge * 100:0}%" : $"loading {weapon.Charge * 100:0}%, {weapon.Aboard} left",
-            WeaponState.OutOfRange => "out of range",
-            WeaponState.OutOfArc => "cannot turn that far",
+            WeaponState.Charging => load == "" ? $"{weapon.Charge * 100:0}%" : $"{weapon.Aboard} left",
+            WeaponState.OutOfRange => "too far",
+            WeaponState.OutOfArc => "no angle",
             WeaponState.Blocked => "blocked",
-            WeaponState.NoTarget => "no target",
-            WeaponState.NoFireControl => "FIRE CONTROL OUT",
+            WeaponState.NoTarget => "–",
+            WeaponState.NoFireControl => "NO CONTROL",
             WeaponState.NoPower => "NO POWER",
             WeaponState.Empty => "NONE LEFT",
             WeaponState.Gone => "LOST",
-            WeaponState.Disabled => $"DAMAGED {Mending(weapon)}",
-            _ => $"DESTROYED {Mending(weapon)}",
+            _ => $"OUT · {weapon.Condition / (weapon.Strength * weapon.DisabledAt) * 100:0}%",
         };
     }
 
@@ -181,7 +181,7 @@ public partial class Deck : Control
     {
         WeaponState.Ready or WeaponState.Firing => Ui.Current,
         WeaponState.NoFireControl or WeaponState.NoPower or WeaponState.Empty or WeaponState.Disabled or WeaponState.Destroyed or WeaponState.Gone => Ui.Alarm,
-        WeaponState.NoTarget => Ui.Dim,
+        WeaponState.NoTarget or WeaponState.OutOfArc => Ui.Dim,
         _ => Ui.Twilight,
     };
 

@@ -245,6 +245,7 @@ public sealed class Ship : ISpaceObject
     public IReadOnlyList<string> RepairsFirst => repairsFirst;
 
     // Tactical, sensors and communications
+    internal int LastBeam = -1000;
     public string? Target { get; internal set; }
     public string? TargetPart { get; internal set; }
     public IReadOnlySet<WeaponType> Firing => firing;

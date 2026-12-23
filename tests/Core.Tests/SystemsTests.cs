@@ -83,7 +83,7 @@ public class SystemsTests
         Assert.Equal(WeaponState.Ready, State());
         game.Do(new OpenFire("us", WeaponType.Beam)).Run(1);
         Assert.Equal(WeaponState.Firing, State());
-        game.Run(4);
+        game.Run(0.5);
         Assert.Equal(WeaponState.Charging, State());
         us.Part("fire-control").Condition = 0;
         Assert.Equal(WeaponState.NoFireControl, State());

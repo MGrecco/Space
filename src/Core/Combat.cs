@@ -45,17 +45,25 @@ public static class Combat
     // A target can also be a moon or wreck, which weapons ignore.
     private static string? KeepBody(World w, Ship ship) => w.bodies.Exists(b => b.Id == ship.Target) ? ship.Target : null;
 
+    /// <summary>Emitters take turns, this many steps apart, so that a ship with
+    /// several keeps up a steady fire.</summary>
+    private const int BetweenBeams = 7;
+
     /// <summary>A beam waits for a full charge, then fires until it is spent or
     /// the target leaves its arc. Damage fades to half at the end of its range.</summary>
     private static void RunBeam(World w, Ship ship, Weapon weapon, Ship? target, bool wasFiring, double effect)
     {
         var spec = weapon.Spec;
-        if (target is null || !(wasFiring ? weapon.Charge > 0 : weapon.Charge >= 1))
+        if (target is null || !(wasFiring ? weapon.Charge > 0 : weapon.Charge >= 1 && w.Time - ship.LastBeam >= BetweenBeams))
         {
             weapon.Charge = Math.Min(1, weapon.Charge + World.Step * effect / spec.Recharge);
             return;
         }
-        if (!wasFiring) Fired(w, ship, weapon, target);
+        if (!wasFiring)
+        {
+            ship.LastBeam = w.Time;
+            Fired(w, ship, weapon, target);
+        }
         weapon.FiringAt = target.Id;
         weapon.Charge = Math.Max(0, weapon.Charge - World.Step / spec.Duration);
         var muzzle = Muzzle(ship, weapon);
