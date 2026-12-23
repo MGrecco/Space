@@ -21,6 +21,9 @@ namespace FirstLight.Core;
 [JsonDerivedType(typeof(TakeCommand), "takeCommand")]
 [JsonDerivedType(typeof(OrderCrew), "orderCrew")]
 [JsonDerivedType(typeof(AnswerHold), "answerHold")]
+[JsonDerivedType(typeof(Continue), "continue")]
+[JsonDerivedType(typeof(Say), "say")]
+[JsonDerivedType(typeof(Ask), "ask")]
 [JsonDerivedType(typeof(Tick), "tick")]
 [JsonDerivedType(typeof(SetCourse), "setCourse")]
 [JsonDerivedType(typeof(SetManeuver), "setManeuver")]
@@ -130,6 +133,15 @@ public sealed record OrderCrew(string Ship, string Topic) : IShipCommand;
 
 /// <summary>Answers an officer who has stopped an attack: stand down, or go ahead.</summary>
 public sealed record AnswerHold(string Ship, bool GoAhead) : IShipCommand;
+
+/// <summary>Moves a conversation on to the next line.</summary>
+public sealed record Continue(string Ship) : IShipCommand;
+
+/// <summary>Says one of the things that can be said in the open conversation.</summary>
+public sealed record Say(string Ship, string Reply) : IShipCommand;
+
+/// <summary>Asks an officer for advice.</summary>
+public sealed record Ask(string Ship, string Who) : IShipCommand;
 
 /// <summary>Gives up. Only a ship with no way left to defend itself can. It
 /// stops, lowers its shields and takes no more orders.</summary>

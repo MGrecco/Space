@@ -6,7 +6,7 @@
   "summary": "A Throne ship lies dead above the moon with her power plant failing. Her captain would rather die than ask.",
   "player": "meridian",
   "briefing": [
-    { "who": "Calder", "text": "The Patient Hand. Engines gone, shields gone, and her plant is running away. She'll go up in about five minutes." },
+    { "who": "Calder", "text": "The Patient Hand. Engines gone, shields gone, and her plant is running away. She'll go up in about eight minutes." },
     { "who": "Oduya", "text": "There's old ordnance in that wreck beside her. If she blows there, it all does. Get her twelve kilometers clear and her crew can vent the plant safely." },
     { "who": "Vance", "text": "It is a Throne ship. They have to let us. Talk to the captain first, or our tractor beam is an attack." }
   ],
@@ -30,36 +30,66 @@
     { "id": "leave", "text": "Persuade the captain of the Patient Hand to accept a tow" },
     { "id": "tow", "text": "Tow her twelve kilometers from the wreck", "hidden": true }
   ],
-  "topics": [
-    { "id": "offer-tow", "to": "hand", "tone": "offer", "words": "Offer a tow", "again": true, "when": { "not": { "fired": "agreed" } } }
+  "conversations": [
+    {
+      "id": "marrek", "with": "hand",
+      "parts": [
+        { "id": "open", "to": "hub", "lines": [
+          { "who": "Marrek", "text": "Concord ship. I am Ysolde Marrek, and this is the Patient Hand. You find us at a disadvantage.", "when": { "not": { "said": "m-crew" } } },
+          { "who": "Marrek", "text": "You are still here, Captain. So are we. For now.", "when": { "said": "m-crew" } }
+        ] },
+        { "id": "hub", "lines": [], "patience": 60, "silence": "m-bye", "replies": [
+          { "id": "m-crew", "tone": "question", "to": "crew", "words": "How many are you?" },
+          { "id": "m-tow", "tone": "offer", "to": "pride", "words": "We can tow you clear. You have minutes." },
+          { "id": "m-order", "tone": "demand", "to": "ordered", "words": "You're taking our tow. That's not a request." },
+          { "id": "m-owe", "tone": "courtesy", "to": "yes", "words": "Two hundred and ninety people don't owe me anything. Neither do you.", "when": { "all": [ { "said": "m-crew" }, { "said": "m-tow" } ] }, "do": [ { "set": { "agreed": 1 } } ] },
+          { "id": "m-same", "tone": "courtesy", "to": "yes", "words": "If it were my ship, I'd hope you would ask me twice. I'm asking twice.", "when": { "said": "m-tow", "not": { "said": "m-order" } }, "do": [ { "set": { "agreed": 1 } } ] },
+          { "id": "m-log", "tone": "offer", "to": "grudging", "words": "Then write that we forced you. I'll sign it.", "when": { "any": [ { "said": "m-order" }, { "said": "m-tow" } ] }, "do": [ { "set": { "agreed": 1, "forced": 1 } } ] },
+          { "id": "m-bye", "again": true, "words": "Stand by, Captain Marrek." }
+        ] },
+        { "id": "crew", "to": "hub", "lines": [ { "who": "Marrek", "text": "Two hundred and ninety, and a plant I cannot shut down. You are the first to ask that before asking what we carry." } ] },
+        { "id": "pride", "to": "hub", "lines": [ { "who": "Marrek", "text": "The Throne does not take charity from strangers. I have watched officers broken for less than a tow." } ] },
+        { "id": "ordered", "to": "hub", "lines": [ { "who": "Marrek", "text": "Then fire on us, and have it done. I have nothing left to be ordered with." } ] },
+        { "id": "yes", "lines": [ { "who": "Marrek", "text": "... My pride is not worth their lives. Take us in tow, Captain. Quickly." } ] },
+        { "id": "grudging", "lines": [ { "who": "Marrek", "text": "Forced. Yes. That, they will forgive me for. Take us in tow." } ] }
+      ]
+    }
   ],
+  "counsel": [
+    { "who": "Desmet", "when": { "talking": "marrek" }, "text": "She's not refusing help. She's refusing to be seen taking it." },
+    { "who": "Vance", "when": { "talking": "marrek" }, "text": "Give her a way to say yes that she can put in a log." },
+    { "who": "Vance", "when": { "fired": "agreed" }, "text": "INTERCEPT her, get within tractor range, TRACTOR on, then steer away from the wreck." },
+    { "who": "Oduya", "when": { "fired": "agreed" }, "text": "Pull gently and keep pulling. If the beam breaks, go back for her." },
+    { "who": "Oduya", "text": "I can't fix that plant from here, and neither can she. Distance is the only cure." },
+    { "who": "Calder", "text": "Do not put the tractor on her before she agrees. To her guns, that's an attack." }
+  ],
+  "variables": { "agreed": 0, "forced": 0 },
   "triggers": [
     { "id": "start", "when": {}, "do": [
-      { "after": 3, "say": { "who": "Desmet", "text": "She's not calling for help. Greet her, ask how they are. Then offer the tow." } }
+      { "after": 3, "say": { "who": "Desmet", "text": "She's not calling for help, Captain. She won't. Target her and open HAIL, and I'll put you through." } }
     ] },
-    { "id": "greeted", "when": { "hailed": { "to": "hand", "tone": "courtesy" } }, "do": [ { "after": 2, "say": { "who": "Marrek", "text": "A Concord ship. You find us at a disadvantage, Captain." } } ] },
-    { "id": "asked", "when": { "hailed": { "to": "hand", "tone": "question" } }, "do": [ { "after": 2, "say": { "who": "Marrek", "text": "Two hundred and ninety souls, and a plant I cannot shut down. Since you ask." } } ] },
-    { "id": "agreed", "when": { "said": "offer-tow", "stance": { "of": "hand", "trust": { "atLeast": 40 } } }, "do": [
+    { "id": "speak", "every": 1, "when": { "hailed": { "to": "hand" }, "quiet": true, "not": { "fired": "agreed" } }, "do": [ { "talk": "marrek" } ] },
+    { "id": "agreed", "when": { "variables": { "agreed": { "is": 1 } } }, "do": [
       { "objectives": { "leave": "done", "tow": "open" } },
       { "tow": { "ship": "hand", "by": "player" } },
-      { "after": 2, "say": { "who": "Marrek", "text": "My pride is not worth their lives. Take us in tow, Captain. Quickly." } },
-      { "after": 6, "say": { "who": "Vance", "text": "Intercept her, put the tractor beam on, then steer away from the wreck. Gently, or we'll lose her." } }
+      { "say": { "who": "Vance", "text": "Intercept her, put the tractor beam on, then steer away from the wreck. Gently, or we'll lose her." } }
     ] },
-    { "id": "not-yet", "every": 4, "when": { "said": "offer-tow", "not": { "fired": "agreed" } }, "do": [ { "after": 2, "say": { "who": "Marrek", "text": "The Throne does not take charity from strangers." } } ] },
-    { "id": "one-minute", "when": { "after": 300 }, "do": [ { "say": { "who": "Oduya", "text": "One minute, Captain. After that I'd want to be somewhere else.", "alarm": true } } ] },
+    { "id": "one-minute", "when": { "after": 420 }, "do": [ { "say": { "who": "Oduya", "text": "One minute, Captain. After that I'd want to be somewhere else.", "alarm": true } } ] },
     { "id": "clear", "when": { "distance": { "from": "hand", "to": "wreck", "over": 12000 }, "fired": "agreed" }, "do": [
       { "objectives": { "tow": "done" } },
       { "say": { "who": "Marrek", "text": "We are venting. ... It is done. We will remember the name of your ship, Captain." } },
       { "after": 7, "end": "clear" }
     ] },
-    { "id": "too-late", "when": { "after": 360, "not": { "fired": "clear" } }, "do": [ { "objectives": { "tow": "failed", "leave": "failed" } }, { "end": "too-late" } ] },
+    { "id": "too-late", "when": { "after": 480, "not": { "fired": "clear" } }, "do": [ { "objectives": { "tow": "failed", "leave": "failed" } }, { "end": "too-late" } ] },
     { "id": "attacked", "when": { "attacked": { "ship": "hand", "by": "player" }, "not": { "fired": "clear" } }, "do": [ { "say": { "who": "Marrek", "text": "You would fire on us now?", "alarm": true } }, { "after": 5, "end": "shame" } ] },
     { "id": "lost", "when": { "ship": { "id": "player", "destroyed": true } }, "do": [ { "after": 5, "end": "too-late" } ] }
   ],
   "endings": [
     { "id": "clear", "title": "A Debt of Honor", "lines": [
-      { "about": "The Patient Hand", "text": "All two hundred and ninety come home. In the Outer Marches they tell it quietly, and they tell it often." },
-      { "about": "The Throne", "text": "Says nothing officially. Auric debts are paid." }
+      { "about": "The Patient Hand", "text": "All two hundred and ninety come home. In the Outer Marches they tell it quietly, and they tell it often.", "when": { "variables": { "forced": { "is": 0 } } } },
+      { "about": "The Patient Hand", "text": "All two hundred and ninety come home. The log says a Concord ship took them by force. The crew knows better, and Marrek keeps her command.", "when": { "variables": { "forced": { "is": 1 } } } },
+      { "about": "The Throne", "text": "Says nothing officially. Auric debts are paid.", "when": { "variables": { "forced": { "is": 0 } } } },
+      { "about": "The Throne", "text": "Files a protest against you, by name. You signed for it.", "when": { "variables": { "forced": { "is": 1 } } } }
     ] },
     { "id": "too-late", "title": "Two Suns over Orr", "lines": [
       { "about": "The Patient Hand", "text": "The plant went before she was clear, and the wreck went with it." },

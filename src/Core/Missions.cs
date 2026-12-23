@@ -23,6 +23,10 @@ public static class Missions
         w.FindShip(ship)?.stances.TryGetValue(w.Player ?? "", out var stance) != true ? Escalation.Talk
         : stance!.seen.Keys.Select(g => Steps.GetValueOrDefault(g)).DefaultIfEmpty().Max();
 
+    /// <summary>Seconds a line stays, for an unhurried reader who also has a ship to
+    /// look after.</summary>
+    public static double ReadingTime(string text) => 2.5 + text.Length * 0.065;
+
     // ---- Setting up ----
 
     internal static string? Start(World w, StartMission c)
@@ -37,13 +41,20 @@ public static class Missions
             state.standingOrders[o.Id] = c.StandingOrders is not null && c.StandingOrders.TryGetValue(o.Id, out var chosen) && o.Options.Any(x => x.Id == chosen) ? chosen : o.Options[0].Id;
         foreach (var o in m.Objectives ?? []) state.objectives[o.Id] = o.Hidden ? ObjectiveState.Hidden : ObjectiveState.Open;
         foreach (var f in m.Factions) w.factions[f.Id] = f;
-        foreach (var b in m.Bodies ?? []) w.bodies.Add(new Body(b.Id, b.Name, Place(w, b.Near, b.Position), b.Radius, b.Findings));
+        foreach (var b in m.Bodies ?? []) if (!b.Later) Bring(w, b);
         foreach (var s in m.Ships) if (!s.Later) Bring(w, s);
         w.Player = m.Player;
         return null;
     }
 
     private static Vec3 Place(World w, string? near, Vec3 position) => near is null ? position : position + (w.Find(near)?.Position ?? Vec3.Zero);
+
+    private static void Bring(World w, BodyPlace b)
+    {
+        if (w.bodies.Exists(x => x.Id == b.Id)) return;
+        w.bodies.Add(new Body(b.Id, b.Name, Place(w, b.Near, b.Position), b.Radius, b.Findings, b.ScanWithin));
+        w.Report(EventKind.BodyFound, b.Id);
+    }
 
     private static void Bring(World w, ShipPlace p)
     {
@@ -72,7 +83,8 @@ public static class Missions
             m.waiting.RemoveAt(i--);
             Do(w, m, action);
         }
-        if (w.Time % Interval != 0) return;
+        Speak(w, m);
+        if (m.Ending is not null || w.Time % Interval != 0) return;
         foreach (var trigger in m.Mission.Triggers)
         {
             if (m.Ending is not null) return;
@@ -83,7 +95,85 @@ public static class Missions
             Begin(w, m, trigger.Do);
         }
         if (m.Hold is { } id && m.Mission.Holds!.First(h => h.Id == id).When is { } still && !Holds(w, m, still)) (m.Hold, m.HeldBack) = (null, null);
+        Converse(w, m);
         OfferTopics(w, m);
+    }
+
+    private static void Speak(World w, MissionState m)
+    {
+        if (m.Speaking is not null && w.Time < m.SpeakingUntil) return;
+        m.Speaking = null;
+        if (m.toSay.Count == 0) return;
+        var line = m.Speaking = m.toSay[0];
+        m.toSay.RemoveAt(0);
+        m.SpeakingUntil = w.Time + (int)(ReadingTime(line.Text) * World.TicksPerSecond);
+        w.Report(EventKind.Said, "", line.Who, line.Text, line.Alarm ? 1 : 0);
+    }
+
+    /// <summary>The player has read the line and wants the next.</summary>
+    internal static string? Continue(World w)
+    {
+        if (w.Mission is { Speaking: not null } m) m.SpeakingUntil = w.Time;
+        return null;
+    }
+
+    // ---- Conversations ----
+
+    private static Conversation Open(MissionState m) => m.Mission.Conversations!.First(c => c.Id == m.Conversation);
+
+    /// <summary>Moves to a part of a conversation, or with none, ends it.</summary>
+    private static void GoTo(World w, MissionState m, string? conversation, string? part)
+    {
+        m.replies.Clear();
+        (m.Conversation, m.Part, m.PatienceUntil) = part is null ? (null, null, null) : (conversation, part, (int?)null);
+        if (part is null) return;
+        foreach (var line in Open(m).Parts.First(p => p.Id == part).Lines)
+            if (line.When is null || Holds(w, m, line.When)) m.toSay.Add(new(line.Who, line.Text, line.Alarm));
+    }
+
+    /// <summary>Once the others have spoken, finds what the player can say.</summary>
+    private static void Converse(World w, MissionState m)
+    {
+        if (m.Conversation is null) return;
+        var open = Open(m);
+        if (open.With is { } with && w.FindShip(Id(w, with)) is not { Destroyed: false } || w.FindShip(w.Player) is not { Destroyed: false }) { GoTo(w, m, null, null); return; }
+        m.replies.Clear();
+        if (m.SomeoneSpeaks) { m.PatienceUntil = null; return; } // no one is waiting for the captain yet
+        var part = open.Parts.First(p => p.Id == m.Part);
+        foreach (var c in part.Replies ?? [])
+            if ((c.Again || !WasSaid(w, c.Id, -1)) && (c.When is null || Holds(w, m, c.When))) m.replies.Add(c);
+        if (m.replies.Count == 0) { GoTo(w, m, m.Conversation, part.To); return; }
+        if (part.Patience is not { } patience) return;
+        m.PatienceUntil ??= w.Time + (int)(patience * World.TicksPerSecond);
+        if (w.Time >= m.PatienceUntil) Take(w, m, part.Replies!.First(c => c.Id == part.Silence));
+    }
+
+    internal static string? Say(World w, Ship ship, string reply)
+    {
+        if (w.Mission is not { Ending: null } m || ship.Id != w.Player || m.replies.Find(c => c.Id == reply) is not { } choice) return "that cannot be said now";
+        Take(w, m, choice);
+        return null;
+    }
+
+    private static void Take(World w, MissionState m, Choice choice)
+    {
+        var (id, with) = (m.Conversation, Open(m).With);
+        w.Report(EventKind.Replied, w.Player!, with, choice.Id);
+        if (choice.Tone is { } tone && w.FindShip(Id(w, with)) is { } other) Comms.React(w, other, w.FindShip(w.Player)!, tone);
+        GoTo(w, m, null, null);
+        Begin(w, m, choice.Do);
+        // What was just said may have ended the mission.
+        if (m.Ending is null) GoTo(w, m, id, choice.To);
+    }
+
+    /// <summary>Asks an officer what they think.</summary>
+    internal static string? Ask(World w, Ship ship, string who)
+    {
+        if (w.Mission is not { Ending: null } m || ship.Id != w.Player || !m.advisers.Contains(who)) return $"{who} has nothing to add";
+        if (m.SomeoneSpeaks) return "someone is still speaking";
+        m.toSay.Add(new(who, m.Mission.Counsel!.First(c => c.Who == who && (c.When is null || Holds(w, m, c.When))).Text));
+        m.replies.Clear();
+        return null;
     }
 
     /// <summary>Does actions in order; those that wait are put aside.</summary>
@@ -97,14 +187,22 @@ public static class Missions
     private static void OfferTopics(World w, MissionState m)
     {
         w.topics.Clear();
+        m.advisers.Clear();
         if (m.Ending is not null) return;
+        foreach (var c in m.Mission.Counsel ?? [])
+            if (!m.advisers.Contains(c.Who) && (c.When is null || Holds(w, m, c.When))) m.advisers.Add(c.Who);
         foreach (var t in m.Mission.Topics ?? [])
             if ((t.Again || !WasSaid(w, t.Id, -1)) && (t.When is null || Holds(w, m, t.When))) w.topics.Add(new(t.Id, t.To ?? "", t.Words, t.Tone));
     }
 
     private static void Do(World w, MissionState m, MissionAction a)
     {
-        if (a.Say is { } line) w.Report(EventKind.Said, "", line.Who, line.Text, line.Alarm ? 1 : 0);
+        // Urgent news goes before the rest, but no one is cut off.
+        if (a.Say is { } line)
+        {
+            m.toSay.Insert(line.Alarm ? m.toSay.TakeWhile(x => x.Alarm).Count() : m.toSay.Count, line);
+            m.replies.Clear(); // until they have finished
+        }
         if (a.Report is { } report)
         {
             m.reports.Add(report);
@@ -118,13 +216,28 @@ public static class Missions
         }
         foreach (var (name, value) in a.Set ?? new Dictionary<string, double>()) m.variables[name] = value;
         foreach (var (name, value) in a.Add ?? new Dictionary<string, double>()) m.variables[name] += value;
-        if (a.Spawn is { } later) Bring(w, m.Mission.Ships.First(s => s.Id == later));
+        if (a.Spawn is { } later)
+        {
+            if (m.Mission.Bodies?.FirstOrDefault(b => b.Id == later) is { } body) Bring(w, body);
+            else Bring(w, m.Mission.Ships.First(s => s.Id == later));
+        }
         if (a.Stance is { } change && Ready(change.Of) is { } captain && w.Player is { } player) Comms.StanceOf(w, captain, player).Move(change);
         // The rest is an order like any other, so a ship that cannot obey does not.
         if (a.Order is { } o && Ready(o.Ship) is { } ordered) Reducer.Apply(w, new SetOrder(ordered.Id, new Order(o.Kind, Id(w, o.Target), o.Distance, o.Tone)));
         if (a.Shields is { } s && Ready(s.Ship) is { } shielded) Reducer.Apply(w, new SetShields(shielded.Id, s.Raised));
         if (a.Tow is { } t && Ready(t.Ship) is { } towed) Reducer.Apply(w, new AcceptTow(towed.Id, Id(w, t.By)));
-        if (a.End is { } end) Finish(w, m, end);
+        if (a.Talk is { } talk)
+        {
+            // One conversation at a time.
+            if (m.Conversation is not null) m.waiting.Add((w.Time + World.TicksPerSecond, a));
+            else GoTo(w, m, talk, m.Mission.Conversations!.First(c => c.Id == talk).Parts[0].Id);
+        }
+        if (a.End is { } end)
+        {
+            // Whoever is speaking finishes first.
+            if (m.SomeoneSpeaks) m.waiting.Add((w.Time + 1, a));
+            else Finish(w, m, end);
+        }
 
         Ship? Ready(string id) => w.FindShip(Id(w, id)) is { Destroyed: false, Surrendered: false } ship ? ship : null;
     }
@@ -134,6 +247,8 @@ public static class Missions
         var ending = m.Mission.Endings.First(e => e.Id == id);
         m.Outcome = [.. ending.Lines.Where(l => l.When is null || Holds(w, m, l.When)).Select(l => new Line(l.About, l.Text))];
         (m.Ending, m.Hold, m.HeldBack) = (id, null, null);
+        GoTo(w, m, null, null);
+        m.advisers.Clear();
         m.waiting.Clear();
         w.topics.Clear();
         w.Report(EventKind.MissionEnded, "", id, ending.Title);
@@ -191,6 +306,8 @@ public static class Missions
         if (c.All is { } all && !all.All(x => Holds(w, m, x, from))) return false;
         if (c.Any is { } any && !any.Any(x => Holds(w, m, x, from))) return false;
         if (c.Not is { } not && Holds(w, m, not, from)) return false;
+        if (c.Quiet is { } quiet && quiet == m.Talking) return false;
+        if (c.Talking is { } talking && talking != m.Conversation && talking != $"{m.Conversation}.{m.Part}") return false;
         if (c.After is { } seconds && w.Seconds < seconds) return false;
         if (c.Fired is { } earlier && !m.fired.ContainsKey(earlier)) return false;
         if (c.Since is { } since && (!m.fired.TryGetValue(since.Trigger, out var at) || w.Time - at < since.Seconds * World.TicksPerSecond)) return false;
@@ -211,6 +328,7 @@ public static class Missions
         if (c.Ship is { } s && !Fits(w, s)) return false;
         if (c.Part is { } p && w.FindShip(Id(w, p.Ship))?.Parts.FirstOrDefault(x => x.Id == p.Id)?.Works != p.Works) return false;
         if (c.Power is { } q && (w.FindShip(Id(w, q.Ship)) is not { } powered || !new Limits(null, q.AtLeast, q.AtMost).Allow(powered.power[q.System]))) return false;
+        if (c.Speed is { } pace && (w.FindShip(Id(w, pace.Ship)) is not { } moving || !new Limits(null, pace.AtLeast, pace.AtMost).Allow(moving.Velocity.Length))) return false;
         if (c.Stance is { } view)
         {
             if (w.FindShip(view.Of) is not { } captain) return false;
@@ -234,7 +352,7 @@ public static class Missions
     }
 
     private static bool WasSaid(World w, string topic, int from) =>
-        Happened(w, from, e => e.Kind is EventKind.Hailed or EventKind.CrewOrdered && e.Detail == topic);
+        Happened(w, from, e => e.Kind is EventKind.Hailed or EventKind.CrewOrdered or EventKind.Replied && e.Detail == topic);
 
     private static bool Happened(World w, int from, Predicate<SimEvent> what)
     {

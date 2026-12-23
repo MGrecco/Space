@@ -69,14 +69,15 @@ public partial class Tour : Node
         // These start on the opening screen.
         ["mission"] =
         [
-            "see:missions", "press:BROKEN.JSON HAS MISTAKES", "see:mistakes", "press:THE LONG TOW", "see:tow-briefing", "press:FIRST LIGHT", "press:RAISE SHIELDS FIRST", "see:briefing", "press:HAIL FIRST", "press:BEGIN", "real:0.5", "run:12", "target:wreck", "press:SCAN", "run:9", "until:trigger scanned",
-            "until:trigger greeting", "real:0.4", "see:greeting", "target:oath", "press:HAIL", "press:GREET", "run:4", "see:courtesy", "press:MISSION", "until:trigger light", "press:DESMET: LISTEN TO THE LIGHT FROM ITHREN", "set:SENS=125",
-            "press:HAIL", "press:OFFER TERMS", "run:4", "until:trigger terms", "run:5", "see:terms", "press:MISSION", "see:mission", "press:BEAMS", "run:1", "see:hold", "press:RESPECT THE HOLD", "run:1",
-            "press:HAIL", "press:LEAVE NOW, AND HAVE OUR SCANS LATER", "until:mission over", "real:0.5", "see:ending", "press:PLAY AGAIN", "real:0.5", "check:restarted", "press:MISSIONS", "real:0.5", "press:PRACTICE RANGE", "press:BEGIN", "real:0.5", "press:PRACTICE",
+            "see:missions", "press:BROKEN.JSON HAS MISTAKES", "see:mistakes", "press:THE LONG TOW", "see:tow-briefing", "press:FIRST LIGHT", "press:RAISE SHIELDS FIRST", "see:briefing", "press:HAIL FIRST", "press:BEGIN", "real:0.5",
+            "run:3", "real:0.4", "see:speech", "reply:a-ask", "real:0.4", "until:replies", "real:0.4", "see:approach", "press:ILSK", "run:1", "real:0.4", "see:counsel", "reply:a-fast", "target:wreck", "press:INTERCEPT", "until:near wreck", "press:SCAN", "until:trigger found-wreck", "press:MISSION", "order:sweep",
+            "until:trigger swept", "target:recorder", "press:INTERCEPT", "until:near recorder", "real:0.4", "see:recorder", "press:SCAN", "order:entries", "until:trigger read-recorder", "reply:f-welcome", "until:replies", "real:0.4", "see:hask", "reply:f-knew", "reply:f-discreet",
+            "until:trigger light", "order:listen", "until:trigger at-the-wreck", "target:oath", "press:HAIL", "until:quiet", "press:SPEAK WITH HASK", "until:replies", "real:0.4", "see:channel", "reply:h-show", "until:replies", "press:BEAMS", "run:1", "see:hold", "press:RESPECT THE HOLD",
+            "reply:h-terms", "until:replies", "real:0.4", "see:terms", "reply:seal", "until:mission over", "real:0.5", "see:ending", "press:PLAY AGAIN", "real:0.5", "check:restarted", "press:MISSIONS", "real:0.5", "press:PRACTICE RANGE", "press:BEGIN", "real:0.5", "press:PRACTICE",
         ],
         ["mission-fight"] =
         [
-            "press:FIRST LIGHT", "press:BEGIN", "real:0.5", "until:trigger at-the-wreck", "target:oath", "press:SHIELDS", "press:SKIRMISH", "press:BEAMS", "run:1", "press:OVERRIDE IT. FIRE.", "press:TORPEDOES", "until:fight", "real:0.5", "see:fight", "until:mission over", "real:0.5", "see:ending", "press:STAY HERE",
+            "press:FIRST LIGHT", "press:BEGIN", "real:0.5", "reply:a-hold", "reply:f-law", "reply:f-stand", "until:trigger met", "target:oath", "press:SHIELDS", "press:SKIRMISH", "press:BEAMS", "run:1", "press:OVERRIDE IT. FIRE.", "press:TORPEDOES", "until:trigger fight", "run:40", "real:0.5", "see:fight", "until:mission over", "real:0.5", "see:ending", "press:STAY HERE",
         ],
         ["engines"] =
         [
@@ -145,6 +146,16 @@ public partial class Tour : Node
                 switch (verb)
                 {
                     case "press": await Press(what); break;
+                    case "reply": // waits for the chance, then presses the reply's own tile
+                        if (!Run(1200, () => World.Mission!.Replies.Any(r => r.Id == what))) throw new InvalidOperationException($"it could never be said. {State()}");
+                        await Seconds(0.3);
+                        await Press(World.Mission!.Replies.First(r => r.Id == what).Words);
+                        break;
+                    case "order":
+                        if (!Run(1200, () => !World.Mission!.Talking && World.Topics.Any(t => t.Id == what))) throw new InvalidOperationException($"it could never be ordered. {State()}");
+                        await Seconds(0.3);
+                        await Press(World.Topics.First(t => t.Id == what).Words.ToUpperInvariant());
+                        break;
                     case "set": Set(what.Split('=')[0], double.Parse(what.Split('=')[1])); break;
                     case "steer": Steer(float.Parse(what)); break;
                     case "watch": await Watch(double.Parse(what)); break;
@@ -208,6 +219,9 @@ public partial class Tour : Node
     private bool Reached(string what) => what switch
     {
         _ when what.StartsWith("trigger ") => World.Mission!.Fired.ContainsKey(what[8..]),
+        "replies" => World.Mission!.Replies.Count > 0,
+        "quiet" => !World.Mission!.Talking,
+        _ when what.StartsWith("near ") => World.Find(what[5..]) is { } thing && Sensors.Gap(Us, thing) < Sensors.ScanReach(Us, thing),
         "mission over" => World.Mission!.Ending is not null,
         "fight" => Us.Weapons.Any(w => w.FiringAt is not null),
         "struck" => Them.Weapons.Any(w => w.FiringAt is not null),

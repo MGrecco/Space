@@ -39,7 +39,10 @@ public partial class Main : Node
     /// <summary>For pictures: the view without the deck.</summary>
     public bool DeckHidden { set => root.Visible = !value; }
     private MissionScreen? screen;
-    private PanelContainer? hold, outcome;
+    private PanelContainer? hold, outcome, speech;
+    private Line? lastSaid;
+    private string spoken = "";
+    private Label? patience;
     private string? held;
 
     /// <summary>The mission being played, with its ships and the captain's standing
@@ -82,7 +85,7 @@ public partial class Main : Node
     {
         if (stage is not null) { RemoveChild(stage); stage.QueueFree(); }
         Ui.Clear(root);
-        (screen, hold, outcome, held) = (null, null, null, null);
+        (screen, hold, outcome, held, speech, patience, lastSaid, spoken) = (null, null, null, null, null, null, null, "");
         Session = new Session();
         if (chosen is var (mission, packages, orders))
         {
@@ -146,6 +149,54 @@ public partial class Main : Node
             Callable.From(Start).CallDeferred();
         }));
         screen.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+    }
+
+    /// <summary>What someone is saying, large and by itself, until it has been read;
+    /// and once they are done, what the captain can say to it. Space goes on behind.</summary>
+    private void ShowSpeech()
+    {
+        var mission = Session.World.Mission;
+        var line = mission?.Speaking;
+        var replies = line is null && mission is { Conversation: not null } ? mission.Replies : [];
+        var now = line is not null ? line.Who + line.Text + mission!.SpeakingUntil : string.Join("|", replies.Select(r => r.Id));
+        if (patience is not null && mission?.PatienceUntil is { } until) {
+            // No one is hurried before they need to be.
+            var left = (until - Session.World.Time) / World.TicksPerSecond;
+            patience.Text = left > 25 ? "" : $"They are waiting for an answer: {Math.Max(0, left)} s";
+        }
+        if (now == spoken) return;
+        spoken = now;
+        patience = null;
+        if (speech is not null) { root.RemoveChild(speech); speech.QueueFree(); speech = null; }
+        if (line is null && replies.Count == 0 || lastSaid is null) return;
+        var color = lastSaid.Alarm ? Ui.Alarm : Callouts.IsStranger(Session.World, lastSaid.Who) ? Ui.Twilight : Ui.Current;
+        var content = Ui.Column(7, Ui.Voice(lastSaid.Who, lastSaid.Text, color, line is null ? 17 : 21));
+        content.MouseFilter = Control.MouseFilterEnum.Ignore;
+        if (line is not null)
+        {
+            var next = Ui.Small("Enter: go on");
+            next.HorizontalAlignment = HorizontalAlignment.Right;
+            content.AddChild(next);
+        }
+        else
+        {
+            for (var i = 0; i < replies.Count; i++)
+            {
+                var id = replies[i].Id;
+                content.AddChild(new Tile(replies[i].Words, Ui.Ink, () => Send(new Say(Us.Id, id)), $"{i + 1}", 40));
+            }
+            if (mission!.Advisers.Count > 0)
+            {
+                var ask = Ui.Row(6, Ui.Inline(Ui.Small("Ask")));
+                foreach (var who in mission.Advisers) ask.AddChild(new Tile(who.ToUpperInvariant(), Ui.Current, () => Send(new Ask(Us.Id, who)), height: 28));
+                content.AddChild(ask);
+            }
+            if (mission.PatienceUntil is not null) content.AddChild(patience = Ui.Small("", Ui.Twilight));
+        }
+        speech = Ui.Panel(content, color, 0.86f);
+        speech.MouseFilter = Control.MouseFilterEnum.Ignore;
+        speech.GrowVertical = Control.GrowDirection.Begin;
+        Place(speech, 0, 1, 1, 1, 410, -Deck.Height - 22, -574, -Deck.Height - 22);
     }
 
     /// <summary>An officer's objection, and the captain's two answers to it.</summary>
@@ -282,7 +333,9 @@ public partial class Main : Node
         drawers.Refresh();
         space.Track();
         ending.Text = w.Mission?.Ending is null ? Outcome(w) : "";
+        ShowSpeech();
         ShowHold();
+        if (speech is not null) speech.Visible = hold is null; // one question at a time
         ShowOutcome();
     }
 
@@ -310,7 +363,9 @@ public partial class Main : Node
             said.Add(($"{seconds / 60:00}:{seconds % 60:00}", who, text, color));
             drawers.AddToLog(said[^1].Time, who, text, color);
             if (color == Ui.Alarm && e.Ship == Cast.Player) Alert(text);
-            if (e.Kind == EventKind.HoldRaised) continue; // it has a panel of its own
+            if (e.Kind == EventKind.Said) lastSaid = new Line(e.Other!, e.Detail!, e.Amount > 0);
+            if (e.Kind == EventKind.Said && w.Mission!.Ending is null) pace = 0; // no one can read at eight times the speed
+            if (e.Kind is EventKind.HoldRaised or EventKind.Said) continue; // it has a panel of its own
             var line = Ui.Panel(Ui.Voice(who, text, color, 14), opacity: 0.55f);
             line.MouseFilter = Control.MouseFilterEnum.Ignore;
             callouts.AddChild(line);
@@ -356,11 +411,19 @@ public partial class Main : Node
 
     private bool Shortcut(Key key)
     {
+        // While the captain has something to say, the number keys say it.
+        if (key is >= Key.Key1 and <= Key.Key9 && speech is not null && hold is null && Session.World.Mission is { SomeoneSpeaks: false, Replies: { Count: > 0 } replies })
+        {
+            var number = (int)(key - Key.Key1);
+            if (number < replies.Count) Send(new Say(Us.Id, replies[number].Id));
+            return true;
+        }
         switch (key)
         {
             case Key.Space: TogglePause(); return true;
             case Key.Equal: ChangePace(1); return true;
             case Key.Minus: ChangePace(-1); return true;
+            case Key.Enter or Key.KpEnter when Session.World.Mission?.Speaking is not null: Send(new Continue(Us.Id)); return true;
             case Key.Tab: NextTarget(); return true;
             case Key.C: NextCamera(); return true;
             case Key.G: deck.ToggleShields(); return true;

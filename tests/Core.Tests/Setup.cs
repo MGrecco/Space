@@ -60,6 +60,34 @@ internal static class Setup
         return (session.World.Time - start) * World.Step;
     }
 
+    /// <summary>Lets the others finish speaking, as a player who reads every line
+    /// does, and then gives a reply.</summary>
+    public static Session Reply(this Session s, string reply)
+    {
+        s.Until(() => s.World.Mission!.Replies.Any(r => r.Id == reply), 420);
+        return s.Do(new Say(s.World.Player!, reply));
+    }
+
+    /// <summary>Waits until an order to the crew can be given, and gives it.</summary>
+    public static Session Order(this Session s, string topic)
+    {
+        s.Until(() => !s.World.Mission!.Talking && s.World.Topics.Any(t => t.Id == topic), 400);
+        return s.Do(new OrderCrew(s.World.Player!, topic));
+    }
+
+    /// <summary>Flies to something and scans it.</summary>
+    public static Session Visit(this Session s, string target)
+    {
+        var us = s.World.Player!;
+        s.Until(() => s.World.FindShip(us)!.Sees(target), 200);
+        s.Do(new SetTarget(us, target), new SetManeuver(us, ManeuverKind.Intercept, target));
+        var body = s.World.Find(target)!;
+        s.Until(() => Sensors.Gap(s.World.FindShip(us)!, body) < Sensors.ScanReach(s.World.FindShip(us)!, body), 400);
+        s.Do(new Scan(us, target));
+        s.Until(() => s.World.FindShip(us)!.Contacts.Any(c => c.Id == target && c.Scanned), 60);
+        return s;
+    }
+
     public static Ship Us(this Session s) => s.World.FindShip("us")!;
     public static Ship Them(this Session s) => s.World.FindShip("them")!;
     public static double Apart(this Session s) => s.Us().Position.DistanceTo(s.Them().Position);

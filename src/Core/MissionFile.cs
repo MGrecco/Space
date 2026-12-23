@@ -41,7 +41,8 @@ public static class MissionFile
     public static IReadOnlyList<string> Check(Mission m, IReadOnlyDictionary<string, ShipSpec> packages)
     {
         var problems = new List<string>();
-        var (bodies, orders, objectives, topics, holds) = (m.Bodies ?? [], m.StandingOrders ?? [], m.Objectives ?? [], m.Topics ?? [], m.Holds ?? []);
+        var (bodies, orders, objectives, topics, holds, talks) = (m.Bodies ?? [], m.StandingOrders ?? [], m.Objectives ?? [], m.Topics ?? [], m.Holds ?? [], m.Conversations ?? []);
+        var replies = talks.SelectMany(t => t.Parts).SelectMany(p => p.Replies ?? []).Select(r => r.Id).ToList();
         var shipIds = m.Ships.Select(s => s.Id).ToHashSet();
         var places = shipIds.Concat(bodies.Select(b => b.Id)).ToHashSet();
         var ended = false;
@@ -49,7 +50,8 @@ public static class MissionFile
         Unique("ships and bodies", m.Ships.Select(s => s.Id).Concat(bodies.Select(b => b.Id)));
         Unique("factions", m.Factions.Select(f => f.Id));
         Unique("triggers", m.Triggers.Select(t => t.Id));
-        Unique("topics", topics.Select(t => t.Id));
+        Unique("topics and replies", topics.Select(t => t.Id).Concat(replies));
+        Unique("conversations", talks.Select(t => t.Id));
         Unique("endings", m.Endings.Select(e => e.Id));
         Unique("objectives", objectives.Select(o => o.Id));
         Unique("standingOrders", orders.Select(o => o.Id));
@@ -61,6 +63,7 @@ public static class MissionFile
         {
             var (b, at) = (bodies[i], $"bodies[{i}] \"{bodies[i].Id}\"");
             Require(b.Radius > 0, $"{at}.radius", "must be more than 0");
+            Require(b.ScanWithin is null or > 0, $"{at}.scanWithin", "must be more than 0 meters");
             Require(b.Near is null || bodies.Take(i).Any(o => o.Id == b.Near), $"{at}.near", $"there is no body \"{b.Near}\" listed before this one");
         }
         for (var i = 0; i < m.Ships.Count; i++)
@@ -91,6 +94,33 @@ public static class MissionFile
             Do(h.OnRespect, $"{at}.onRespect");
             Do(h.OnOverride, $"{at}.onOverride");
         }
+        for (var i = 0; i < talks.Count; i++)
+        {
+            var (t, at) = (talks[i], $"conversations[{i}] \"{talks[i].Id}\"");
+            if (t.With is not null) Ship(t.With, $"{at}.with");
+            Require(t.Parts.Count > 0, $"{at}.parts", "is empty, so no one would say anything");
+            Unique($"{at}.parts", t.Parts.Select(p => p.Id));
+            for (var j = 0; j < t.Parts.Count; j++)
+            {
+                var (p, here) = (t.Parts[j], $"{at}.parts[{j}] \"{t.Parts[j].Id}\"");
+                for (var k = 0; k < p.Lines.Count; k++) If(p.Lines[k].When, $"{here}.lines[{k}].when");
+                Require(p.Patience is null or > 0, $"{here}.patience", "must be more than 0 seconds");
+                Require(p.Patience is null == p.Silence is null, here, "\"patience\" and \"silence\" go together");
+                if (p.To is not null) Known(t.Parts.Select(x => x.Id), p.To, $"{here}.to", "part of this conversation");
+                Require(p.Lines.Count > 0 || p.Replies is { Count: > 0 }, here, "has no lines and no replies");
+                if (p.Silence is { } silence) Known((p.Replies ?? []).Select(r => r.Id), silence, $"{here}.silence", "reply here");
+                for (var k = 0; k < (p.Replies?.Count ?? 0); k++)
+                {
+                    var (r, spot) = (p.Replies![k], $"{here}.replies[{k}] \"{p.Replies[k].Id}\"");
+                    if (r.To is not null) Known(t.Parts.Select(x => x.Id), r.To, $"{spot}.to", "part of this conversation");
+                    Require(!Enum.TryParse<Gesture>(r.Id, true, out _), $"{spot}.id", "is the name of a tone; choose another");
+                    Require(r.Tone is null or <= Gesture.Demand, $"{spot}.tone", "must be courtesy, question, request, offer, warning or demand");
+                    If(r.When, $"{spot}.when");
+                    Do(r.Do, $"{spot}.do");
+                }
+            }
+        }
+        for (var i = 0; i < (m.Counsel?.Count ?? 0); i++) If(m.Counsel![i].When, $"counsel[{i}] \"{m.Counsel[i].Who}\".when");
         for (var i = 0; i < m.Triggers.Count; i++)
         {
             var (t, at) = (m.Triggers[i], $"triggers[{i}] \"{m.Triggers[i].Id}\"");
@@ -109,12 +139,12 @@ public static class MissionFile
             for (var i = 0; i < (actions?.Count ?? 0); i++)
             {
                 var (a, here) = (actions![i], $"{at}[{i}]");
-                var what = new object?[] { a.Say, a.Report, a.Objectives, a.Set, a.Add, a.Spawn, a.Order, a.Stance, a.Shields, a.Tow, a.End }.Count(x => x is not null);
+                var what = new object?[] { a.Say, a.Report, a.Objectives, a.Set, a.Add, a.Spawn, a.Order, a.Stance, a.Shields, a.Tow, a.Talk, a.End }.Count(x => x is not null);
                 Require(what == 1, here, what == 0 ? "says nothing to do" : "has more than one thing to do; give each its own { }");
                 Require(a.After >= 0, $"{here}.after", "cannot be negative");
                 foreach (var id in a.Objectives?.Keys ?? []) Known(objectives.Select(o => o.Id), id, $"{here}.objectives", "objective");
                 foreach (var name in (a.Set?.Keys ?? []).Concat(a.Add?.Keys ?? [])) Variable(name, here);
-                if (a.Spawn is { } spawn) Require(m.Ships.Any(s => s.Id == spawn && s.Later), $"{here}.spawn", $"there is no ship \"{spawn}\" with \"later\": true");
+                if (a.Spawn is { } spawn) Require(m.Ships.Any(s => s.Id == spawn && s.Later) || bodies.Any(b => b.Id == spawn && b.Later), $"{here}.spawn", $"there is no ship or body \"{spawn}\" with \"later\": true");
                 if (a.Order is { } o)
                 {
                     Ship(o.Ship, $"{here}.order.ship");
@@ -125,6 +155,7 @@ public static class MissionFile
                 if (a.Stance is { } c) Ship(c.Of, $"{here}.stance.of");
                 if (a.Shields is { } s) Ship(s.Ship, $"{here}.shields.ship");
                 if (a.Tow is { } t) { Ship(t.Ship, $"{here}.tow.ship"); if (t.By is not null) Ship(t.By, $"{here}.tow.by"); }
+                if (a.Talk is { } talk) Known(talks.Select(x => x.Id), talk, $"{here}.talk", "conversation");
                 if (a.End is { } end) { Known(m.Endings.Select(e => e.Id), end, $"{here}.end", "ending"); ended = true; }
             }
         }
@@ -145,7 +176,8 @@ public static class MissionFile
             }
             if (c.Scanned is { } scanned) Object(scanned, $"{at}.scanned");
             if (c.Sees is { } sees) Object(sees, $"{at}.sees");
-            if (c.Said is { } said) Known(topics.Select(t => t.Id), said, $"{at}.said", "topic");
+            if (c.Said is { } said) Known(topics.Select(t => t.Id).Concat(replies), said, $"{at}.said", "topic or reply");
+            if (c.Talking is { } talking) Known(talks.Select(t => t.Id).Concat(talks.SelectMany(t => t.Parts.Select(p => $"{t.Id}.{p.Id}"))), talking, $"{at}.talking", "conversation or part");
             if (c.Hailed is { } h) Ship(h.To, $"{at}.hailed.to");
             if (c.Answered is { } a) Ship(a.From, $"{at}.answered.from");
             if (c.Attacked is { } k) { Ship(k.Ship, $"{at}.attacked.ship"); if (k.By is not null) Ship(k.By, $"{at}.attacked.by"); }
@@ -153,6 +185,7 @@ public static class MissionFile
             if (c.Ship is { } s) Ship(s.Id, $"{at}.ship.id");
             if (c.Part is { } p) HasPart(p.Ship, p.Id, $"{at}.part");
             if (c.Power is { } q) Ship(q.Ship, $"{at}.power.ship");
+            if (c.Speed is { } pace) Ship(pace.Ship, $"{at}.speed.ship");
             if (c.Stance is { } view) Ship(view.Of, $"{at}.stance.of");
             if (c.Escalation is { } e) Ship(e.With, $"{at}.escalation.with");
             foreach (var name in c.Variables?.Keys ?? []) Variable(name, $"{at}.variables");

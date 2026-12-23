@@ -11,7 +11,8 @@ public sealed record Mission(
     IReadOnlyList<Faction> Factions, IReadOnlyList<ShipPlace> Ships, IReadOnlyList<Trigger> Triggers, IReadOnlyList<Ending> Endings,
     string Author = "", IReadOnlyList<Line>? Briefing = null, IReadOnlyList<StandingOrder>? StandingOrders = null,
     IReadOnlyList<BodyPlace>? Bodies = null, IReadOnlyDictionary<string, double>? Variables = null,
-    IReadOnlyList<Objective>? Objectives = null, IReadOnlyList<MissionTopic>? Topics = null, IReadOnlyList<Hold>? Holds = null);
+    IReadOnlyList<Objective>? Objectives = null, IReadOnlyList<MissionTopic>? Topics = null, IReadOnlyList<Hold>? Holds = null,
+    IReadOnlyList<Conversation>? Conversations = null, IReadOnlyList<Counsel>? Counsel = null);
 
 /// <summary>Someone speaking. Alarm lines are shown as urgent.</summary>
 public sealed record Line(string Who, string Text, bool Alarm = false);
@@ -27,7 +28,7 @@ public sealed record ShipPlace(
     string Id, string Package, string Faction, Vec3 Position, Vec3? Heading = null, string? Near = null, string? Name = null,
     Captain? Captain = null, Order? Order = null, bool Later = false, double Hull = 1, IReadOnlyList<string>? Out = null);
 
-public sealed record BodyPlace(string Id, string Name, Vec3 Position, double Radius, string Findings = "", string? Near = null);
+public sealed record BodyPlace(string Id, string Name, Vec3 Position, double Radius, string Findings = "", string? Near = null, bool Later = false, double? ScanWithin = null);
 
 public enum ObjectiveState { Hidden, Open, Done, Failed }
 public sealed record Objective(string Id, string Text, bool Hidden = false);
@@ -35,6 +36,25 @@ public sealed record Objective(string Id, string Text, bool Hidden = false);
 /// <summary>Something particular the player can say to a ship, or with no To, an
 /// order to their own crew.</summary>
 public sealed record MissionTopic(string Id, string Words, string? To = null, Gesture Tone = Gesture.Courtesy, Condition? When = null, bool Again = false);
+
+/// <summary>A conversation the player takes part in, with the captain of a ship or
+/// with their own crew. It begins with its first part.</summary>
+public sealed record Conversation(string Id, IReadOnlyList<Exchange> Parts, string? With = null);
+
+/// <summary>What the others say, and what the player can say to that. With Patience,
+/// saying nothing for that many seconds is the same as giving the reply named in
+/// Silence. Without replies it goes on to the part named in To. The conversation is
+/// over when there is nothing left to say.</summary>
+public sealed record Exchange(string Id, IReadOnlyList<SpokenLine> Lines, IReadOnlyList<Choice>? Replies = null, double? Patience = null, string? Silence = null, string? To = null);
+
+/// <summary>A line that is only said when something is true.</summary>
+public sealed record SpokenLine(string Who, string Text, bool Alarm = false, Condition? When = null);
+
+/// <summary>Something the player can say in a conversation, and the part it leads to.</summary>
+public sealed record Choice(string Id, string Words, string? To = null, Gesture? Tone = null, Condition? When = null, IReadOnlyList<MissionAction>? Do = null, bool Again = false);
+
+/// <summary>What an officer says when asked for advice. The first that fits is said.</summary>
+public sealed record Counsel(string Who, string Text, Condition? When = null);
 
 /// <summary>An officer who will not carry out an attack on a ship until the captain
 /// has decided to stand down or to override them.</summary>
@@ -54,10 +74,10 @@ public sealed record EndingLine(string About, string Text, Condition? When = nul
 /// stands for whichever ship the player commands.</summary>
 public sealed record Condition(
     IReadOnlyList<Condition>? All = null, IReadOnlyList<Condition>? Any = null, Condition? Not = null,
-    double? After = null, SinceCheck? Since = null, string? Fired = null,
+    bool? Quiet = null, string? Talking = null, double? After = null, SinceCheck? Since = null, string? Fired = null,
     DistanceCheck? Distance = null, string? Scanned = null, string? Sees = null,
     string? Said = null, HailCheck? Hailed = null, AnswerCheck? Answered = null, AttackCheck? Attacked = null, EventCheck? Event = null,
-    ShipCheck? Ship = null, PartCheck? Part = null, PowerCheck? Power = null, StanceCheck? Stance = null, EscalationCheck? Escalation = null,
+    ShipCheck? Ship = null, PartCheck? Part = null, PowerCheck? Power = null, SpeedCheck? Speed = null, StanceCheck? Stance = null, EscalationCheck? Escalation = null,
     IReadOnlyDictionary<string, Limits>? Variables = null, IReadOnlyDictionary<string, string>? StandingOrders = null,
     IReadOnlyDictionary<string, ObjectiveState>? Objectives = null);
 
@@ -77,6 +97,7 @@ public sealed record ShipCheck(string Id, bool? Destroyed = null, bool? Surrende
     bool? ShieldsRaised = null, bool? EnginesWork = null, double? HullAtMost = null);
 public sealed record PartCheck(string Ship, string Id, bool Works);
 public sealed record PowerCheck(string Ship, PowerSystem System, double? AtLeast = null, double? AtMost = null);
+public sealed record SpeedCheck(string Ship, double? AtLeast = null, double? AtMost = null);
 public sealed record StanceCheck(string Of, Limits? Fear = null, Limits? Trust = null, Limits? Standing = null);
 public sealed record EscalationCheck(string With, Escalation AtLeast);
 
@@ -85,7 +106,7 @@ public sealed record EscalationCheck(string With, Escalation AtLeast);
 public sealed record MissionAction(
     double After = 0, Line? Say = null, Report? Report = null, IReadOnlyDictionary<string, ObjectiveState>? Objectives = null,
     IReadOnlyDictionary<string, double>? Set = null, IReadOnlyDictionary<string, double>? Add = null,
-    string? Spawn = null, OrderChange? Order = null, StanceChange? Stance = null, ShieldChange? Shields = null, TowChange? Tow = null, string? End = null);
+    string? Spawn = null, OrderChange? Order = null, StanceChange? Stance = null, ShieldChange? Shields = null, TowChange? Tow = null, string? Talk = null, string? End = null);
 
 /// <summary>What an officer has found out, kept where the captain can read it again.</summary>
 public sealed record Report(string Who, string Title, string Text);
@@ -105,6 +126,7 @@ public sealed class MissionState
     internal readonly SortedDictionary<string, ObjectiveState> objectives = new(StringComparer.Ordinal);
     internal readonly SortedDictionary<string, int> fired = new(StringComparer.Ordinal);
     internal readonly List<(int At, MissionAction Action)> waiting = [];
+    internal readonly List<Line> toSay = [];
     internal readonly List<Report> reports = [];
     internal readonly SortedSet<string> overridden = new(StringComparer.Ordinal);
     internal IReadOnlyDictionary<string, ShipSpec> packages = new Dictionary<string, ShipSpec>();
@@ -119,6 +141,29 @@ public sealed class MissionState
     /// <summary>The step at which each trigger last fired.</summary>
     public IReadOnlyDictionary<string, int> Fired => fired;
     public int Waiting => waiting.Count;
+
+    /// <summary>What someone is saying now, and the step at which they are done.
+    /// One person speaks at a time; the rest wait their turn.</summary>
+    public Line? Speaking { get; internal set; }
+    public int SpeakingUntil { get; internal set; }
+    public IReadOnlyList<Line> ToSay => toSay;
+    [System.Text.Json.Serialization.JsonIgnore] public bool SomeoneSpeaks => Speaking is not null || toSay.Count > 0;
+
+    /// <summary>The conversation that is open and the part it has reached.</summary>
+    public string? Conversation { get; internal set; }
+    public string? Part { get; internal set; }
+
+    /// <summary>What the player can say now, once the others have spoken.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public IReadOnlyList<Choice> Replies => replies;
+    internal readonly List<Choice> replies = [];
+
+    /// <summary>The step at which the others take silence for an answer.</summary>
+    public int? PatienceUntil { get; internal set; }
+
+    /// <summary>The officers who have something to say if asked.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public IReadOnlyList<string> Advisers => advisers;
+    internal readonly List<string> advisers = [];
+    [System.Text.Json.Serialization.JsonIgnore] public bool Talking => SomeoneSpeaks || Conversation is not null;
     public IReadOnlyList<Report> Reports => reports;
 
     /// <summary>The hold that is waiting for the captain's answer, and the order it

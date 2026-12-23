@@ -36,6 +36,8 @@ internal static class Comms
             if (a.At > w.Time) continue;
             w.answers.RemoveAt(i--);
             if (w.FindShip(a.From) is not { Destroyed: false } from || w.FindShip(a.To) is not { Destroyed: false } to) continue;
+            // In a conversation the captain answers in words.
+            if (w.Mission is { Conversation: { } open } m && m.Mission.Conversations!.First(c => c.Id == open).With == a.From) continue;
             var (stance, faction) = (StanceOf(w, from, a.To), w.factions[from.Faction]);
             bool? agrees = a.Topic is not null ? null : a.Tone switch
             {

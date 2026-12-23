@@ -64,6 +64,9 @@ action, never instead of it.
      repair priorities), communications (hails and dialogue the mission defines).
    - Crew callouts as text, an event log, pause and time compression.
    - A mission selection screen and a pre-mission briefing screen.
+   - Conversations in which the player chooses what the captain says, and officers
+     who can be asked for advice, while space goes on (added by Miguel after the
+     first playtest of milestone 5).
 4. **Ship packages**
    - Format: a GLB model plus `ship.json` (name, class, scale, mass, turn and
      acceleration rates, subsystems and their positions, shield values by facing,

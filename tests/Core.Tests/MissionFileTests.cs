@@ -92,10 +92,11 @@ public class MissionFileTests
     {
         var s = Tow();
         Assert.Equal("Patient Hand", s.World.FindShip("hand")!.Spec.Name);
-        s.Do(new Hail("meridian", "hand", Gesture.Offer, "offer-tow")).Run(4);
+        s.Until(() => !s.World.Mission!.Talking, 60);
+        s.Do(new SetManeuver("meridian", ManeuverKind.Intercept, "hand", 2500), new Hail("meridian", "hand", Gesture.Courtesy));
+        s.Reply("m-crew").Reply("m-tow");
         Assert.Null(s.World.FindShip("hand")!.TowedBy);
-        s.Do(new Hail("meridian", "hand", Gesture.Courtesy), new Hail("meridian", "hand", Gesture.Question), new SetManeuver("meridian", ManeuverKind.Intercept, "hand", 2500)).Run(5);
-        s.Do(new Hail("meridian", "hand", Gesture.Offer, "offer-tow")).Run(1);
+        s.Reply("m-owe").Run(1);
         Assert.Equal("meridian", s.World.FindShip("hand")!.TowedBy);
         s.Until(() => s.World.FindShip("meridian")!.Position.DistanceTo(s.World.FindShip("hand")!.Position) < 4500, 100);
         s.Do(new SetTarget("meridian", "hand"), new OpenFire("meridian", WeaponType.Tractor)).Run(2);
@@ -110,7 +111,7 @@ public class MissionFileTests
     public void Doing_nothing_is_too_late()
     {
         var s = Tow();
-        s.Until(() => s.World.Mission!.Ending is not null, 400);
+        s.Until(() => s.World.Mission!.Ending is not null, 600);
         Assert.Equal("too-late", s.World.Mission!.Ending);
     }
 

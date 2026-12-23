@@ -70,6 +70,8 @@ Copy this, save it as `watch-the-wreck.json`, and it can be played.
 | `variables` | | Numbers the mission keeps, with their first values |
 | `objectives` | | What the player is trying to do |
 | `topics` | | Things the player can say, or order their crew to do |
+| `conversations` | | What captains and officers say to the player, and what the player can say back |
+| `counsel` | | What officers say when they are asked for advice |
 | `holds` | | Officers who object to an attack |
 | `triggers` | yes | When this is true, do that |
 | `endings` | yes | How it can end |
@@ -96,7 +98,9 @@ thing again has half the effect each time.
 
 ### Bodies
 
-`id`, `name`, `position`, `radius`, `near`, and `findings`: what a scan reveals. A
+`id`, `name`, `position`, `radius`, `near`, and `findings`: what a scan reveals. With
+`"later": true` it is not there until a trigger has it `spawn`: use it for something the
+player discovers. `scanWithin` is how close, in meters, a ship must be to scan it. A
 radius over 2,000 m is drawn as a moon, a smaller one as a wreck.
 
 ### Ships
@@ -130,9 +134,55 @@ Something particular to say or order. `id` and `words` are needed.
 - `when`: a [condition](#conditions). It is offered only while this is true.
 - `again`: `true` if it can be said more than once.
 
+While anyone is speaking, the player can neither hail nor give these orders.
+
 A trigger with `said` makes something happen. The general hails (greet, ask, offer,
 warn, demand) are always there and need no topics; use `hailed` and `answered` to
 react to them.
+
+### Conversations
+
+A conversation is a set of `parts`. It starts with the first when an action does
+`talk`. In each part the others speak their `lines`, one at a time, and then the
+player chooses one of the `replies`. Space goes on meanwhile.
+
+```json
+{
+  "id": "customs", "with": "oath",
+  "parts": [
+    { "id": "open", "patience": 30, "silence": "say-nothing",
+      "lines": [ { "who": "Hask", "text": "What do you carry, Captain?" } ],
+      "replies": [
+        { "id": "medicine", "words": "Medicine.", "tone": "courtesy", "to": "thanks" },
+        { "id": "ask-back", "words": "What do you carry?", "tone": "question", "to": "open" },
+        { "id": "say-nothing", "words": "(Say nothing.)", "do": [ { "stance": { "of": "oath", "trust": -5 } } ] }
+      ] },
+    { "id": "thanks", "lines": [ { "who": "Hask", "text": "Then you will want to be quick." } ] }
+  ]
+}
+```
+
+- `with`: the ship whose captain it is. Leave it out for a talk on the player's own
+  bridge. If that ship is lost, the conversation ends.
+- A line can have a `when`, so that people react to what was done before.
+- `to`, in a reply, is the part that follows; without it the conversation is over. A
+  part without replies can have a `to` as well. To let the player ask several things,
+  make a part with `"lines": []` and all the questions, and have the answers lead back
+  to it.
+- A reply is offered only while its `when` is true, and once, unless `again` is `true`.
+  `tone` is how the other captain takes it, as in a hail. `do` is a list of
+  [actions](#actions).
+- `patience` is how many seconds they wait for an answer. `silence` is the id of the
+  reply that saying nothing stands for.
+- Reply ids must be different from each other and from topic ids in the whole mission.
+  `said` tells whether one was given, so a trigger, a later line or an ending can
+  remember it. A choice that nothing remembers is not much of a choice.
+
+### Counsel
+
+`who`, `text` and an optional `when`. The player can ask any officer who has something
+to say, in a conversation or under MISSION. If several entries of one officer fit, the
+first is said, so put the most particular first and a general one last.
 
 ### Holds
 
@@ -164,19 +214,22 @@ of them, `"player"` means whichever ship the player commands now.
 | Condition | True when |
 | --- | --- |
 | `"all": [ … ]`, `"any": [ … ]`, `"not": { … }` | All, at least one, or not |
+| `"quiet": true` | No one is speaking, and no one is waiting to |
 | `"after": 60` | The mission has run this long |
 | `"fired": "arrival"` | That trigger has fired |
 | `"since": { "trigger": "arrival", "seconds": 20 }` | It fired at least this long ago |
 | `"distance": { "from": "player", "to": "wreck", "under": 5000 }` | They are closer than this, or farther with `over`. For bodies it is to the surface |
 | `"scanned": "wreck"` | The player has scanned it |
 | `"sees": "oath"` | It is on the player's sensors |
-| `"said": "terms"` | The player has used that topic |
+| `"said": "terms"` | The player has used that topic, or given that reply |
+| `"talking": "customs"` | That conversation is open, or with `"customs.open"`, that part of it |
 | `"hailed": { "to": "oath", "tone": "courtesy" }` | The player has hailed it, in that tone if one is given |
 | `"answered": { "from": "oath", "reply": "accepted" }` | It has answered a hail: `accepted`, `refused` or `heard` |
 | `"attacked": { "ship": "oath", "by": "player" }` | It has been hit or boarded. `by` is optional |
 | `"ship": { "id": "oath", "destroyed": true }` | Also `surrendered`, `taken`, `canFight`, `shieldsRaised`, `enginesWork` (all true or false) and `hullAtMost` (0 to 1) |
 | `"part": { "ship": "oath", "id": "bridge", "works": false }` | A part works, or does not |
 | `"power": { "ship": "player", "system": "sensors", "atLeast": 1.2 }` | Power to `engines`, `shields`, `sensors` or `weapons`; 1 is normal. Also `atMost` |
+| `"speed": { "ship": "player", "atMost": 400 }` | How fast it is moving, in meters a second. Also `atLeast` |
 | `"stance": { "of": "oath", "trust": { "atLeast": 40 } }` | What a captain thinks of the player: `fear`, `trust`, `standing` |
 | `"escalation": { "with": "oath", "atLeast": "threat" }` | How far the player has gone: `talk`, `shieldsUp`, `threat` or `force` |
 | `"variables": { "anger": { "atLeast": 50 } }` | A number is `is`, `atLeast` or `atMost` something |
@@ -194,16 +247,17 @@ happen in order.
 
 | Action | What it does |
 | --- | --- |
-| `"say": { "who": "Vance", "text": "…" }` | Someone speaks. `"alarm": true` makes it urgent |
+| `"say": { "who": "Vance", "text": "…" }` | Someone speaks. `"alarm": true` makes it urgent. Lines are shown one at a time, each for as long as it takes to read, so there is no need to time them |
 | `"report": { "who": "Ilsk", "title": "…", "text": "…" }` | A longer finding, kept under MISSION |
 | `"objectives": { "scan": "done" }` | Changes objectives |
 | `"set": { "anger": 10 }`, `"add": { "anger": 5 }` | Changes variables. Add a negative number to subtract |
-| `"spawn": "oath"` | A ship marked `later` arrives |
+| `"spawn": "oath"` | A ship or body marked `later` appears |
 | `"order": { "ship": "oath", "kind": "attack", "target": "player" }` | Gives another ship an order |
 | `"stance": { "of": "oath", "trust": 10 }` | Changes what a captain thinks of the player |
 | `"shields": { "ship": "oath", "raised": true }` | Raises or lowers shields |
 | `"tow": { "ship": "oath", "by": "player" }` | Lets a ship be towed: a tractor beam is then no attack |
-| `"end": "good"` | Ends the mission |
+| `"talk": "customs"` | Starts a conversation, once any other is over |
+| `"end": "good"` | Ends the mission, once whoever is speaking has finished |
 
 ### Orders
 

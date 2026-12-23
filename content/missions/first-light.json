@@ -1,22 +1,27 @@
 {
   // First Light: the standoff over Orr. docs/MISSION-FORMAT.md explains this format.
+  //
+  // How it goes: a wreck to find and understand, a rival with reasons of his own, and a
+  // choice that is only as good as what was learned and said before it. Every reply in a
+  // conversation changes something: a variable, what a captain thinks, or what can be
+  // said later.
   "id": "first-light",
   "title": "First Light",
   "author": "First Light project",
-  "summary": "Something lies wrecked on the moon Orr, above a world that has never met a stranger. The Throne wants it. The Council cannot hear you.",
+  "summary": "Something lies wrecked over the moon Orr, above a world that has never met a stranger. You are not the only one who wants to know what killed it.",
   "player": "meridian",
 
   "briefing": [
-    { "who": "Vance", "text": "We hold station over Orr, the outer moon of Selir. A Throne vessel is an hour from every chart we have, and heading this way." },
+    { "who": "Vance", "text": "We hold station off Orr, the outer moon of Selir. Four cities down there, and not one of them knows we exist." },
     { "who": "Ilsk", "text": "The Seliri have not reached the Aether by their own means. Charter, Article Four: no contact. We observe. We do not interfere." },
-    { "who": "Calder", "text": "There is something metallic near Orr's north pole. Not natural, and not Seliri. If we want to know what it is, we should scan it before anyone else does." },
-    { "who": "Desmet", "text": "Their radio carries routine traffic. The meaning is in modulated light. Give me sensor power and time, and I can listen to it." },
-    { "who": "Vance", "text": "The Council has our message. We expect an answer within twenty minutes. Until then, Captain, it is your judgment." }
+    { "who": "Calder", "text": "I have a metal trace near the moon's north side, about fifty kilometers out. It's not natural and it's not Seliri. That's all I can tell from here. We'd have to go and look." },
+    { "who": "Desmet", "text": "The Seliri talk in light. Lamps, mirrors, whole towers of it. Give me time and sensor power, and I can learn to read it." },
+    { "who": "Vance", "text": "The Council has our message. Until they answer, Captain, it is your judgment. Ask any of us what we think, whenever you like." }
   ],
 
   "standingOrders": [
     {
-      "id": "vessel", "question": "When an unknown vessel appears",
+      "id": "vessel", "question": "If another vessel appears",
       "options": [
         { "id": "hail", "words": "Hail first", "note": "Shields stay down until you say otherwise." },
         { "id": "shields", "words": "Raise shields first", "note": "Safer. They will see it, and take it as they take it." }
@@ -26,7 +31,7 @@
       "id": "sensors", "question": "Until then, the sensors",
       "options": [
         { "id": "survey", "words": "Survey the Seliri", "note": "Desmet starts with a better grasp of the light-language." },
-        { "id": "longrange", "words": "Watch at long range", "note": "The other ship is seen early, and arrives less sure of itself." }
+        { "id": "longrange", "words": "Watch at long range", "note": "Another ship is seen early, and arrives less sure of itself." }
       ]
     }
   ],
@@ -34,24 +39,26 @@
   "factions": [
     { "id": "concord", "name": "The Concord", "firstStance": { "fear": 10, "trust": 40, "standing": 60 }, "values": {}, "shame": 35, "discipline": 75 },
     {
-      "id": "throne", "name": "The Throne", "firstStance": { "fear": 20, "trust": 35, "standing": 60 },
+      "id": "throne", "name": "The Throne", "firstStance": { "fear": 20, "trust": 30, "standing": 55 },
       "values": {
-        "courtesy": { "trust": 8, "standing": 5 }, "question": { "trust": 3 },
-        "demand": { "fear": 8, "trust": -6, "standing": -8 }, "warning": { "fear": 20, "trust": -10, "standing": -10 },
-        "shieldsRaised": { "fear": 20, "trust": -15 }, "weaponsLocked": { "fear": 10, "trust": -10 },
+        "courtesy": { "trust": 5, "standing": 3 }, "question": { "trust": 2 },
+        "demand": { "fear": 8, "trust": -6, "standing": -8 }, "warning": { "fear": 15, "trust": -8, "standing": -8 },
+        "shieldsRaised": { "fear": 15, "trust": -8 }, "weaponsLocked": { "fear": 10, "trust": -10 },
         "attack": { "fear": 30, "trust": -40, "standing": -10 }
       },
-      "trustToAccept": 40, "shame": 65, "discipline": 50, "weaponColor": "#b366ff"
+      "trustToAccept": 45, "shame": 65, "discipline": 50, "weaponColor": "#b366ff"
     }
   ],
 
   "bodies": [
-    { "id": "orr", "name": "Orr", "position": [-30761, -20776, -42332], "radius": 45000, "findings": "A small grey moon. No air, no water. Something metallic lies near its north pole." },
-    { "id": "wreck", "name": "Wreck", "position": [-6000, -2500, -9000], "radius": 350, "findings": "It is a ship, and it left the Aether violently. I don't recognize the failure pattern. Nobody here does." }
+    { "id": "orr", "name": "Orr", "position": [-30761, -20776, -42332], "radius": 45000, "findings": "A small grey moon. No air, no water, and craters older than the cities below." },
+    { "id": "wreck", "name": "Wreck", "position": [-6000, -2500, -9000], "radius": 350, "scanWithin": 6000, "findings": "It is a ship, and it left the Aether violently. I don't recognize the failure pattern. Nobody here does." },
+    { "id": "recorder", "name": "Drifting recorder", "later": true, "position": [18000, 8000, -30000], "radius": 40, "scanWithin": 3500, "findings": "A flight recorder, still warm. It was thrown clear before the end. Someone wanted it found." },
+    { "id": "lamp", "name": "Signal lamp", "later": true, "position": [-41161, 26024, -22052], "radius": 60, "scanWithin": 4000, "findings": "A lamp and a mirror on a small platform. The lenses are Seliri glass. The frame is Auric steel." }
   ],
 
   "ships": [
-    { "id": "meridian", "package": "meridian", "faction": "concord", "position": [0, 0, 0], "heading": [-0.5, 0, -1] },
+    { "id": "meridian", "package": "meridian", "faction": "concord", "position": [28000, 12000, 22000], "heading": [-0.75, -0.3, -0.7] },
     {
       "id": "oath", "package": "gilded-oath", "faction": "throne", "later": true,
       "position": [30000, 12000, -45000], "heading": [-1, -0.4, 1],
@@ -63,34 +70,30 @@
     }
   ],
 
-  // dravec: how close Hask's second in command is to taking matters into his own
-  // hands. decoded: how much Desmet has read. survey: how far the Oath has got with
-  // the wreck. breach: 1 once a Charter hold is overridden.
-  "variables": { "dravec": 20, "decoded": 0, "survey": 0, "breach": 0 },
+  // dravec: how close Hask's second is to taking matters into his own hands.
+  // decoded: how much Desmet has read. survey: how far the Oath has got with the wreck.
+  // seen: 1 if the Seliri saw us come in. candor: honest things we have told Hask.
+  // teller: 1 if Hask let slip that someone told him, 2 if we pressed him on it.
+  // breach: 1 once a Charter hold is overridden.
+  "variables": { "dravec": 20, "decoded": 0, "survey": 0, "breach": 0, "seen": 0, "candor": 0, "teller": 0 },
 
   "objectives": [
-    { "id": "wreck", "text": "Learn what the wreck is" },
-    { "id": "peace", "text": "Keep the peace over Orr" },
-    { "id": "matter", "text": "Settle the matter of the wreck", "hidden": true },
-    { "id": "secret", "text": "Find out what Ithren is saying to the Oath", "hidden": true }
+    { "id": "wreck", "text": "Find out what the metal trace is" },
+    { "id": "cause", "text": "Find out what destroyed the ship", "hidden": true },
+    { "id": "peace", "text": "Keep the peace over Orr", "hidden": true },
+    { "id": "secret", "text": "Find out who is talking to the Oath", "hidden": true },
+    { "id": "matter", "text": "Settle the matter of the wreck", "hidden": true }
   ],
 
   "topics": [
-    { "id": "listen", "words": "Desmet: listen to the light from Ithren", "when": { "fired": "light" } },
-    { "id": "chorus", "words": "Desmet: address the Chorus in light", "when": { "fired": "silence", "not": { "fired": "settled" } } },
-    { "id": "ithren", "words": "Desmet: speak to Ithren in private", "when": { "fired": "silence", "not": { "fired": "settled" } } },
-    { "id": "tell", "words": "Desmet: tell the Chorus about the deal", "when": { "fired": "decoded", "not": { "fired": "settled" } } },
-    { "id": "evidence", "words": "Desmet: leave the proof where Sael will find it", "when": { "fired": "decoded", "not": { "fired": "settled" } } },
-
-    { "id": "seal", "to": "oath", "tone": "offer", "words": "Neither of us touches the wreck", "when": { "all": [ { "fired": "accord" }, { "fired": "at-the-wreck" } ], "stance": { "of": "oath", "trust": { "atLeast": 40 }, "standing": { "atLeast": 40 } }, "not": { "fired": "settled" } } },
-    { "id": "share", "to": "oath", "tone": "offer", "words": "We study it together, and share it all", "when": { "all": [ { "fired": "accord" }, { "fired": "at-the-wreck" } ], "stance": { "of": "oath", "trust": { "atLeast": 40 }, "standing": { "atLeast": 40 } }, "not": { "fired": "settled" } } },
-    {
-      "id": "withdraw", "to": "oath", "tone": "request", "words": "Leave now, and have our scans later",
-      "when": {
-        "all": [ { "fired": "accord" }, { "fired": "at-the-wreck" } ], "scanned": "wreck", "not": { "fired": "settled" },
-        "any": [ { "stance": { "of": "oath", "trust": { "atLeast": 55 } } }, { "stance": { "of": "oath", "standing": { "atLeast": 55 } } } ]
-      }
-    }
+    { "id": "sweep", "words": "Calder: sweep for anything thrown clear", "when": { "fired": "found-wreck" } },
+    { "id": "entries", "words": "Oduya: read the recorder", "when": { "fired": "found-recorder" } },
+    { "id": "listen", "words": "Desmet: listen to the light", "when": { "fired": "light" } },
+    { "id": "chorus", "words": "Desmet: address all four cities", "again": true, "when": { "all": [ { "fired": "silence" }, { "fired": "decoded" } ], "not": { "any": [ { "fired": "settled" }, { "fired": "fight" } ] } } },
+    { "id": "ithren", "words": "Desmet: speak to Ithren in private", "again": true, "when": { "all": [ { "fired": "silence" }, { "fired": "decoded" } ], "not": { "any": [ { "fired": "settled" }, { "fired": "fight" } ] } } },
+    { "id": "tell", "words": "Desmet: tell the Chorus what Ithren did", "when": { "fired": "proof", "not": { "any": [ { "fired": "settled" }, { "fired": "fight" } ] } } },
+    { "id": "evidence", "words": "Desmet: leave the proof where Sael will find it", "when": { "fired": "proof", "not": { "any": [ { "fired": "settled" }, { "fired": "fight" } ] } } },
+    { "id": "open-channel", "to": "oath", "tone": "question", "words": "Speak with Hask", "again": true, "when": { "fired": "met", "not": { "any": [ { "fired": "settled" }, { "fired": "fight" } ] } } }
   ],
 
   "holds": [
@@ -107,167 +110,457 @@
     }
   ],
 
+  "conversations": [
+    // ---- On our own bridge ----
+    {
+      "id": "approach",
+      "parts": [
+        { "id": "open", "to": "choose", "lines": [
+          { "who": "Calder", "text": "The trace is dead ahead, Captain, forty-eight kilometers. It's faint, but it's holding still." },
+          { "who": "Ilsk", "text": "A caution. The lamp-keepers of Sael watch this moon every night. A ship at full burn is a new star, and they will write it down." },
+          { "who": "Oduya", "text": "And a ship at a crawl gets there after the next one does. Metal like that draws company." }
+        ] },
+        { "id": "choose", "lines": [], "patience": 90, "silence": "a-hold", "replies": [
+          { "id": "a-fast", "words": "Go straight in, Vance. I want to be there first.", "to": "fast", "do": [ { "set": { "seen": 1 } } ] },
+          { "id": "a-dark", "words": "Go in dark. No more than four hundred meters a second.", "to": "dark" },
+          { "id": "a-ask", "words": "Best guess, Oduya. What is it?", "to": "guess" },
+          { "id": "a-hold", "words": "Hold here for now." }
+        ] },
+        { "id": "guess", "to": "choose", "lines": [
+          { "who": "Oduya", "text": "Drive metal. Nothing else rings like that. So it's a ship, or it was. What I don't like is that nobody has reported one missing." }
+        ] },
+        { "id": "fast", "lines": [
+          { "who": "Vance", "text": "Straight in, aye. Target the wreck and press INTERCEPT, Captain, and she'll take us there." },
+          { "who": "Ilsk", "text": "Then somebody down there will have seen us tonight. I hope it is worth it." }
+        ] },
+        { "id": "dark", "lines": [
+          { "who": "Vance", "text": "Dark it is. INTERCEPT will take us there, but it likes to hurry. Keep your hand on the speed, Captain: under four hundred." }
+        ] }
+      ]
+    },
+
+    // ---- The first words with Hask ----
+    {
+      "id": "first-contact", "with": "oath",
+      "parts": [
+        { "id": "open", "patience": 45, "silence": "f-silent", "lines": [
+          { "who": "Hask", "text": "Concord vessel. I am Severin Hask, Margrave of the Outer Marches, aboard the Gilded Oath." },
+          { "who": "Hask", "text": "You speak to me from behind raised shields. I will try not to take it personally.", "when": { "ship": { "id": "player", "shieldsRaised": true } } },
+          { "who": "Hask", "text": "You lit up this moon like a festival, Captain. I had thought the Concord came to such places on tiptoe.", "when": { "variables": { "seen": { "is": 1 } } } },
+          { "who": "Hask", "text": "You came in very quietly. I nearly missed you. That is a compliment, from an Auric.", "when": { "variables": { "seen": { "is": 0 } } } },
+          { "who": "Hask", "text": "We have business with the wreck. I would prefer to conduct it without inconvenience. How shall we begin?" }
+        ], "replies": [
+          { "id": "f-welcome", "tone": "courtesy", "to": "welcome", "words": "You're welcome here, Margrave. We didn't expect company either." },
+          { "id": "f-why", "tone": "question", "to": "why", "words": "What does the Throne want with a dead ship?" },
+          { "id": "f-law", "tone": "warning", "to": "law", "words": "You're over a protected world. Turn your ship around.", "do": [ { "add": { "dravec": 8 } } ] },
+          { "id": "f-silent", "to": "silent", "words": "(Say nothing.)", "do": [ { "stance": { "of": "oath", "trust": -6, "fear": 5 } } ] }
+        ] },
+        { "id": "welcome", "to": "more", "lines": [ { "who": "Hask", "text": "Graciously said. It is rarer out here than it should be. A day's work, Captain, perhaps less, and you may have your moon back." } ] },
+        { "id": "why", "to": "more", "lines": [ { "who": "Hask", "text": "The Throne's interests are its own affair. For myself I will say this much: it is not greed that brings me." } ] },
+        { "id": "silent", "lines": [
+          { "who": "Dravec", "text": "They have nothing to say, Margrave. Neither should we." },
+          { "who": "Hask", "text": "Silence is also an answer, Captain. I will remember it as yours." }
+        ] },
+        { "id": "law", "lines": [ { "who": "Hask", "text": "Protected by whom? The Charter is your law. I have signed nothing, and I see one survey ship." } ], "patience": 45, "silence": "f-quiet", "replies": [
+          { "id": "f-soften", "tone": "courtesy", "to": "more", "words": "No, you haven't signed it. I'd rather talk than recite it at you." },
+          { "id": "f-stand", "tone": "warning", "to": "stand", "words": "One survey ship is enough.", "do": [ { "add": { "dravec": 8 } } ] },
+          { "id": "f-quiet", "to": "silent", "words": "(Say nothing.)" }
+        ] },
+        { "id": "stand", "lines": [
+          { "who": "Dravec", "text": "Did you hear that, Margrave? Enough, they say." },
+          { "who": "Hask", "text": "I heard. We will be at the wreck, Captain. Do be careful where you stand." }
+        ] },
+        { "id": "more", "lines": [], "patience": 60, "silence": "f-later", "replies": [
+          { "id": "f-knew", "tone": "question", "to": "knew", "words": "You came straight to a wreck nobody has reported. Who told you it was here?" },
+          { "id": "f-first", "tone": "demand", "to": "first", "words": "We found it first." },
+          { "id": "f-people", "tone": "courtesy", "to": "people", "words": "There are people down there who have never met a stranger. That's what I care about." },
+          { "id": "f-later", "words": "Then we'll speak again." }
+        ] },
+        { "id": "knew", "lines": [ { "who": "Hask", "text": "I would ask the same, in your chair. Let us say I was told, and leave the teller out of it." } ], "patience": 45, "silence": "f-discreet", "replies": [
+          { "id": "f-press", "tone": "question", "to": "pressed", "words": "There's no one out here but the Seliri.", "do": [ { "set": { "teller": 2 } }, { "add": { "dravec": 4 } }, { "stance": { "of": "oath", "trust": -3 } } ] },
+          { "id": "f-discreet", "tone": "courtesy", "to": "discreet", "words": "Then keep your teller. I won't ask twice.", "do": [ { "set": { "teller": 1 } }, { "stance": { "of": "oath", "trust": 5 } } ] }
+        ] },
+        { "id": "pressed", "lines": [ { "who": "Hask", "text": "... You listen well, Captain. I shall have to choose my words." } ] },
+        { "id": "discreet", "lines": [ { "who": "Hask", "text": "Discretion. Now that is a courtesy I did not expect. I will remember it." } ] },
+        { "id": "first", "lines": [
+          { "who": "Dravec", "text": "First! They have sat here counting craters. The wreck belongs to whoever can hold it." },
+          { "who": "Hask", "text": "My second is direct. It is a quality." }
+        ], "patience": 45, "silence": "f-let", "replies": [
+          { "id": "f-ease", "tone": "courtesy", "to": "eased", "words": "He has a point. We were slow. Let's neither of us be hasty now.", "do": [ { "add": { "dravec": -8 } } ] },
+          { "id": "f-him", "to": "him", "words": "Am I speaking with you, Margrave, or with him?", "do": [ { "add": { "dravec": 10 } }, { "stance": { "of": "oath", "standing": -10 } } ] },
+          { "id": "f-let", "words": "(Let it pass.)" }
+        ] },
+        { "id": "eased", "lines": [ { "who": "Dravec", "text": "Hm. That one can count, at least." }, { "who": "Hask", "text": "You have made him smile, Captain. I had not thought it possible." } ] },
+        { "id": "him", "lines": [ { "who": "Hask", "text": "With me. For as long as this ship is mine. Good day, Captain." } ] },
+        { "id": "people", "lines": [ { "who": "Hask", "text": "Then we care for the same thing, in our fashion. I would not be the first bad dream of a people who hide nothing from each other." } ], "patience": 45, "silence": "f-same", "replies": [
+          { "id": "f-how", "tone": "question", "to": "slip", "words": "How do you know they hide nothing from each other?", "do": [ { "set": { "teller": 2 } } ] },
+          { "id": "f-same", "tone": "courtesy", "words": "Then we have something to build on.", "do": [ { "stance": { "of": "oath", "trust": 3, "standing": 3 } } ] }
+        ] },
+        { "id": "slip", "lines": [ { "who": "Hask", "text": "... One hears things. Forgive me, I am needed on the deck." } ] }
+      ]
+    },
+
+    // ---- Speaking with Hask later. It comes back to "hub" until someone says goodbye. ----
+    {
+      "id": "channel", "with": "oath",
+      "parts": [
+        { "id": "open", "to": "hub", "lines": [
+          { "who": "Hask", "text": "Captain. My second believes I speak to you too often. Be brief.", "when": { "variables": { "dravec": { "atLeast": 50 } } } },
+          { "who": "Hask", "text": "Captain. I had hoped you would call.", "when": { "stance": { "of": "oath", "trust": { "atLeast": 45 } }, "variables": { "dravec": { "atMost": 49.9 } } } },
+          { "who": "Hask", "text": "Captain. I am listening.", "when": { "stance": { "of": "oath", "trust": { "atMost": 44 } }, "variables": { "dravec": { "atMost": 49.9 } } } }
+        ] },
+        { "id": "hub", "lines": [], "patience": 90, "silence": "h-bye", "replies": [
+          { "id": "h-wreck", "tone": "question", "to": "wreck", "words": "What do you think happened to that ship?" },
+          { "id": "h-show", "tone": "courtesy", "to": "shown", "words": "We found its recorder. You should see the last entries.", "when": { "fired": "read-recorder", "not": { "said": "h-price" } },
+            "do": [ { "add": { "candor": 1, "dravec": -12 } }, { "stance": { "of": "oath", "trust": 12, "standing": 5 } } ] },
+          { "id": "h-price", "tone": "demand", "to": "price", "words": "We have its recorder. What is that worth to you?", "when": { "fired": "read-recorder", "not": { "said": "h-show" } } },
+          { "id": "h-ithren", "tone": "question", "to": "ithren", "words": "It was the city of Ithren that told you, wasn't it?", "when": { "all": [ { "fired": "decoded" }, { "not": { "fired": "proof" } } ], "variables": { "teller": { "atLeast": 1 } } } },
+          { "id": "h-honest", "tone": "courtesy", "to": "honest", "words": "I know about your agreement with Ithren. I've told no one. I'd rather hear it from you.", "when": { "any": [ { "fired": "proof" }, { "said": "h-name" } ], "not": { "said": "h-threat" } },
+            "do": [ { "add": { "candor": 1 } }, { "stance": { "of": "oath", "trust": 10 } } ] },
+          { "id": "h-threat", "tone": "warning", "to": "threat", "words": "I know about Ithren. The other three cities would be interested.", "when": { "any": [ { "fired": "proof" }, { "said": "h-name" } ], "not": { "said": "h-honest" } },
+            "do": [ { "add": { "dravec": 10 } }, { "stance": { "of": "oath", "fear": 15, "trust": -8 } } ] },
+          { "id": "h-dravec", "tone": "question", "to": "dravec", "words": "Your second is not happy with you.", "when": { "fired": "two-voices" } },
+          { "id": "h-early", "tone": "offer", "to": "early", "again": true, "words": "Let's settle this in writing, Margrave.", "when": { "not": { "all": [ { "fired": "at-the-wreck" }, { "variables": { "candor": { "atLeast": 1 } } }, { "stance": { "of": "oath", "trust": { "atLeast": 45 }, "standing": { "atLeast": 35 } } } ] } },
+            "do": [ { "stance": { "of": "oath", "standing": -4 } } ] },
+          { "id": "h-terms", "tone": "offer", "to": "terms", "again": true, "words": "Let's settle this in writing, Margrave.", "when": { "fired": "at-the-wreck", "variables": { "candor": { "atLeast": 1 } }, "stance": { "of": "oath", "trust": { "atLeast": 45 }, "standing": { "atLeast": 35 } } } },
+          { "id": "h-bye", "again": true, "words": "That's all for now." }
+        ] },
+        { "id": "wreck", "to": "hub", "lines": [
+          { "who": "Hask", "text": "I think it was whole one moment, and not the next. I have looked at a great many dead ships, Captain. They fight. This one did not have time." }
+        ] },
+        { "id": "shown", "to": "hub", "lines": [
+          { "who": "Hask", "text": "\"The current was there at every mark. Then it was not.\" ... You could have kept this." },
+          { "who": "Hask", "text": "Two of my own ships are overdue in the Marches. I had been telling their families it was weather." }
+        ] },
+        { "id": "price", "lines": [ { "who": "Hask", "text": "Ah. So we are merchants after all. Name it, then." } ], "patience": 60, "silence": "h-drop", "replies": [
+          { "id": "h-name", "tone": "question", "to": "named", "words": "A name. Who told you about this wreck?", "do": [ { "stance": { "of": "oath", "trust": -4 } } ] },
+          { "id": "h-leave", "tone": "demand", "to": "refused", "words": "You leave. Today.", "do": [ { "add": { "dravec": 10 } }, { "stance": { "of": "oath", "trust": -6 } } ] },
+          { "id": "h-gift", "tone": "courtesy", "to": "shown", "words": "Nothing. Forget I asked. You should read it.", "do": [ { "add": { "candor": 1, "dravec": -5 } }, { "stance": { "of": "oath", "trust": 9 } } ] },
+          { "id": "h-drop", "words": "I'll let you know." }
+        ] },
+        { "id": "named", "to": "hub", "lines": [
+          { "who": "Hask", "text": "The Lantern Council of Ithren. They have a lamp on this moon, and no one to tell but me. There. You have bought it. I hope you like it." }
+        ] },
+        { "id": "refused", "to": "hub", "lines": [ { "who": "Dravec", "text": "Let them keep their box. We have the ship." }, { "who": "Hask", "text": "For once we agree. No, Captain." } ] },
+        { "id": "ithren", "to": "hub", "lines": [ { "who": "Hask", "text": "You have a guess, and a good one. When you have more than a guess, ask me again, and I will not insult you with a lie." } ] },
+        { "id": "honest", "to": "hub", "lines": [
+          { "who": "Hask", "text": "... They have a fever there. It takes one child in nine. They asked for medicine, and I had medicine. The landing place was the Throne's price. It was not mine." }
+        ] },
+        { "id": "threat", "to": "hub", "lines": [
+          { "who": "Hask", "text": "Tell them, then, and watch the medicine stop. I wonder which of us their children would call the villain." }
+        ] },
+        { "id": "dravec", "lines": [ { "who": "Hask", "text": "He thinks I am giving away the Marches one courtesy at a time. Half the deck agrees with him. What would you have me do about it?" } ], "patience": 60, "silence": "h-none", "replies": [
+          { "id": "h-credit", "tone": "offer", "to": "credit", "words": "Tell them I backed away from you. I won't deny it.", "do": [ { "add": { "dravec": -20 } }, { "stance": { "of": "oath", "standing": 12, "trust": 4 } } ] },
+          { "id": "h-firm", "to": "firm", "words": "Put him off your bridge, before he puts you off it.", "do": [ { "add": { "dravec": 12 } }, { "stance": { "of": "oath", "standing": -5 } } ] },
+          { "id": "h-none", "to": "hub", "words": "That's between you and your crew." }
+        ] },
+        { "id": "credit", "to": "hub", "lines": [ { "who": "Hask", "text": "You would let my crew think less of you, to let them think more of me. That is ... an odd kind of weapon, Captain. It works." } ] },
+        { "id": "firm", "to": "hub", "lines": [ { "who": "Hask", "text": "He heard that. So did everyone. You meant it kindly, I think." } ] },
+        { "id": "early", "to": "hub", "lines": [
+          { "who": "Hask", "text": "I have not even reached the thing we would divide. Later, Captain.", "when": { "not": { "fired": "at-the-wreck" } } },
+          { "who": "Hask", "text": "Accords come after trust. So far I have your manners, but you have told me nothing you did not have to.", "when": { "fired": "at-the-wreck", "variables": { "candor": { "atMost": 0 } } } },
+          { "who": "Hask", "text": "If I signed anything today, my own crew would tear it up. Help me stand, and then ask me again.", "when": { "fired": "at-the-wreck", "variables": { "candor": { "atLeast": 1 } }, "stance": { "of": "oath", "standing": { "atMost": 34 } } } },
+          { "who": "Hask", "text": "You have been honest, and you have been sharp. I am still weighing which of the two I would be signing with.", "when": { "fired": "at-the-wreck", "variables": { "candor": { "atLeast": 1 } }, "stance": { "of": "oath", "standing": { "atLeast": 35 } } } }
+        ] },
+        { "id": "terms", "lines": [ { "who": "Hask", "text": "In writing. Yes. Words bind, Captain, where ships merely threaten. Name your terms, and I will answer yes or no." } ], "patience": 120, "silence": "h-think", "replies": [
+          { "id": "seal", "tone": "offer", "to": "sealed", "words": "Neither of us touches the wreck until the Seliri can decide what it is." },
+          { "id": "share", "tone": "offer", "to": "shared", "words": "We study it together, and share everything we learn." },
+          { "id": "withdraw", "tone": "request", "to": "withdrawn", "words": "You leave now. I send you everything we find.", "when": { "scanned": "wreck", "stance": { "of": "oath", "trust": { "atLeast": 55 } } } },
+          { "id": "search", "tone": "offer", "to": "searching", "words": "Forget the wreck. Let's go and find your two ships, together.", "when": { "any": [ { "said": "h-show" }, { "said": "h-gift" } ], "said": "h-honest", "stance": { "of": "oath", "trust": { "atLeast": 60 } } } },
+          { "id": "h-think", "again": true, "to": "waiting", "words": "I need a little time first." }
+        ] },
+        { "id": "waiting", "lines": [ { "who": "Hask", "text": "Take it. But my people do not stop working while you think." } ] },
+        { "id": "sealed", "lines": [ { "who": "Hask", "text": "Neither hand on it, until those below decide. My crew will call it a loss. I find I can sign it. Farewell, Captain." } ] },
+        { "id": "shared", "lines": [ { "who": "Hask", "text": "Then our people will stand side by side and watch each other work. Dravec will hate it. Very well." } ] },
+        { "id": "withdrawn", "lines": [ { "who": "Hask", "text": "You ask a great deal on your word alone. I find I believe it. The Oath withdraws." } ] },
+        { "id": "searching", "lines": [
+          { "who": "Hask", "text": "... My two ships. You would take a Concord vessel into the Marches, for Auric crews." },
+          { "who": "Hask", "text": "Dravec, plot a course. No, do not argue. Your brother is on one of them." }
+        ] }
+      ]
+    },
+
+    // ---- Dravec forces the matter ----
+    {
+      "id": "challenge", "with": "oath",
+      "parts": [
+        { "id": "open", "patience": 35, "silence": "d-silent", "lines": [
+          { "who": "Dravec", "text": "Enough. Margrave, the crew asks why we trade words with a survey ship. So do I.", "alarm": true },
+          { "who": "Hask", "text": "You will hold your tongue on my bridge." },
+          { "who": "Vance", "text": "The channel's still open, Captain. They can all hear you." }
+        ], "replies": [
+          { "id": "d-hask", "tone": "courtesy", "to": "hask", "words": "Margrave, you have the deck. I speak to you, and to no one else.", "do": [ { "add": { "dravec": -15 } }, { "stance": { "of": "oath", "standing": 10, "trust": 4 } } ] },
+          { "id": "d-crew", "to": "crew", "words": "Crew of the Oath: something killed that ship without a fight. Let your captain find out what, before it finds you.", "when": { "fired": "read-recorder" }, "do": [ { "add": { "dravec": -35 } }, { "stance": { "of": "oath", "standing": 5 } } ] },
+          { "id": "d-yield", "tone": "offer", "to": "yielded", "words": "We'll back off ten kilometers. Nobody can say he gave ground.", "do": [ { "add": { "dravec": -30 } }, { "stance": { "of": "oath", "standing": 8 } } ] },
+          { "id": "d-dravec", "tone": "warning", "to": "dared", "words": "Dravec. If you want a fight, ask me for one yourself.", "do": [ { "add": { "dravec": 20 } }, { "stance": { "of": "oath", "standing": -10 } } ] },
+          { "id": "d-silent", "words": "(Say nothing.)", "do": [ { "add": { "dravec": 8 } } ] }
+        ] },
+        { "id": "hask", "lines": [ { "who": "Hask", "text": "You hear, Dravec? Even they know whose ship this is. Back to your post." } ] },
+        { "id": "crew", "lines": [ { "who": "Calder", "text": "It's gone quiet over there. Somebody asked Dravec a question, and I don't think he had an answer." } ] },
+        { "id": "yielded", "lines": [
+          { "who": "Hask", "text": "There, Dravec. They give ground. Write that in your log." },
+          { "who": "Vance", "text": "That's a promise now, Captain. Ten kilometers clear of the Oath, and soon. They'll be measuring." }
+        ] },
+        { "id": "dared", "lines": [ { "who": "Dravec", "text": "I may do that." }, { "who": "Hask", "text": "Captain, whatever that was, please do not do it again." } ] }
+      ]
+    },
+    {
+      "id": "last-word", "with": "oath",
+      "parts": [
+        { "id": "open", "patience": 20, "silence": "l-silent", "lines": [
+          { "who": "Dravec", "text": "I have the deck. Weapons to full. You have a few breaths left, survey ship.", "alarm": true }
+        ], "replies": [
+          { "id": "l-crew", "words": "Before you fire: ask yourselves what killed that ship. We know.", "to": "doubt", "when": { "fired": "read-recorder", "not": { "said": "d-crew" } }, "do": [ { "set": { "dravec": 55 } }, { "shields": { "ship": "oath", "raised": false } } ] },
+          { "id": "l-leave", "words": "Hold your fire. We're leaving.", "to": "leaving" },
+          { "id": "l-shields", "words": "Shields up. If he wants this, it's on him.", "do": [ { "shields": { "ship": "player", "raised": true } } ] },
+          { "id": "l-silent", "words": "(Say nothing.)" }
+        ] },
+        { "id": "doubt", "lines": [ { "who": "Hask", "text": "Stand down, Dravec. Look at their faces. They want to hear the answer, and so do I." }, { "who": "Vance", "text": "He's holding, Captain. That won't work a second time." } ] },
+        { "id": "leaving", "lines": [ { "who": "Dravec", "text": "Then go. Thirty kilometers. If I see you closer in two minutes, I will take it as an answer." } ] }
+      ]
+    },
+
+    // ---- Speaking to the Seliri ----
+    {
+      "id": "to-the-chorus",
+      "parts": [
+        { "id": "open", "lines": [
+          { "who": "Ilsk", "text": "Without the Council's word, Captain, this is on your authority alone. It cannot be taken back." },
+          { "who": "Desmet", "text": "I can reach all four cities at once, in the open. What do I tell them?" }
+        ], "patience": 90, "silence": "c-wait", "replies": [
+          { "id": "c-names", "words": "Our name, and that we come from another star. Nothing else.", "to": "sent" },
+          { "id": "c-all", "words": "Who we are, and that another ship is here, and why.", "to": "sent" },
+          { "id": "c-fear", "words": "Tell them they're in danger, and we're here to protect them.", "to": "sent" },
+          { "id": "c-wait", "words": "Not yet. Stand by.", "again": true }
+        ] },
+        { "id": "sent", "lines": [
+          { "who": "Desmet", "text": "Sending. ... They see us. They all see us." },
+          { "who": "Desmet", "text": "Sael is answering already. \"We saw your star come in tonight. We have kept a lamp lit.\"", "when": { "variables": { "seen": { "is": 1 } } } },
+          { "who": "Desmet", "text": "Sael is answering. \"How long have you been there, in the dark?\" ... I don't know what to say to that, Captain.", "when": { "variables": { "seen": { "is": 0 } } } }
+        ] }
+      ]
+    },
+    {
+      "id": "to-ithren",
+      "parts": [
+        { "id": "open", "lines": [
+          { "who": "Desmet", "text": "To Ithren alone, in the dark, the way the Throne did it. What do we offer them?" }
+        ], "patience": 90, "silence": "i-wait", "replies": [
+          { "id": "i-medicine", "words": "Medicine, as good as the Throne's, and nothing asked in return.", "to": "sent" },
+          { "id": "i-silence", "words": "Our silence, if they let us have the wreck.", "to": "sent" },
+          { "id": "i-wait", "words": "Not yet. Stand by.", "again": true }
+        ] },
+        { "id": "sent", "lines": [ { "who": "Desmet", "text": "One lamp, very low. \"We accept. Do not use the tall mirrors.\" ... I feel like I should wash my hands." } ] }
+      ]
+    }
+  ],
+
+  // What officers say when asked. The first that fits is said, so the most particular
+  // come first.
+  "counsel": [
+    { "who": "Vance", "when": { "talking": "last-word" }, "text": "She's heavier than us and slower. We could take her, maybe. We could outrun her for certain." },
+    { "who": "Vance", "when": { "talking": "challenge" }, "text": "Back Hask. A captain who's shouted down on his own bridge is a captain who has to prove something." },
+    { "who": "Vance", "when": { "talking": "channel.terms" }, "text": "Pick something he can carry home. If his crew spits on it, it won't outlive the week." },
+    { "who": "Vance", "when": { "talking": "first-contact" }, "text": "Give him his title and let him talk. Proud men tell you things when they think it's their idea." },
+    { "who": "Vance", "when": { "talking": "approach" }, "text": "I'd go in fast. If there's anyone alive on that thing, slow is no kindness." },
+    { "who": "Vance", "when": { "fired": "fight" }, "text": "Keep our strong shield to her and take out the engines. A ship that can't chase us is a ship we don't have to kill." },
+    { "who": "Vance", "when": { "fired": "met", "variables": { "candor": { "atMost": 0 } } }, "text": "Hask won't sign with a stranger. Bring him something true that we didn't have to give him." },
+    { "who": "Vance", "when": { "fired": "met" }, "text": "He's listening to us now. I'd put terms to him before Dravec runs out of patience." },
+    { "who": "Vance", "text": "One thing at a time, Captain. Find out what's out there." },
+
+    { "who": "Ilsk", "when": { "talking": "to-the-chorus" }, "text": "If you must, then all of it, and plainly. A people who hide nothing will not forgive half an answer." },
+    { "who": "Ilsk", "when": { "talking": "to-ithren" }, "text": "I would sooner you broke the Charter in daylight than kept a secret like this one." },
+    { "who": "Ilsk", "when": { "talking": "channel.terms" }, "text": "Seal it. It lies over their world. It is the only term that leaves the choice with the people it belongs to." },
+    { "who": "Ilsk", "when": { "talking": "last-word" }, "text": "If he fires first, the Charter permits an answer. Not before." },
+    { "who": "Ilsk", "when": { "talking": "challenge" }, "text": "Do not answer Dravec. He wants a quarrel he can report." },
+    { "who": "Ilsk", "when": { "talking": "first-contact" }, "text": "Say that people live here. If he has any shame, it will be useful." },
+    { "who": "Ilsk", "when": { "talking": "approach" }, "text": "Go in dark. The wreck has waited. Their first sight of us should not be an accident." },
+    { "who": "Ilsk", "when": { "fired": "proof", "not": { "fired": "settled" } }, "text": "We hold a secret that would break their Chorus. To use it is interference. To keep it is also a choice, and I like neither." },
+    { "who": "Ilsk", "when": { "not": { "fired": "found-wreck" } }, "text": "A scan needs us within six kilometers of the wreck. I would like to see it before I have opinions." },
+    { "who": "Ilsk", "when": { "not": { "fired": "read-recorder" } }, "text": "We know that it died, not why. Until we do, everyone here is guessing, the Margrave too." },
+    { "who": "Ilsk", "text": "The Charter says wait. I have noticed that nobody else here intends to." },
+
+    { "who": "Oduya", "when": { "talking": "channel.terms" }, "text": "Study it together. I don't care whose flag is on the wrench. Whatever did this will do it again." },
+    { "who": "Oduya", "when": { "talking": "approach" }, "text": "Fast. If there's a recorder on that ship, its battery is dying while we're being polite." },
+    { "who": "Oduya", "when": { "fired": "read-recorder", "not": { "any": [ { "said": "h-show" }, { "said": "h-gift" } ] } }, "text": "Show Hask that recorder. He flies the same currents we do. I'd want to be told." },
+    { "who": "Oduya", "when": { "fired": "found-recorder", "not": { "fired": "read-recorder" } }, "text": "Let me at that recorder. Give the order under MISSION, and I'll have it open in a minute." },
+    { "who": "Oduya", "when": { "fired": "found-wreck", "not": { "said": "sweep" } }, "text": "Ships like that carry a recorder built to be thrown clear. Have Calder sweep for it." },
+    { "who": "Oduya", "when": { "fired": "silence" }, "text": "Our message is stuck, that ship is dead, and the current is wrong. I'm an engineer. I don't believe in three coincidences." },
+    { "who": "Oduya", "text": "She's running sweet, Captain. It's the space around her I don't like." },
+
+    { "who": "Desmet", "when": { "talking": "to-the-chorus" }, "text": "Don't frighten them. Whatever we say first is what we'll be to them for a hundred years." },
+    { "who": "Desmet", "when": { "talking": "to-ithren" }, "text": "If we do this, let it at least be medicine." },
+    { "who": "Desmet", "when": { "talking": "challenge" }, "text": "It isn't Dravec you have to win. It's the thirty people standing behind him." },
+    { "who": "Desmet", "when": { "talking": "first-contact" }, "text": "Listen for what he doesn't say. He was very quick to know where that wreck was." },
+    { "who": "Desmet", "when": { "talking": "channel", "fired": "proof" }, "text": "He's ashamed of Ithren. You can use that, or you can be kind about it. You can't do both." },
+    { "who": "Desmet", "when": { "fired": "light", "not": { "any": [ { "said": "listen" }, { "fired": "decoded" } ] } }, "text": "Let me listen to that light, Captain. Give the order under MISSION." },
+    { "who": "Desmet", "when": { "fired": "decoded", "not": { "fired": "proof" } }, "text": "That lamp is real, and it's on Orr. Get me within four kilometers and I can read what it has stored." },
+    { "who": "Desmet", "when": { "fired": "proof" }, "text": "Tell the Chorus, or let Sael find it, or talk to Hask about it first. But they'll find out one day, and they'll ask who knew." },
+    { "who": "Desmet", "text": "I've been watching Sael say goodnight to Ithren. It takes them an hour. I'd hate to be what stops it." },
+
+    { "who": "Calder", "when": { "talking": "last-word" }, "text": "Shields, Captain. Whatever you say to him, say it with shields up." },
+    { "who": "Calder", "when": { "talking": "challenge" }, "text": "Let him see we'd fight. Dravec only respects one thing." },
+    { "who": "Calder", "when": { "talking": "channel.terms" }, "text": "Get them out of here. A deal where they stay is a deal we have to guard." },
+    { "who": "Calder", "when": { "fired": "fight" }, "text": "Her sides are the soft spot. Stay out from under those forward guns." },
+    { "who": "Calder", "when": { "fired": "at-the-wreck", "not": { "fired": "in-the-way" } }, "text": "If you want to slow them down without a shot, park us within three kilometers of the wreck. They can't work around us." },
+    { "who": "Calder", "when": { "fired": "found-wreck", "not": { "said": "sweep" } }, "text": "There's a debris trail off that wreck. I can sweep it if you give the order, under MISSION." },
+    { "who": "Calder", "text": "Sensors are clear. That's never as comforting as it sounds." }
+  ],
+
   "triggers": [
     // ---- Before the Oath ----
-    { "id": "start", "when": {}, "do": [
-      { "after": 3, "say": { "who": "Vance", "text": "Our message to the Council is on its way. Round trip should be under twenty minutes." } },
-      { "after": 10, "say": { "who": "Calder", "text": "That metal on Orr is ten kilometers off the bow, Captain. We could scan it from here." } }
-    ] },
+    { "id": "start", "when": {}, "do": [ { "after": 2, "talk": "approach" } ] },
     { "id": "long-range", "when": { "standingOrders": { "sensors": "longrange" } }, "do": [ { "add": { "dravec": -10 } } ] },
     { "id": "head-start", "when": { "standingOrders": { "sensors": "survey" } }, "do": [ { "add": { "decoded": 20 } } ] },
-    { "id": "scanned", "when": { "scanned": "wreck" }, "do": [
-      { "objectives": { "wreck": "done" } },
-      { "report": { "who": "Ilsk", "title": "The object on Orr", "text": "It is a ship, and it left the Aether violently. The hull is folded in ways no hull should fold. The failure pattern matches nothing in our records, or in anyone's." } },
-      { "after": 5, "say": { "who": "Oduya", "text": "I'd like to know what does that to a drive, Captain. Before it does it to ours." } }
+    { "id": "too-bright", "when": { "said": "a-dark", "speed": { "ship": "player", "atLeast": 430 }, "not": { "any": [ { "fired": "found-wreck" }, { "fired": "arrival" } ] } }, "do": [
+      { "set": { "seen": 1 } },
+      { "say": { "who": "Ilsk", "text": "That is well over four hundred, Captain. If anyone in Sael was looking up just now, they have seen us." } }
+    ] },
+    { "id": "found-wreck", "when": { "scanned": "wreck" }, "do": [
+      { "objectives": { "wreck": "done", "cause": "open" } },
+      { "report": { "who": "Ilsk", "title": "The ship over Orr", "text": "It left the Aether violently. The hull is folded in ways no hull should fold, all at once, from bow to stern. No weapon did this. The pattern matches nothing in our records, or in anyone's." } },
+      { "say": { "who": "Ilsk", "text": "It is a ship. It is folded, Captain, like paper. No weapon does that. I would very much like to know what does." } },
+      { "say": { "who": "Oduya", "text": "So would I, before it does it to us. A ship like that throws its recorder clear at the end. Calder could sweep for it. The order's under MISSION." } }
+    ] },
+    { "id": "sweeping", "when": { "said": "sweep" }, "do": [ { "say": { "who": "Calder", "text": "Sweeping. There's a trail of scrap leading away from it. Give me a moment." } } ] },
+    { "id": "swept", "when": { "since": { "trigger": "sweeping", "seconds": 18 } }, "do": [
+      { "spawn": "recorder" },
+      { "say": { "who": "Calder", "text": "Got something. Small, warm and blinking, thirty-odd kilometers down the trail. We'll have to get close to read it." } }
+    ] },
+    { "id": "found-recorder", "when": { "scanned": "recorder" }, "do": [
+      { "say": { "who": "Oduya", "text": "That's a flight recorder, and it still has power. Say the word and I'll open it up." } }
+    ] },
+    { "id": "reading", "when": { "said": "entries" }, "do": [ { "say": { "who": "Oduya", "text": "On it. It's old code, and whoever wrote it did not like company. Half a minute." } } ] },
+    { "id": "read-recorder", "when": { "since": { "trigger": "reading", "seconds": 32 }, "quiet": true }, "do": [
+      { "objectives": { "cause": "done" } },
+      { "report": { "who": "Oduya", "title": "The last entries", "text": "It's all navigation. Bearing, current, bearing, current, for eleven days, as steady as breathing. The last entry says: \"The current was there at every mark. Then it was not.\" There's nothing after that." } },
+      { "say": { "who": "Oduya", "text": "It's nothing but navigation, right up to the end. Listen to the last entry. \"The current was there at every mark. Then it was not.\"" } },
+      { "say": { "who": "Vance", "text": "Currents don't stop." } },
+      { "say": { "who": "Oduya", "text": "No. They don't." } }
     ] },
 
     // ---- The Oath arrives ----
-    { "id": "arrival", "when": { "after": 25 }, "do": [
+    { "id": "arrival", "when": { "quiet": true, "any": [ { "since": { "trigger": "read-recorder", "seconds": 20 } }, { "after": 330 } ] }, "do": [
       { "spawn": "oath" },
-      { "objectives": { "matter": "open" } },
-      { "after": 1, "say": { "who": "Calder", "text": "Contact. An Auric vessel is dropping out of the current near Orr. Transponder reads the Gilded Oath.", "alarm": true } }
+      { "objectives": { "matter": "open", "peace": "open" } },
+      { "say": { "who": "Calder", "text": "Contact! A ship is dropping out of the current near Orr. She's Auric. The transponder reads Gilded Oath.", "alarm": true } }
     ] },
     { "id": "caught-early", "when": { "fired": "arrival", "standingOrders": { "sensors": "longrange" } }, "do": [
-      { "after": 5, "say": { "who": "Calder", "text": "Long-range watch caught her early. She knows it, too." } }
+      { "say": { "who": "Calder", "text": "Long-range watch had her before she had us. She knows it, too." } }
     ] },
-    { "id": "shields-first", "when": { "since": { "trigger": "arrival", "seconds": 3 }, "standingOrders": { "vessel": "shields" } }, "do": [
+    { "id": "shields-first", "when": { "fired": "arrival", "standingOrders": { "vessel": "shields" } }, "do": [
       { "shields": { "ship": "player", "raised": true } },
       { "say": { "who": "Vance", "text": "Shields are up, under your standing orders. They will have seen that." } }
     ] },
-    { "id": "greeting", "when": { "since": { "trigger": "arrival", "seconds": 12 } }, "do": [
-      { "say": { "who": "Hask", "text": "Concord vessel. I am Severin Hask, Margrave of the Outer Marches, aboard the Gilded Oath. We have business at this moon. I trust we may conduct ours without inconvenience." } },
-      { "after": 7, "say": { "who": "Vance", "text": "He is waiting for an answer, Captain. Target the Oath and open HAIL." } }
+    { "id": "greeting", "when": { "fired": "arrival", "quiet": true, "not": { "fired": "fight" } }, "do": [ { "talk": "first-contact" } ] },
+    { "id": "met", "when": { "since": { "trigger": "greeting", "seconds": 1 }, "quiet": true, "not": { "fired": "fight" } }, "do": [
+      { "say": { "who": "Vance", "text": "They're making for the wreck. If you want him again, target the Oath and open HAIL. He may say more once we have something to say to him." } }
     ] },
-    { "id": "light", "when": { "since": { "trigger": "arrival", "seconds": 35 } }, "do": [
+    { "id": "channel", "every": 1, "when": { "hailed": { "to": "oath" }, "fired": "met", "quiet": true, "not": { "any": [ { "fired": "settled" }, { "fired": "fight" }, { "fired": "arming" } ] } }, "do": [ { "talk": "channel" } ] },
+    { "id": "light", "when": { "since": { "trigger": "met", "seconds": 25 }, "quiet": true }, "do": [
       { "objectives": { "secret": "open" } },
-      { "say": { "who": "Desmet", "text": "There's light-traffic between Ithren and the Oath. A Seliri city, talking to a Throne ship. Say the word and I'll listen in." } }
+      { "say": { "who": "Desmet", "text": "Captain, someone is flashing a lamp at the Oath, and it isn't the Oath's own people. It's Seliri light. I can listen in, if you give the order." } }
     ] },
-    { "id": "silence", "when": { "since": { "trigger": "arrival", "seconds": 70 } }, "do": [
-      { "say": { "who": "Vance", "text": "No reply from the Council. The relay shows our message still in transit. Aether latency is six times normal." } },
-      { "after": 5, "say": { "who": "Oduya", "text": "Six times? The currents out here were clean on the last survey." } },
-      { "after": 11, "say": { "who": "Desmet", "text": "Then it's ours to decide. If you want the Seliri to hear from us, I can speak to them. MISSION has the orders." } }
+    { "id": "light-hint", "when": { "fired": "light", "variables": { "teller": { "atLeast": 1 } } }, "do": [
+      { "say": { "who": "Desmet", "text": "He said somebody told him about the wreck. I think that's somebody." } }
+    ] },
+    { "id": "silence", "when": { "since": { "trigger": "met", "seconds": 90 }, "quiet": true }, "do": [
+      { "say": { "who": "Vance", "text": "Still nothing from the Council. The relay shows our message in transit. The Aether is running six times slower than it should." } },
+      { "say": { "who": "Oduya", "text": "Six times? The currents out here were clean on the last survey." } },
+      { "say": { "who": "Desmet", "text": "Then nobody is coming to decide this for us. We could speak to the Seliri ourselves. I'd need to have listened to them first, to know how to say it." } }
     ] },
     { "id": "at-the-wreck", "when": { "distance": { "from": "oath", "to": "wreck", "under": 5000 } }, "do": [
-      { "say": { "who": "Calder", "text": "The Oath has reached the wreck. They're putting sensors on it. If we do nothing, they'll have all of it in a few minutes." } }
+      { "say": { "who": "Calder", "text": "The Oath has reached the wreck, and they're putting sensors on it. They'll have all of it in seven or eight minutes, if nobody gets in their way." } }
     ] },
     { "id": "surveying", "every": 1, "when": {
-        "fired": "at-the-wreck", "distance": { "from": "oath", "to": "wreck", "under": 5000 },
+        "fired": "at-the-wreck", "quiet": true, "distance": { "from": "oath", "to": "wreck", "under": 5000 },
         "not": { "any": [ { "fired": "settled" }, { "fired": "fight" }, { "distance": { "from": "player", "to": "wreck", "under": 3000 } } ] }
       }, "do": [ { "add": { "survey": 1 } } ] },
-    { "id": "in-the-way", "when": { "fired": "at-the-wreck", "distance": { "from": "player", "to": "wreck", "under": 3000 }, "not": { "fired": "settled" } }, "do": [
-      { "stance": { "of": "oath", "fear": 10, "trust": 2 } },
-      { "add": { "dravec": 5 } },
-      { "say": { "who": "Calder", "text": "Helm has us between the Oath and the wreck. They can't work around us." } }
+    { "id": "in-the-way", "when": { "fired": "at-the-wreck", "distance": { "from": "player", "to": "wreck", "under": 3000 }, "not": { "any": [ { "fired": "settled" }, { "fired": "fight" } ] } }, "do": [
+      { "stance": { "of": "oath", "fear": 8, "standing": -5 } },
+      { "add": { "dravec": 8 } },
+      { "say": { "who": "Calder", "text": "Helm has us between the Oath and the wreck. They can't work around us. They don't like it, either." } }
     ] },
 
-    // ---- What Hask says ----
-    { "id": "courtesy", "when": { "hailed": { "to": "oath", "tone": "courtesy" } }, "do": [
-      { "after": 2, "say": { "who": "Hask", "text": "Courtesy noted, Captain. It is rarer out here than it should be." } }
+    // ---- Dravec. Nothing builds up while people are talking. ----
+    { "id": "pressure", "every": 2, "when": { "fired": "met", "quiet": true, "not": { "any": [ { "fired": "settled" }, { "fired": "fight" } ] } }, "do": [ { "add": { "dravec": 0.3 } } ] },
+    { "id": "pressure-fear", "every": 2, "when": { "fired": "met", "quiet": true, "stance": { "of": "oath", "fear": { "atLeast": 50 } }, "not": { "any": [ { "fired": "settled" }, { "fired": "fight" } ] } }, "do": [ { "add": { "dravec": 0.5 } } ] },
+    { "id": "pressure-shame", "every": 2, "when": { "fired": "met", "quiet": true, "stance": { "of": "oath", "standing": { "atMost": 39 } }, "not": { "any": [ { "fired": "settled" }, { "fired": "fight" } ] } }, "do": [ { "add": { "dravec": 0.5 } } ] },
+    { "id": "pressure-threat", "every": 2, "when": { "fired": "met", "quiet": true, "escalation": { "with": "oath", "atLeast": "threat" }, "not": { "any": [ { "fired": "settled" }, { "fired": "fight" } ] } }, "do": [ { "add": { "dravec": 0.4 } } ] },
+    { "id": "locked", "when": { "event": { "kind": "holdRaised" } }, "do": [ { "add": { "dravec": 8 } } ] },
+    { "id": "two-voices", "when": { "fired": "met", "quiet": true, "variables": { "dravec": { "atLeast": 45 } }, "not": { "any": [ { "fired": "settled" }, { "fired": "fight" } ] } }, "do": [
+      { "say": { "who": "Desmet", "text": "There are two voices on their bridge, and only one of them is Hask's. The other is his second, Dravec. He wants us gone, or worse." } }
     ] },
-    { "id": "question", "when": { "hailed": { "to": "oath", "tone": "question" } }, "do": [
-      { "after": 2, "say": { "who": "Hask", "text": "A derelict of uncertain origin. The Throne's interests are its own affair. I will say this much: it is not greed that brings me." } }
+    { "id": "dravec-speaks", "when": { "fired": "two-voices", "quiet": true, "variables": { "dravec": { "atLeast": 70 } }, "not": { "any": [ { "fired": "settled" }, { "fired": "fight" } ] } }, "do": [ { "talk": "challenge" } ] },
+    { "id": "promise-kept", "when": { "said": "d-yield", "since": { "trigger": "dravec-speaks", "seconds": 90 }, "distance": { "from": "player", "to": "oath", "over": 10000 }, "not": { "fired": "promise-broken" } }, "do": [
+      { "stance": { "of": "oath", "trust": 5, "standing": 5 } },
+      { "say": { "who": "Vance", "text": "Ten kilometers clear. You could almost hear Hask breathe out." } }
     ] },
-    { "id": "request", "when": { "hailed": { "to": "oath", "tone": "request" } }, "do": [
-      { "after": 2, "say": { "who": "Hask", "text": "You ask for help over a moon you were watching in secret. Let us begin with candor, Captain, and see where it leads." } }
+    { "id": "promise-broken", "when": { "since": { "trigger": "dravec-speaks", "seconds": 91 }, "said": "d-yield", "not": { "any": [ { "fired": "promise-kept" }, { "fired": "settled" }, { "fired": "fight" } ] } }, "do": [
+      { "stance": { "of": "oath", "trust": -15, "standing": -12 } }, { "add": { "dravec": 25 } },
+      { "say": { "who": "Hask", "text": "Ten kilometers, you said. You have made a liar of me on my own bridge, Captain.", "alarm": true } }
     ] },
-    { "id": "demand", "when": { "hailed": { "to": "oath", "tone": "demand" } }, "do": [
-      { "add": { "dravec": 6 } },
-      { "after": 2, "say": { "who": "Hask", "text": "The Concord claims a great many things it cannot hold." } }
-    ] },
-    { "id": "warning", "when": { "hailed": { "to": "oath", "tone": "warning" } }, "do": [
-      { "add": { "dravec": 10 } },
-      { "after": 2, "say": { "who": "Hask", "text": "A warning. How very Concordian, to threaten while speaking of law." } }
-    ] },
-    { "id": "too-soon", "every": 5, "when": { "answered": { "from": "oath", "reply": "refused" }, "hailed": { "to": "oath", "tone": "offer" }, "not": { "fired": "accord" } }, "do": [
-      { "stance": { "of": "oath", "standing": -5 } },
-      { "say": { "who": "Hask", "text": "We have barely exchanged names. Accords come after trust, not before." } }
-    ] },
-    { "id": "accord", "when": { "answered": { "from": "oath", "reply": "accepted" } }, "do": [
-      { "stance": { "of": "oath", "trust": 5 } },
-      { "say": { "who": "Hask", "text": "A written accord. Yes. Words bind, Captain, where ships merely threaten. Let me see first what it is we would divide." } }
-    ] },
-    { "id": "terms", "when": { "all": [ { "fired": "accord" }, { "since": { "trigger": "at-the-wreck", "seconds": 4 } } ], "not": { "fired": "settled" } }, "do": [
-      { "say": { "who": "Hask", "text": "Now, Captain. Name your terms." } },
-      { "after": 4, "say": { "who": "Vance", "text": "He'll hear terms. They're under HAIL." } }
-    ] },
-    { "id": "locked", "when": { "event": { "kind": "holdRaised" } }, "do": [ { "add": { "dravec": 5 } } ] },
-
-    // ---- Dravec ----
-    { "id": "pressure", "every": 2, "when": { "fired": "greeting", "not": { "any": [ { "fired": "settled" }, { "fired": "fight" } ] } }, "do": [ { "add": { "dravec": 0.5 } } ] },
-    { "id": "pressure-fear", "every": 2, "when": { "fired": "greeting", "stance": { "of": "oath", "fear": { "atLeast": 61 } }, "not": { "any": [ { "fired": "settled" }, { "fired": "fight" } ] } }, "do": [ { "add": { "dravec": 0.8 } } ] },
-    { "id": "pressure-shame", "every": 2, "when": { "fired": "greeting", "stance": { "of": "oath", "standing": { "atMost": 39 } }, "not": { "any": [ { "fired": "settled" }, { "fired": "fight" } ] } }, "do": [ { "add": { "dravec": 1 } } ] },
-    { "id": "pressure-threat", "every": 2, "when": { "fired": "greeting", "escalation": { "with": "oath", "atLeast": "threat" }, "not": { "any": [ { "fired": "settled" }, { "fired": "fight" } ] } }, "do": [ { "add": { "dravec": 0.5 } } ] },
-    { "id": "relief-trust", "every": 2, "when": { "fired": "greeting", "stance": { "of": "oath", "trust": { "atLeast": 51 } }, "variables": { "dravec": { "atLeast": 1 } }, "not": { "any": [ { "fired": "settled" }, { "fired": "fight" } ] } }, "do": [ { "add": { "dravec": -0.4 } } ] },
-    { "id": "two-voices", "when": { "variables": { "dravec": { "atLeast": 50 } } }, "do": [
-      { "say": { "who": "Desmet", "text": "There are two voices on their bridge, and only one of them is Hask's. The other is his second, Dravec. He wants us gone." } }
-    ] },
-    { "id": "dravec-speaks", "when": { "variables": { "dravec": { "atLeast": 75 } } }, "do": [
-      { "say": { "who": "Dravec", "text": "Margrave, the crew asks why we trade words with a survey ship. So do I." } },
-      { "after": 4, "say": { "who": "Vance", "text": "He is losing them, Captain. We don't have long." , "alarm": true } }
-    ] },
-    { "id": "arming", "when": { "variables": { "dravec": { "atLeast": 100 } }, "not": { "any": [ { "fired": "settled" }, { "fired": "fight" } ] } }, "do": [
+    { "id": "arming", "when": { "variables": { "dravec": { "atLeast": 100 } }, "quiet": true, "not": { "any": [ { "fired": "settled" }, { "fired": "fight" } ] } }, "do": [
       { "shields": { "ship": "oath", "raised": true } },
-      { "say": { "who": "Calder", "text": "Their weapons are charging. Dravec has the deck, or near enough. Ten seconds, Captain.", "alarm": true } }
+      { "talk": "last-word" }
     ] },
-    { "id": "they-fire", "when": { "since": { "trigger": "arming", "seconds": 10 }, "not": { "any": [ { "fired": "settled" }, { "fired": "fight" } ] } }, "do": [
+    { "id": "they-fire", "when": { "fired": "arming", "quiet": true, "any": [
+        { "said": "l-shields" }, { "said": "l-silent" },
+        { "said": "l-crew", "variables": { "dravec": { "atLeast": 100 } } },
+        { "said": "l-leave", "since": { "trigger": "arming", "seconds": 140 }, "distance": { "from": "player", "to": "oath", "under": 20000 } }
+      ], "not": { "any": [ { "fired": "settled" }, { "fired": "fight" } ] } }, "do": [
       { "order": { "ship": "oath", "kind": "attack", "target": "player" } },
       { "say": { "who": "Calder", "text": "The Oath is attacking!", "alarm": true } }
     ] },
 
     // ---- The light ----
     { "id": "listening", "when": { "said": "listen" }, "do": [
-      { "say": { "who": "Desmet", "text": "Listening. If you can spare more power for the sensors, it will go faster." } }
+      { "say": { "who": "Desmet", "text": "Listening. If you can spare the sensors more power, it will go faster. A hundred and twenty percent would do it." } }
     ] },
-    { "id": "decoding", "every": 1, "when": { "fired": "listening", "sees": "oath", "not": { "fired": "decoded" } }, "do": [ { "add": { "decoded": 1 } } ] },
-    { "id": "decoding-fast", "every": 1, "when": { "fired": "listening", "sees": "oath", "power": { "ship": "player", "system": "sensors", "atLeast": 1.2 }, "not": { "fired": "decoded" } }, "do": [ { "add": { "decoded": 1 } } ] },
-    { "id": "decoded", "when": { "variables": { "decoded": { "atLeast": 70 } } }, "do": [
+    { "id": "decoding", "every": 1, "when": { "fired": "listening", "not": { "fired": "decoded" } }, "do": [ { "add": { "decoded": 1 } } ] },
+    { "id": "decoding-fast", "every": 1, "when": { "fired": "listening", "power": { "ship": "player", "system": "sensors", "atLeast": 1.2 }, "not": { "fired": "decoded" } }, "do": [ { "add": { "decoded": 1 } } ] },
+    { "id": "decoded", "when": { "fired": "listening", "quiet": true, "variables": { "decoded": { "atLeast": 80 } } }, "do": [
+      { "spawn": "lamp" },
+      { "say": { "who": "Desmet", "text": "It's the city of Ithren, and they're using a lamp hidden on Orr itself, where the other cities can't see it. I've marked it." } },
+      { "say": { "who": "Desmet", "text": "The Seliri never hide anything in the light, Captain. This is hidden. If we get close to that lamp, I can read everything it has sent." } }
+    ] },
+    { "id": "proof", "when": { "scanned": "lamp" }, "do": [
       { "objectives": { "secret": "done" } },
-      { "say": { "who": "Desmet", "text": "I've decoded an Ithren channel. The Lantern Council has an agreement with the Throne, and the Chorus doesn't know. For the Seliri, that's about the worst thing a city can do.", "alarm": true } },
-      { "report": { "who": "Desmet", "title": "Ithren's secret", "text": "Ithren's Lantern Council gives the Throne a landing place and its silence. In return it gets medicine, and a promise. The other three cities have not been told. The Seliri hide nothing in the light; this is hidden." } }
+      { "report": { "who": "Desmet", "title": "Ithren's secret", "text": "Ithren's Lantern Council gives the Throne a landing place and its silence. In return it gets medicine, and a promise. The other three cities have not been told. For the Seliri, that is about the worst thing a city can do." } },
+      { "say": { "who": "Desmet", "text": "I have all of it. Ithren gives the Throne a landing place, and its silence. The Throne gives medicine. The other three cities don't know." } },
+      { "say": { "who": "Ilsk", "text": "So the Margrave has already made contact. In the dark, with one city out of four." } },
+      { "say": { "who": "Desmet", "text": "We could tell the others. We could let them find it. Or you could ask Hask about it, and see what kind of man he is." } }
     ] },
 
     // ---- Ways it is settled in peace ----
-    { "id": "chorus-order", "when": { "said": "chorus" }, "do": [
-      { "say": { "who": "Ilsk", "text": "Without the Council's word, Captain, this is on your authority alone." } },
-      { "after": 5, "say": { "who": "Desmet", "text": "To all four cities, then. In the open. ... They see us. They all see us." } }
-    ] },
-    { "id": "ithren-order", "when": { "said": "ithren" }, "do": [
-      { "say": { "who": "Desmet", "text": "To Ithren alone, in the dark. The way the Throne did it. If that's the order." } }
-    ] },
+    { "id": "chorus-order", "every": 1, "when": { "said": "chorus" }, "do": [ { "talk": "to-the-chorus" } ] },
+    { "id": "ithren-order", "every": 1, "when": { "said": "ithren" }, "do": [ { "talk": "to-ithren" } ] },
     { "id": "tell-order", "when": { "said": "tell" }, "do": [
       { "say": { "who": "Desmet", "text": "I'm telling them who we are, and what Ithren did. No shadows this time." } },
-      { "after": 8, "say": { "who": "Hask", "text": "You have lit a fire in someone else's house, Captain." } }
+      { "say": { "who": "Hask", "text": "You have lit a fire in someone else's house, Captain." } }
     ] },
     { "id": "evidence-order", "when": { "said": "evidence" }, "do": [
       { "say": { "who": "Desmet", "text": "A stray reflection in Sael's evening light. They'll think they found it themselves." } }
     ] },
-    { "id": "seal-order", "when": { "said": "seal" }, "do": [
-      { "after": 2, "say": { "who": "Hask", "text": "Neither hand on it, until those below decide what it is. That is a term I can sign. Farewell, Captain." } }
-    ] },
-    { "id": "share-order", "when": { "said": "share" }, "do": [
-      { "after": 2, "say": { "who": "Hask", "text": "Then our people will stand side by side and watch each other work. Very well." } }
-    ] },
-    { "id": "withdraw-order", "when": { "said": "withdraw" }, "do": [
-      { "after": 2, "say": { "who": "Hask", "text": "You ask a great deal on your word alone. I find I believe it. The Oath withdraws." } }
-    ] },
-    { "id": "settled", "when": { "any": [ { "said": "chorus" }, { "said": "ithren" }, { "said": "tell" }, { "said": "evidence" }, { "said": "seal" }, { "said": "share" }, { "said": "withdraw" } ] }, "do": [
+    { "id": "settled", "when": { "any": [ { "said": "c-names" }, { "said": "c-all" }, { "said": "c-fear" }, { "said": "i-medicine" }, { "said": "i-silence" }, { "said": "tell" }, { "said": "evidence" }, { "said": "seal" }, { "said": "share" }, { "said": "withdraw" }, { "said": "search" } ], "not": { "fired": "fight" } }, "do": [
       { "objectives": { "matter": "done" } }
     ] },
-    { "id": "oath-leaves", "when": { "since": { "trigger": "settled", "seconds": 9 }, "not": { "any": [ { "said": "share" }, { "said": "ithren" }, { "fired": "fight" } ] } }, "do": [
+    { "id": "oath-leaves", "when": { "since": { "trigger": "settled", "seconds": 5 }, "quiet": true, "not": { "any": [ { "said": "share" }, { "said": "i-medicine" }, { "said": "i-silence" }, { "fired": "fight" } ] } }, "do": [
       { "order": { "ship": "oath", "kind": "leave", "target": "wreck" } }
     ] },
-    { "id": "peace-kept", "when": { "since": { "trigger": "settled", "seconds": 24 }, "not": { "fired": "fight" } }, "do": [ { "objectives": { "peace": "done" } } ] },
-    { "id": "end-chorus", "when": { "fired": "peace-kept", "said": "chorus" }, "do": [ { "end": "first-light" } ] },
-    { "id": "end-ithren", "when": { "fired": "peace-kept", "said": "ithren" }, "do": [ { "end": "second-patron" } ] },
+    { "id": "peace-kept", "when": { "since": { "trigger": "settled", "seconds": 22 }, "quiet": true, "not": { "fired": "fight" } }, "do": [ { "objectives": { "peace": "done" } } ] },
+    { "id": "end-chorus", "when": { "fired": "peace-kept", "any": [ { "said": "c-names" }, { "said": "c-all" }, { "said": "c-fear" } ] }, "do": [ { "end": "first-light" } ] },
+    { "id": "end-ithren", "when": { "fired": "peace-kept", "any": [ { "said": "i-medicine" }, { "said": "i-silence" } ] }, "do": [ { "end": "second-patron" } ] },
     { "id": "end-tell", "when": { "fired": "peace-kept", "said": "tell" }, "do": [ { "end": "truth-in-the-light" } ] },
     { "id": "end-evidence", "when": { "fired": "peace-kept", "said": "evidence" }, "do": [ { "end": "quiet-truth" } ] },
     { "id": "end-seal", "when": { "fired": "peace-kept", "said": "seal" }, "do": [ { "end": "quiet-ally" } ] },
     { "id": "end-share", "when": { "fired": "peace-kept", "said": "share" }, "do": [ { "end": "pragmatic-trade" } ] },
     { "id": "end-withdraw", "when": { "fired": "peace-kept", "said": "withdraw" }, "do": [ { "end": "margraves-debt" } ] },
-    { "id": "half-surveyed", "when": { "variables": { "survey": { "atLeast": 75 } } }, "do": [
+    { "id": "end-search", "when": { "fired": "peace-kept", "said": "search" }, "do": [ { "end": "overdue" } ] },
+    { "id": "half-surveyed", "when": { "quiet": true, "variables": { "survey": { "atLeast": 210 } } }, "do": [
       { "say": { "who": "Calder", "text": "They're halfway through the wreck, Captain. If we mean to do something, it should be soon." } }
     ] },
-    { "id": "end-watch", "when": { "variables": { "survey": { "atLeast": 150 } }, "not": { "any": [ { "fired": "settled" }, { "fired": "fight" } ] } }, "do": [
+    { "id": "end-watch", "when": { "quiet": true, "variables": { "survey": { "atLeast": 420 } }, "not": { "any": [ { "fired": "settled" }, { "fired": "fight" } ] } }, "do": [
       { "objectives": { "peace": "done", "matter": "failed" } },
       { "order": { "ship": "oath", "kind": "leave", "target": "wreck" } },
       { "say": { "who": "Hask", "text": "Our business is concluded. I thank you, Captain, for your restraint. Or whatever it was." } },
@@ -275,13 +568,14 @@
     ] },
 
     // ---- Fighting ----
-    { "id": "we-fired-first", "when": { "attacked": { "ship": "oath", "by": "player" }, "not": { "fired": "they-fire" } }, "do": [
-      { "say": { "who": "Hask", "text": "So that is the Concord's word. Very well." } }
+    { "id": "we-fired-first", "when": { "any": [ { "attacked": { "ship": "oath", "by": "player" } }, { "variables": { "breach": { "is": 1 } } } ], "not": { "fired": "they-fire" } }, "do": [
+      { "say": { "who": "Hask", "text": "So that is the Concord's word. Very well.", "alarm": true } }
     ] },
     { "id": "fight", "when": { "any": [ { "fired": "they-fire" }, { "fired": "we-fired-first" } ] }, "do": [
       { "objectives": { "peace": "failed" } },
-      { "after": 4, "say": { "who": "Vance", "text": "Disable her, drive her off, or get us out past thirty kilometers. Your choice, Captain." } }
+      { "say": { "who": "Vance", "text": "Disable her, drive her off, or get us out past thirty kilometers. Your choice, Captain.", "alarm": true } }
     ] },
+    { "id": "closed-in", "when": { "fired": "fight", "distance": { "from": "player", "to": "oath", "under": 20000 } }, "do": [ { "objectives": { "peace": "failed" } } ] },
     { "id": "oath-beaten", "when": { "fired": "fight", "any": [
         { "ship": { "id": "oath", "destroyed": true } }, { "ship": { "id": "oath", "surrendered": true } }, { "ship": { "id": "oath", "taken": true } },
         { "ship": { "id": "oath", "enginesWork": false } }, { "event": { "kind": "brokeOff", "ship": "oath" } }
@@ -289,7 +583,7 @@
     { "id": "stand-down", "when": { "fired": "oath-beaten" }, "do": [ { "order": { "ship": "oath", "kind": "hold" } } ] },
     { "id": "end-force", "when": { "since": { "trigger": "oath-beaten", "seconds": 7 }, "fired": "we-fired-first" }, "do": [ { "end": "show-of-force" } ] },
     { "id": "end-fire", "when": { "since": { "trigger": "oath-beaten", "seconds": 7 }, "not": { "fired": "we-fired-first" } }, "do": [ { "end": "fire-over-orr" } ] },
-    { "id": "end-withdrawal", "when": { "fired": "fight", "distance": { "from": "player", "to": "oath", "over": 30000 }, "not": { "fired": "oath-beaten" } }, "do": [
+    { "id": "end-withdrawal", "when": { "any": [ { "fired": "closed-in" }, { "since": { "trigger": "fight", "seconds": 120 } }, { "said": "l-leave" } ], "distance": { "from": "player", "to": "oath", "over": 30000 }, "not": { "any": [ { "fired": "oath-beaten" }, { "fired": "settled" } ] } }, "do": [
       { "objectives": { "matter": "failed" } }, { "end": "withdrawal" }
     ] },
     { "id": "lost", "when": { "any": [ { "ship": { "id": "player", "destroyed": true } }, { "ship": { "id": "player", "surrendered": true } }, { "ship": { "id": "meridian", "taken": true } } ] }, "do": [
@@ -303,42 +597,115 @@
       { "about": "The Throne", "text": "Hask worked the wreck at his leisure. He noticed you, and noticed that you did nothing." },
       { "about": "The Charter", "text": "Kept to the letter." },
       { "about": "The wreck", "text": "Your scans show logs that read like streams of navigation data. So do his.", "when": { "scanned": "wreck" } },
-      { "about": "The wreck", "text": "Whatever it was, only the Throne knows.", "when": { "not": { "scanned": "wreck" } } }
+      { "about": "The wreck", "text": "Whatever it was, only the Throne knows.", "when": { "not": { "scanned": "wreck" } } },
+      { "about": "Ithren", "text": "You know what they signed, and you told no one. They will never know how close it was.", "when": { "fired": "proof" } },
+      { "about": "The lamp-keepers of Sael", "text": "One of them saw a new star cross the moon that evening, and wrote it down.", "when": { "variables": { "seen": { "is": 1 } } } },
+      { "about": "The recorder", "text": "Both crews have read the last entry. Nobody on either ship sleeps through a course change now.", "when": { "any": [ { "said": "h-show" }, { "said": "h-gift" } ] } },
+      { "about": "The recorder", "text": "You know how that ship died, and you did not tell Hask. He sails home by the same currents.", "when": { "fired": "read-recorder", "not": { "any": [ { "said": "h-show" }, { "said": "h-gift" } ] } } },
+      { "about": "The recorder", "text": "It is still out there, blinking. Its battery has a few days left.", "when": { "not": { "fired": "read-recorder" } } },
+      { "about": "Dravec", "text": "His crew asked him what killed the wreck, and he had no answer. He is quieter now.", "when": { "any": [ { "said": "d-crew" }, { "said": "l-crew" } ] } },
+      { "about": "Dravec", "text": "Remembers that you dared him, by name, in front of everyone.", "when": { "said": "d-dravec" } },
+      { "about": "Dravec", "text": "Tells it in every port: a Concord captain backed away from the Oath. Hask lets him.", "when": { "any": [ { "said": "d-yield" }, { "said": "h-credit" } ], "not": { "any": [ { "said": "d-crew" }, { "said": "l-crew" }, { "said": "d-dravec" } ] } } }
     ] },
     { "id": "first-light", "title": "First Light", "lines": [
-      { "about": "The Seliri", "text": "The Chorus meets the Concord in open light. Sael honors the gesture. Ithren is forced to disclose its dealings with the Throne." },
+      { "about": "The Seliri", "text": "The Chorus meets a stranger with a name and no reasons. They are kind, and they are careful. In Ithren, some lamps go out early.", "when": { "said": "c-names" } },
+      { "about": "The Seliri", "text": "The Chorus meets the Concord in open light, and hears about the other ship from you. Sael honors the gesture. Ithren is forced to disclose its dealings with the Throne.", "when": { "said": "c-all" } },
+      { "about": "The Seliri", "text": "Their first word from another star was \"danger\". By morning all four cities have doused their towers. You are their protector now, and they are afraid of you.", "when": { "said": "c-fear" } },
       { "about": "The Throne", "text": "With all four cities watching, Hask withdraws with formal courtesy. He will remember who changed the board." },
-      { "about": "The Charter", "text": "Bent, on the captain's authority, without the Council's answer." }
+      { "about": "The Charter", "text": "Bent, on the captain's authority, without the Council's answer." },
+      { "about": "The recorder", "text": "Both crews have read the last entry. Nobody on either ship sleeps through a course change now.", "when": { "any": [ { "said": "h-show" }, { "said": "h-gift" } ] } },
+      { "about": "The recorder", "text": "You know how that ship died, and you did not tell Hask. He sails home by the same currents.", "when": { "fired": "read-recorder", "not": { "any": [ { "said": "h-show" }, { "said": "h-gift" } ] } } },
+      { "about": "The recorder", "text": "It is still out there, blinking. Its battery has a few days left.", "when": { "not": { "fired": "read-recorder" } } },
+      { "about": "Dravec", "text": "His crew asked him what killed the wreck, and he had no answer. He is quieter now.", "when": { "any": [ { "said": "d-crew" }, { "said": "l-crew" } ] } },
+      { "about": "Dravec", "text": "Remembers that you dared him, by name, in front of everyone.", "when": { "said": "d-dravec" } },
+      { "about": "Dravec", "text": "Tells it in every port: a Concord captain backed away from the Oath. Hask lets him.", "when": { "any": [ { "said": "d-yield" }, { "said": "h-credit" } ], "not": { "any": [ { "said": "d-crew" }, { "said": "l-crew" }, { "said": "d-dravec" } ] } } }
     ] },
     { "id": "second-patron", "title": "A Second Patron", "lines": [
-      { "about": "The Seliri", "text": "You dealt with Ithren in the dark, as the Throne did. When the Chorus learns of it, and it will, both outsiders stand condemned." },
+      { "about": "The Seliri", "text": "Ithren's children get their medicine from two hands now. When the Chorus learns of it, and it will, both outsiders stand condemned.", "when": { "said": "i-medicine" } },
+      { "about": "The Seliri", "text": "You bought a wreck with your silence. When the Chorus learns of it, and it will, nobody there will remember which of the strangers was the kind one.", "when": { "said": "i-silence" } },
       { "about": "The Throne", "text": "Hask finds in you a rival he understands, which is not a compliment." },
-      { "about": "The Charter", "text": "Bent, and in secret." }
+      { "about": "The Charter", "text": "Bent, and in secret." },
+      { "about": "The lamp-keepers of Sael", "text": "One of them saw a new star cross the moon that evening, and wrote it down.", "when": { "variables": { "seen": { "is": 1 } } } },
+      { "about": "The recorder", "text": "Both crews have read the last entry. Nobody on either ship sleeps through a course change now.", "when": { "any": [ { "said": "h-show" }, { "said": "h-gift" } ] } },
+      { "about": "The recorder", "text": "You know how that ship died, and you did not tell Hask. He sails home by the same currents.", "when": { "fired": "read-recorder", "not": { "any": [ { "said": "h-show" }, { "said": "h-gift" } ] } } },
+      { "about": "The recorder", "text": "It is still out there, blinking. Its battery has a few days left.", "when": { "not": { "fired": "read-recorder" } } },
+      { "about": "Dravec", "text": "His crew asked him what killed the wreck, and he had no answer. He is quieter now.", "when": { "any": [ { "said": "d-crew" }, { "said": "l-crew" } ] } },
+      { "about": "Dravec", "text": "Remembers that you dared him, by name, in front of everyone.", "when": { "said": "d-dravec" } },
+      { "about": "Dravec", "text": "Tells it in every port: a Concord captain backed away from the Oath. Hask lets him.", "when": { "any": [ { "said": "d-yield" }, { "said": "h-credit" } ], "not": { "any": [ { "said": "d-crew" }, { "said": "l-crew" }, { "said": "d-dravec" } ] } } }
     ] },
     { "id": "truth-in-the-light", "title": "The Truth in the Light", "lines": [
       { "about": "The Seliri", "text": "Ithren's secret falls before the Chorus. The Seliri come out united, and wary of every outsider, the Concord included." },
-      { "about": "The Throne", "text": "The Chorus expels Hask. The Throne records a grievance against the Concord by name." },
-      { "about": "The Charter", "text": "Bent: you intervened in their politics." }
+      { "about": "The Throne", "text": "The Chorus expels Hask, and the medicine with him. He had told you about the fever. The Throne records a grievance against you by name.", "when": { "said": "h-honest" } },
+      { "about": "The Throne", "text": "The Chorus expels Hask. The Throne records a grievance against the Concord by name.", "when": { "not": { "said": "h-honest" } } },
+      { "about": "The Charter", "text": "Bent: you intervened in their politics." },
+      { "about": "The lamp-keepers of Sael", "text": "One of them saw a new star cross the moon that evening, and wrote it down.", "when": { "variables": { "seen": { "is": 1 } } } },
+      { "about": "The recorder", "text": "Both crews have read the last entry. Nobody on either ship sleeps through a course change now.", "when": { "any": [ { "said": "h-show" }, { "said": "h-gift" } ] } },
+      { "about": "The recorder", "text": "You know how that ship died, and you did not tell Hask. He sails home by the same currents.", "when": { "fired": "read-recorder", "not": { "any": [ { "said": "h-show" }, { "said": "h-gift" } ] } } },
+      { "about": "The recorder", "text": "It is still out there, blinking. Its battery has a few days left.", "when": { "not": { "fired": "read-recorder" } } },
+      { "about": "Dravec", "text": "His crew asked him what killed the wreck, and he had no answer. He is quieter now.", "when": { "any": [ { "said": "d-crew" }, { "said": "l-crew" } ] } },
+      { "about": "Dravec", "text": "Remembers that you dared him, by name, in front of everyone.", "when": { "said": "d-dravec" } },
+      { "about": "Dravec", "text": "Tells it in every port: a Concord captain backed away from the Oath. Hask lets him.", "when": { "any": [ { "said": "d-yield" }, { "said": "h-credit" } ], "not": { "any": [ { "said": "d-crew" }, { "said": "l-crew" }, { "said": "d-dravec" } ] } } }
     ] },
     { "id": "quiet-truth", "title": "The Quiet Truth", "lines": [
       { "about": "The Seliri", "text": "Sael brings Ithren's deal before the Chorus on its own. The Seliri never learn the Concord's part." },
       { "about": "The Throne", "text": "Hask departs. He suspects you, and cannot prove it." },
-      { "about": "The Charter", "text": "Bent, in secret." }
+      { "about": "The Charter", "text": "Bent, in secret." },
+      { "about": "The lamp-keepers of Sael", "text": "One of them saw a new star cross the moon that evening, and wrote it down.", "when": { "variables": { "seen": { "is": 1 } } } },
+      { "about": "The recorder", "text": "Both crews have read the last entry. Nobody on either ship sleeps through a course change now.", "when": { "any": [ { "said": "h-show" }, { "said": "h-gift" } ] } },
+      { "about": "The recorder", "text": "You know how that ship died, and you did not tell Hask. He sails home by the same currents.", "when": { "fired": "read-recorder", "not": { "any": [ { "said": "h-show" }, { "said": "h-gift" } ] } } },
+      { "about": "The recorder", "text": "It is still out there, blinking. Its battery has a few days left.", "when": { "not": { "fired": "read-recorder" } } },
+      { "about": "Dravec", "text": "His crew asked him what killed the wreck, and he had no answer. He is quieter now.", "when": { "any": [ { "said": "d-crew" }, { "said": "l-crew" } ] } },
+      { "about": "Dravec", "text": "Remembers that you dared him, by name, in front of everyone.", "when": { "said": "d-dravec" } },
+      { "about": "Dravec", "text": "Tells it in every port: a Concord captain backed away from the Oath. Hask lets him.", "when": { "any": [ { "said": "d-yield" }, { "said": "h-credit" } ], "not": { "any": [ { "said": "d-crew" }, { "said": "l-crew" }, { "said": "d-dravec" } ] } } }
     ] },
     { "id": "quiet-ally", "title": "The Quiet Ally", "lines": [
       { "about": "The Seliri", "text": "The wreck is sealed until the Chorus decides what it is. The Seliri keep their autonomy without ever knowing why." },
       { "about": "The Throne", "text": "Hask leaves under a written accord. He owes you a debt of honor, and Auric debts are paid." },
-      { "about": "The Charter", "text": "Kept to the letter." }
+      { "about": "The Charter", "text": "Kept to the letter." },
+      { "about": "Ithren", "text": "You know what they signed, and you told no one. They will never know how close it was.", "when": { "fired": "proof" } },
+      { "about": "The lamp-keepers of Sael", "text": "One of them saw a new star cross the moon that evening, and wrote it down.", "when": { "variables": { "seen": { "is": 1 } } } },
+      { "about": "The recorder", "text": "Both crews have read the last entry. Nobody on either ship sleeps through a course change now.", "when": { "any": [ { "said": "h-show" }, { "said": "h-gift" } ] } },
+      { "about": "The recorder", "text": "You know how that ship died, and you did not tell Hask. He sails home by the same currents.", "when": { "fired": "read-recorder", "not": { "any": [ { "said": "h-show" }, { "said": "h-gift" } ] } } },
+      { "about": "The recorder", "text": "It is still out there, blinking. Its battery has a few days left.", "when": { "not": { "fired": "read-recorder" } } },
+      { "about": "Dravec", "text": "His crew asked him what killed the wreck, and he had no answer. He is quieter now.", "when": { "any": [ { "said": "d-crew" }, { "said": "l-crew" } ] } },
+      { "about": "Dravec", "text": "Remembers that you dared him, by name, in front of everyone.", "when": { "said": "d-dravec" } },
+      { "about": "Dravec", "text": "Tells it in every port: a Concord captain backed away from the Oath. Hask lets him.", "when": { "any": [ { "said": "d-yield" }, { "said": "h-credit" } ], "not": { "any": [ { "said": "d-crew" }, { "said": "l-crew" }, { "said": "d-dravec" } ] } } }
     ] },
     { "id": "pragmatic-trade", "title": "The Pragmatic Trade", "lines": [
       { "about": "The Seliri", "text": "Ithren's dominance stands, and the Throne's medicine keeps flowing. Sael will hear that the Concord sat at the same table." },
       { "about": "The Throne", "text": "The Throne becomes a cautious partner. Hask shares his survey openly, and watches yours closely." },
-      { "about": "The Charter", "text": "Kept to the letter." }
+      { "about": "The Charter", "text": "Kept to the letter." },
+      { "about": "Ithren", "text": "You know what they signed, and you told no one. They will never know how close it was.", "when": { "fired": "proof" } },
+      { "about": "The lamp-keepers of Sael", "text": "One of them saw a new star cross the moon that evening, and wrote it down.", "when": { "variables": { "seen": { "is": 1 } } } },
+      { "about": "The recorder", "text": "Both crews have read the last entry. Nobody on either ship sleeps through a course change now.", "when": { "any": [ { "said": "h-show" }, { "said": "h-gift" } ] } },
+      { "about": "The recorder", "text": "You know how that ship died, and you did not tell Hask. He sails home by the same currents.", "when": { "fired": "read-recorder", "not": { "any": [ { "said": "h-show" }, { "said": "h-gift" } ] } } },
+      { "about": "The recorder", "text": "It is still out there, blinking. Its battery has a few days left.", "when": { "not": { "fired": "read-recorder" } } },
+      { "about": "Dravec", "text": "His crew asked him what killed the wreck, and he had no answer. He is quieter now.", "when": { "any": [ { "said": "d-crew" }, { "said": "l-crew" } ] } },
+      { "about": "Dravec", "text": "Remembers that you dared him, by name, in front of everyone.", "when": { "said": "d-dravec" } },
+      { "about": "Dravec", "text": "Tells it in every port: a Concord captain backed away from the Oath. Hask lets him.", "when": { "any": [ { "said": "d-yield" }, { "said": "h-credit" } ], "not": { "any": [ { "said": "d-crew" }, { "said": "l-crew" }, { "said": "d-dravec" } ] } } }
     ] },
     { "id": "margraves-debt", "title": "The Margrave's Debt", "lines": [
       { "about": "The Seliri", "text": "With the Oath gone, the Chorus deals with Ithren's secret on its own terms." },
       { "about": "The Throne", "text": "Hask withdraws on your word alone. The Concord now owes him the wreck's data, and he owes you a debt of honor." },
-      { "about": "The Charter", "text": "Kept to the letter." }
+      { "about": "The Charter", "text": "Kept to the letter." },
+      { "about": "Ithren", "text": "You know what they signed, and you told no one. They will never know how close it was.", "when": { "fired": "proof" } },
+      { "about": "The lamp-keepers of Sael", "text": "One of them saw a new star cross the moon that evening, and wrote it down.", "when": { "variables": { "seen": { "is": 1 } } } },
+      { "about": "The recorder", "text": "Both crews have read the last entry. Nobody on either ship sleeps through a course change now.", "when": { "any": [ { "said": "h-show" }, { "said": "h-gift" } ] } },
+      { "about": "The recorder", "text": "You know how that ship died, and you did not tell Hask. He sails home by the same currents.", "when": { "fired": "read-recorder", "not": { "any": [ { "said": "h-show" }, { "said": "h-gift" } ] } } },
+      { "about": "The recorder", "text": "It is still out there, blinking. Its battery has a few days left.", "when": { "not": { "fired": "read-recorder" } } },
+      { "about": "Dravec", "text": "His crew asked him what killed the wreck, and he had no answer. He is quieter now.", "when": { "any": [ { "said": "d-crew" }, { "said": "l-crew" } ] } },
+      { "about": "Dravec", "text": "Remembers that you dared him, by name, in front of everyone.", "when": { "said": "d-dravec" } },
+      { "about": "Dravec", "text": "Tells it in every port: a Concord captain backed away from the Oath. Hask lets him.", "when": { "any": [ { "said": "d-yield" }, { "said": "h-credit" } ], "not": { "any": [ { "said": "d-crew" }, { "said": "l-crew" }, { "said": "d-dravec" } ] } } }
+    ] },
+    { "id": "overdue", "title": "The Overdue Ships", "lines": [
+      { "about": "The Throne", "text": "For the first time in living memory, a Concord ship is asked into the Marches. Two Auric crews are out there, somewhere the current was at every mark." },
+      { "about": "Hask and Dravec", "text": "Stand on the same side of an argument, and are both surprised by it." },
+      { "about": "The Seliri", "text": "The moon is empty again. In Ithren the medicine still comes. One day you will both have to answer for that." },
+      { "about": "The Charter", "text": "Kept to the letter. Ilsk is still looking for the article that covers the rest." },
+      { "about": "The lamp-keepers of Sael", "text": "One of them saw a new star cross the moon that evening, and wrote it down.", "when": { "variables": { "seen": { "is": 1 } } } },
+      { "about": "The recorder", "text": "Both crews have read the last entry. Nobody on either ship sleeps through a course change now.", "when": { "any": [ { "said": "h-show" }, { "said": "h-gift" } ] } },
+      { "about": "The recorder", "text": "You know how that ship died, and you did not tell Hask. He sails home by the same currents.", "when": { "fired": "read-recorder", "not": { "any": [ { "said": "h-show" }, { "said": "h-gift" } ] } } },
+      { "about": "The recorder", "text": "It is still out there, blinking. Its battery has a few days left.", "when": { "not": { "fired": "read-recorder" } } }
     ] },
     { "id": "show-of-force", "title": "A Show of Force", "lines": [
       { "about": "The Seliri", "text": "They watched lights fight over their moon. Their sky has changed, and their stories will say so." },
@@ -354,7 +721,7 @@
       { "about": "The Charter", "text": "Kept to the letter. You fired only when fired upon." }
     ] },
     { "id": "withdrawal", "title": "Withdrawal Under Fire", "lines": [
-      { "about": "The Seliri", "text": "They saw a light flee their moon. Ithren's patrons now stand unopposed." },
+      { "about": "The Seliri", "text": "They saw one light flee their moon, and another stay. Ithren's patrons now stand unopposed." },
       { "about": "The Throne", "text": "The Oath holds Orr. Hask has lost his grip on Dravec, and the Throne learns the Concord can be pushed." },
       { "about": "The Charter", "text": "Formally breached: you overrode the Director's Charter hold.", "when": { "variables": { "breach": { "is": 1 } } } },
       { "about": "The Charter", "text": "Kept to the letter.", "when": { "variables": { "breach": { "is": 0 } } } }

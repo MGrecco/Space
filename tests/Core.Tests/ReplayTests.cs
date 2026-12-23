@@ -39,7 +39,7 @@ public class ReplayTests
     [Fact]
     public void Every_command_can_be_saved()
     {
-        var used = Battle().Do(new Surrender("us"), new AddTopic(new("wreck", "them", "Ask about the wreck", Gesture.Question)), new RemoveTopic("wreck"), new SetBeams("us", BeamSetting.Crew), new AcceptTow("them", "us"), new Board("us"), new DoDrill("us", Drill.HardTurn), new TakeCommand("us"), new OrderCrew("us", "x"), new AnswerHold("us", true), new StartMission(new("x", "", "", "us", [], [], [], []), new Dictionary<string, ShipSpec>())).Commands.Select(c => c.GetType()).ToHashSet();
+        var used = Battle().Do(new Surrender("us"), new AddTopic(new("wreck", "them", "Ask about the wreck", Gesture.Question)), new RemoveTopic("wreck"), new SetBeams("us", BeamSetting.Crew), new AcceptTow("them", "us"), new Board("us"), new DoDrill("us", Drill.HardTurn), new TakeCommand("us"), new OrderCrew("us", "x"), new AnswerHold("us", true), new Continue("us"), new Say("us", "x"), new Ask("us", "x"), new StartMission(new("x", "", "", "us", [], [], [], []), new Dictionary<string, ShipSpec>())).Commands.Select(c => c.GetType()).ToHashSet();
         Assert.DoesNotContain(typeof(ICommand).Assembly.GetTypes(), t => !t.IsInterface && t.IsAssignableTo(typeof(ICommand)) && !used.Contains(t));
     }
 
@@ -50,6 +50,6 @@ public class ReplayTests
     public void The_battle_is_identical_on_every_machine()
     {
         var mark = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Battle().DescribeWorld())))[..16];
-        Assert.Equal("9618EF96E2FBD337", mark);
+        Assert.Equal("2796C513C55F59D9", mark);
     }
 }

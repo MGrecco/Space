@@ -22,6 +22,8 @@ public partial class Drawers : Control
 
     private World World => session.World;
     private Ship Us => World.FindShip(Cast.Player)!;
+    /// <summary>True while someone is speaking: one conversation at a time.</summary>
+    private bool Busy => World.Mission is { Ending: null, Talking: true };
     private Ship? TargetShip => World.FindShip(Us.Target);
 
     /// <summary>The name of the open drawer, or empty.</summary>
@@ -83,7 +85,7 @@ public partial class Drawers : Control
         {
             var (tone, title) = option;
             var tile = new Tile(title, Color, () => send(new Hail(Us.Id, Us.Target ?? "", tone)), height: 44) { SizeFlagsVertical = SizeFlags.Fill };
-            updates.Add(() => tile.Show(false, TargetShip is { Destroyed: false, Surrendered: false }));
+            updates.Add(() => tile.Show(false, !Busy && TargetShip is { Destroyed: false, Surrendered: false }));
             return (Control)tile;
         }));
 
@@ -93,12 +95,16 @@ public partial class Drawers : Control
         updates.Add(() =>
         {
             var now = World.Topics.Where(t => t.Ship == Us.Target && TargetShip is { Destroyed: false } them && them.Faction != Us.Faction).ToList();
-            var key = string.Join("|", now.Select(t => t.Id + t.Words));
+            var key = string.Join("|", now.Select(t => t.Id + t.Words)) + Busy;
             if (key == listed) return;
             listed = key;
             Ui.Clear(topics);
             foreach (var topic in now)
-                topics.AddChild(new Tile(topic.Words.ToUpperInvariant(), Ui.Twilight, () => send(new Hail(Us.Id, topic.Ship, topic.Tone, topic.Id)), height: 40));
+            {
+                var tile = new Tile(topic.Words.ToUpperInvariant(), Ui.Twilight, () => send(new Hail(Us.Id, topic.Ship, topic.Tone, topic.Id)), height: 40);
+                tile.Show(false, !Busy);
+                topics.AddChild(tile);
+            }
         });
         // A ship on our side takes orders instead.
         var orders = Ui.Column(6, Ui.Text("This ship is ours.", Ui.Dim, 13),
@@ -138,12 +144,12 @@ public partial class Drawers : Control
     /// what they have found out.</summary>
     private Control Mission(MissionState mission)
     {
-        var (goals, orders, reports) = (Ui.Column(4), Ui.Column(6), Ui.Column(10));
+        var (goals, orders, advice, reports) = (Ui.Column(4), Ui.Column(6), Ui.Column(6), Ui.Column(10));
         var shown = "";
         updates.Add(() =>
         {
             var crew = World.Topics.Where(t => t.Ship == "").ToList();
-            var now = string.Join("|", mission.Objectives.Select(o => o.Value.ToString()).Concat(crew.Select(t => t.Id)).Append($"{mission.Reports.Count}"));
+            var now = string.Join("|", mission.Objectives.Select(o => o.Value.ToString()).Concat(crew.Select(t => t.Id)).Concat(mission.Advisers).Append($"{mission.Reports.Count}{Busy}{mission.SomeoneSpeaks}"));
             if (now == shown) return;
             shown = now;
             Ui.Clear(goals);
@@ -156,11 +162,23 @@ public partial class Drawers : Control
             }
             Ui.Clear(orders);
             if (crew.Count == 0) orders.AddChild(Ui.Text("None for now.", Ui.Dim, 13));
-            foreach (var topic in crew) orders.AddChild(new Tile(topic.Words.ToUpperInvariant(), Ui.Current, () => send(new OrderCrew(Us.Id, topic.Id)), height: 40));
+            foreach (var topic in crew)
+            {
+                var tile = new Tile(topic.Words.ToUpperInvariant(), Ui.Current, () => send(new OrderCrew(Us.Id, topic.Id)), height: 40);
+                tile.Show(false, !Busy);
+                orders.AddChild(tile);
+            }
+            Ui.Clear(advice);
+            advice.AddChild(Ui.Grid(3, mission.Advisers.Select(who =>
+            {
+                var tile = new Tile(who.ToUpperInvariant(), Ui.Current, () => send(new Ask(Us.Id, who)), height: 34) { SizeFlagsVertical = SizeFlags.Fill, AccessibilityName = $"Ask {who}" };
+                tile.Show(false, !mission.SomeoneSpeaks);
+                return (Control)tile;
+            })));
             Ui.Clear(reports);
             foreach (var report in mission.Reports.Reverse()) reports.AddChild(Ui.Column(2, Ui.Strong(report.Title, size: 15), Ui.Voice(report.Who, report.Text, Ui.Current, 14)));
         });
-        return Ui.Scroll(Ui.Column(12, Ui.Section("Objectives"), goals, Ui.Section("Orders to the crew"), orders, Ui.Section("Reports"), reports));
+        return Ui.Scroll(Ui.Column(12, Ui.Section("Objectives"), goals, Ui.Section("Orders to the crew"), orders, Ui.Section("Ask an officer what they think"), advice, Ui.Section("Reports"), reports));
     }
 
     private Control Repairs()
@@ -194,7 +212,7 @@ public partial class Drawers : Control
     {
         var contact = Us.Contacts.FirstOrDefault(c => c.Id == Us.Target);
         if (contact is null) return "Choose a target and scan it.";
-        if (!contact.Scanned) return $"{Callouts.Name(World, contact.Id)} has not been scanned. Scans reach {Markers.Kilometers(Us.Spec.Sensors.ScanRange)}.";
+        if (!contact.Scanned) return $"{Callouts.Name(World, contact.Id)} has not been scanned. {(World.Find(contact.Id) is { } thing && Sensors.ScanReach(Us, thing) is var reach && reach < Us.Spec.Sensors.ScanRange ? "It gives nothing away from afar: a scan needs us within" : "Scans reach")} {Markers.Kilometers(World.Find(contact.Id) is { } it ? Sensors.ScanReach(Us, it) : Us.Spec.Sensors.ScanRange)}.";
         if (TargetShip is not { } ship) return contact.Findings;
         var parts = ship.Parts.Select(p => $"{p.Name}: {(p.Destroyed ? "destroyed" : !p.Works ? "out" : $"{p.Condition / p.Strength * 100:0}%")}");
         return $"{ship.Spec.Name}, {ship.Spec.Class}. Top speed {ship.Spec.Engines?.MaxSpeed ?? 0:0} m/s.\nCrew {ship.Crew:0}, {Crews.Rank(ship.Experience)}; {Crews.Defenders(ship):0} can bear arms. Morale: {Deck.Spirit(ship.Morale)}.{(ship.Faction == Us.Faction || ship.Destroyed ? "" : $"\n{Deck.Odds(Us, ship)}")}\n\n{string.Join("\n", parts)}";

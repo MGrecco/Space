@@ -5,13 +5,13 @@
 namespace FirstLight.Core;
 
 /// <summary>Detecting and scanning other ships and objects.</summary>
-internal static class Sensors
+public static class Sensors
 {
     /// <summary>How far the crew can see and aim by eye, in meters, however badly
     /// the sensors are damaged. It is enough to go on fighting.</summary>
     public const double SightRange = 25000;
 
-    public static void Look(World w, Ship ship)
+    internal static void Look(World w, Ship ship)
     {
         var effect = ship.Effect(PowerSystem.Sensors);
         var range = Math.Max(SightRange, ship.Spec.Sensors.Range * effect);
@@ -36,10 +36,10 @@ internal static class Sensors
     }
 
     /// <summary>Starts a scan, or returns why it cannot.</summary>
-    public static string? Start(World w, Ship ship, string target)
+    internal static string? Start(World w, Ship ship, string target)
     {
         if (w.Find(target) is not { } other || !ship.Sees(target)) return "the target is not on sensors";
-        if (Gap(ship, other) > ship.Spec.Sensors.ScanRange) return "too far away to scan";
+        if (Gap(ship, other) > ScanReach(ship, other)) return other is Body { ScanWithin: { } within } ? $"we must be within {within / 1000:0.#} km to scan it" : "too far away to scan";
         if (ship.Effect(PowerSystem.Sensors) <= 0) return "the sensors are out";
         if (ship.Scanning == target) return null;
         (ship.Scanning, ship.ScanProgress) = (target, 0);
@@ -50,7 +50,7 @@ internal static class Sensors
     private static void ContinueScan(World w, Ship ship, double effect)
     {
         var id = ship.Scanning!;
-        if (w.Find(id) is not { } other || !ship.Sees(id) || Gap(ship, other) > ship.Spec.Sensors.ScanRange)
+        if (w.Find(id) is not { } other || !ship.Sees(id) || Gap(ship, other) > ScanReach(ship, other))
         {
             ship.Scanning = null;
             w.Report(EventKind.ScanBroken, ship.Id, id);
@@ -65,6 +65,9 @@ internal static class Sensors
         w.Report(EventKind.ScanCompleted, ship.Id, id);
     }
 
+    /// <summary>Some things give up nothing from afar.</summary>
+    public static double ScanReach(Ship ship, ISpaceObject other) => Math.Min(ship.Spec.Sensors.ScanRange, (other as Body)?.ScanWithin ?? double.MaxValue);
+
     /// <summary>The distance to an object's surface.</summary>
-    private static double Gap(Ship ship, ISpaceObject other) => Math.Max(0, ship.Position.DistanceTo(other.Position) - other.Radius);
+    public static double Gap(Ship ship, ISpaceObject other) => Math.Max(0, ship.Position.DistanceTo(other.Position) - other.Radius);
 }

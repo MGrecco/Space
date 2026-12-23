@@ -26,6 +26,7 @@ public static class Callouts
             EventKind.ScanCompleted when ours => Say("Ilsk", w.BodyById(e.Other) is { } body ? body.Findings : $"Scan of {other} complete."),
             EventKind.ScanBroken when ours => Say("Ilsk", $"We've lost the scan of {other}."),
             EventKind.Hailed when ours && Words(w, e.Detail) is { } words => Say("You", words, Ui.Ink),
+            EventKind.Replied => Reply(w, e.Detail) is { } reply && !reply.StartsWith('(') ? Say("You", reply, Ui.Ink) : null,
             EventKind.CrewOrdered => Say("You", Words(w, e.Detail) ?? "", Ui.Ink),
             EventKind.Said => Say(e.Other!, e.Detail!, e.Amount > 0 ? Ui.Alarm : IsStranger(w, e.Other!) ? Ui.Twilight : Ui.Current),
             EventKind.Reported => Say(e.Other!, $"Report: {e.Detail}. It's under MISSION."),
@@ -85,8 +86,10 @@ public static class Callouts
     /// <summary>The words of something the mission lets the player say or order.</summary>
     private static string? Words(World w, string? topic) => w.Mission?.Mission.Topics?.FirstOrDefault(t => t.Id == topic)?.Words + "." is { Length: > 1 } words ? words : null;
 
+    private static string? Reply(World w, string? id) => w.Mission?.Mission.Conversations?.SelectMany(c => c.Parts).SelectMany(p => p.Replies ?? []).FirstOrDefault(r => r.Id == id)?.Words;
+
     /// <summary>True for the captains of other ships and their seconds.</summary>
-    private static bool IsStranger(World w, string who) => w.Mission?.Mission.Ships.Any(s =>
+    public static bool IsStranger(World w, string who) => w.Mission?.Mission.Ships.Any(s =>
         s.Id != w.Mission.Mission.Player && s.Captain is { } c && (c.Name.Contains(who) || c.Second?.Name.Contains(who) == true)) == true;
 
     /// <summary>True if the mission has given the ship's answer in words already.</summary>

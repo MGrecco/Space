@@ -127,6 +127,7 @@ public partial class SpaceView : Node3D
 
     private void Show(SimEvent e)
     {
+        if (e.Kind == EventKind.BodyFound && !placed.Contains(e.Ship)) AddBody(world.BodyById(e.Ship)!);
         if (e.Kind == EventKind.ShipArrived && !ships.ContainsKey(e.Ship)) Add(world.FindShip(e.Ship)!);
         if (!ships.TryGetValue(e.Ship, out var ship)) return;
         switch (e.Kind)
@@ -281,8 +282,11 @@ public partial class SpaceView : Node3D
 
     // ---- Building the scene ----
 
+    private readonly HashSet<string> placed = [];
+
     private void AddBody(Body body)
     {
+        placed.Add(body.Id);
         var at = body.Position.ToUnits();
         if (body.Radius > 2000)
         {

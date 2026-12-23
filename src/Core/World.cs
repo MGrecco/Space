@@ -13,7 +13,7 @@ public enum EventKind
     PowerShort, SectionLost, ShipDestroyed, Surrendered, BrokeOff, Escaped,
     Wavering, Mutiny, Boarded, BoardersLost, Captured, DrillDone, Shaken,
     CollisionAhead, Collided, Ramming,
-    Said, Reported, CrewOrdered, ObjectiveChanged, HoldRaised, HoldAnswered, MissionEnded
+    Said, Reported, CrewOrdered, ObjectiveChanged, HoldRaised, HoldAnswered, MissionEnded, BodyFound, Replied
 }
 
 /// <summary>Something that happened, for callouts, logs and mission triggers.
@@ -91,7 +91,7 @@ public interface ISpaceObject
     double Radius { get; }
 }
 
-public sealed record Body(string Id, string Name, Vec3 Position, double Radius, string Findings) : ISpaceObject
+public sealed record Body(string Id, string Name, Vec3 Position, double Radius, string Findings, double? ScanWithin = null) : ISpaceObject
 {
     [JsonIgnore] public Vec3 Velocity => Vec3.Zero;
 }

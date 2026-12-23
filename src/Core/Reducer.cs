@@ -154,6 +154,7 @@ internal static class Reducer
                 if (ship.Target is null) return "no target";
                 return Combat.LaunchSalvo(w, ship) ? null : "no tube can fire at the target";
 
+            case OrderCrew or Hail when ship.Id == w.Player && w.Mission is { Ending: null, Talking: true }: return "someone is still speaking";
             case Scan c: return Sensors.Start(w, ship, c.Target);
             case Hail c: return Comms.Hail(w, ship, c.Target, c.Tone, c.Topic);
 
@@ -165,6 +166,10 @@ internal static class Reducer
             case TakeCommand _:
                 w.Player = ship.Id;
                 return null;
+
+            case Continue _: return Missions.Continue(w);
+            case Say c: return Missions.Say(w, ship, c.Reply);
+            case Ask c: return Missions.Ask(w, ship, c.Who);
 
             case OrderCrew c:
                 if (!w.topics.Exists(t => t.Id == c.Topic && t.Ship == "")) return "there is no such order to give now";
