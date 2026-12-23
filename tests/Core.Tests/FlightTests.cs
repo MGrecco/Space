@@ -96,11 +96,11 @@ public class FlightTests
         for (var i = 0; i < seconds; i++)
         {
             game.Run(1);
-            Assert.True(game.Apart() < 11000);
-            Assert.True(game.Us().Velocity.Length > 100);
-            if (Combat.CanHit(game.World, game.Us(), game.Us().Weapons[0], game.Them()) || Combat.CanHit(game.World, game.Us(), game.Us().Weapons[1], game.Them())) bearing++;
+            Assert.True(game.Apart() < 14000, $"{game.Apart():0} m apart after {i} s");
+            Assert.True(game.Us().Velocity.Length > 100, $"{game.Us().Velocity.Length:0} m/s after {i} s, {game.Apart():0} m apart");
+            if (game.Us().Weapons.Any(w => w.Spec.Type == WeaponType.Beam && Combat.CanHit(game.World, game.Us(), w, game.Them()))) bearing++;
         }
-        Assert.True(bearing > seconds * 0.8, $"guns bore for {bearing} of {seconds} seconds");
+        Assert.True(bearing > seconds * 0.9, $"guns bore for {bearing} of {seconds} seconds");
     }
 
     [Fact]

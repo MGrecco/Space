@@ -103,9 +103,32 @@ that lands nearest to it.
 | `forward`, `up` | all | The middle of the firing arc, and which way is up for it |
 | `arc` | all | How far the arc opens from `forward`: `left` and `right` up to 180, `down` and `up` up to 90 |
 | `range` | all | How far it reaches |
-| `damage` | all | Each second for a beam, each hit for the others. A beam fades to half at the end of its range. |
+| `damage` | all | Each second for a beam, each hit for the others. |
+| `blast` | all | Optional. Other parts this close to the one that is hit are hurt too, less the further they are. In model units. |
+| `fullRange` | beam | Optional. The beam is at full strength up to this distance, then fades to about a third at the end of its range. Left out, it is half the range. |
+| `guidance` | torpedo | Optional. Seconds it can steer; after that it flies straight on and can be dodged. Left out, it steers all the way. |
 | `recharge` | all | Seconds to recharge a beam, between pulse shots, or to load a torpedo |
 | `duration` | beam | Seconds a full charge lasts |
 | `speed` | pulse, torpedo | How fast the shot flies |
 | `turnRate` | torpedo | How sharply it can turn to follow its target |
 | `ready`, `ammunition` | torpedo | How many are loaded at once, and how many are aboard in all, for each tube |
+
+## Numbers that make a good fight
+
+These proportions come from studying Bridge Commander ships, and both of our ships
+follow them. They are shares of the ship's `hull`.
+
+| | Share of the hull |
+| --- | --- |
+| Bow shield | 85 to 95% |
+| Top and bottom shields | 60 to 70% |
+| Side and stern shields | 35 to 55% |
+| What a shield regains a second | 0.2% of its strength |
+| Power plant | 70% |
+| Engines, sensors, shield emitter, workshop | 30 to 50% |
+| Beam and pulse weapons | 20 to 30% |
+| Torpedo tubes | 40% |
+
+A ship like this is safest with its bow to the enemy, and is beaten by getting at a
+side or the stern. Captains that fly themselves know this: they meet the enemy with
+the bow, show the stronger side, and break away when the bow shield is worn.

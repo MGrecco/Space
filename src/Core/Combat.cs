@@ -50,7 +50,7 @@ public static class Combat
     private const int BetweenBeams = 7;
 
     /// <summary>A beam waits for a full charge, then fires until it is spent or
-    /// the target leaves its arc. Damage fades to half at the end of its range.</summary>
+    /// the target leaves its arc.</summary>
     private static void RunBeam(World w, Ship ship, Weapon weapon, Ship? target, bool wasFiring, double effect)
     {
         var spec = weapon.Spec;
@@ -67,8 +67,17 @@ public static class Combat
         weapon.FiringAt = target.Id;
         weapon.Charge = Math.Max(0, weapon.Charge - World.Step / spec.Duration);
         var muzzle = Muzzle(ship, weapon);
-        var fade = 1 - 0.5 * Math.Min(1, muzzle.DistanceTo(target.Position) / spec.Range);
-        Hit(w, target, ship.Id, muzzle, spec.Damage * fade * Math.Min(effect, 1) * World.Step, ship.TargetPart);
+        Hit(w, target, ship.Id, muzzle, spec.Damage * Fade(spec, muzzle.DistanceTo(target.Position)) * Math.Min(effect, 1) * World.Step, ship.TargetPart, spec.Blast);
+    }
+
+    /// <summary>What is left of a beam at the very end of its range.</summary>
+    private const double Faintest = 0.35;
+
+    /// <summary>A beam keeps its full strength up to a distance, then fades.</summary>
+    internal static double Fade(WeaponSpec spec, double distance)
+    {
+        var full = spec.FullRange > 0 ? spec.FullRange : spec.Range / 2;
+        return distance <= full ? 1 : 1 - (1 - Faintest) * Math.Min(1, (distance - full) / Math.Max(spec.Range - full, 1));
     }
 
     private static void Reload(Weapon weapon, double effect)
@@ -112,7 +121,8 @@ public static class Combat
         {
             Number = ++w.ProjectilesFired, From = ship.Id, Type = spec.Type, Damage = spec.Damage, Speed = spec.Speed,
             TurnRate = Exact.Radians(spec.TurnRate), Target = target.Id, TargetPart = ship.TargetPart,
-            Position = muzzle, Velocity = aim * spec.Speed, RangeLeft = spec.Range
+            Position = muzzle, Velocity = aim * spec.Speed, RangeLeft = spec.Range,
+            Blast = spec.Blast, SteersFor = spec.Guidance > 0 ? spec.Guidance : spec.Range / spec.Speed
         });
         Fired(w, ship, weapon, target);
     }
@@ -184,7 +194,8 @@ public static class Combat
         for (var i = 0; i < w.projectiles.Count; i++)
         {
             var p = w.projectiles[i];
-            if (p.TurnRate > 0 && w.FindShip(p.Target) is { Destroyed: false } target)
+            p.SteersFor -= World.Step;
+            if (p.TurnRate > 0 && p.SteersFor > 0 && w.FindShip(p.Target) is { Destroyed: false } target)
             {
                 var course = p.Velocity.Direction();
                 var wanted = (target.Position - p.Position).Direction(course);
@@ -197,7 +208,7 @@ public static class Combat
             foreach (var ship in w.ships)
             {
                 if (stopped || ship.Destroyed || ship.Id == p.From || !Passes(p.Position, next, ship.Position, ship.Radius)) continue;
-                Hit(w, ship, p.From, p.Position, p.Damage, ship.Id == p.Target ? p.TargetPart : null);
+                Hit(w, ship, p.From, p.Position, p.Damage, ship.Id == p.Target ? p.TargetPart : null, p.Blast);
                 stopped = true;
             }
             p.Position = next;
@@ -219,8 +230,9 @@ public static class Combat
 
     /// <summary>The shield facing the shot takes the damage first. What gets
     /// through hurts the hull and one part: the one aimed at, or the nearest.
-    /// Critical parts are deep inside, so stray hits reach them last.</summary>
-    private static void Hit(World w, Ship ship, string by, Vec3 from, double damage, string? aimedAt)
+    /// Parts within the blast are hurt too, less the further they are. Critical
+    /// parts are deep inside: stray hits reach them last and blasts never do.</summary>
+    private static void Hit(World w, Ship ship, string by, Vec3 from, double damage, string? aimedAt, double blast)
     {
         if (ship.Destroyed || damage <= 0) return;
         var direction = ship.Attitude.ToLocal(from - ship.Position).Direction(Vec3.Ahead);
@@ -247,14 +259,14 @@ public static class Combat
         var critical = false;
         if (part is not null)
         {
-            var worked = part.Works;
-            part.Condition = Math.Max(0, part.Condition - damage);
-            if (part.Destroyed)
+            Hurt(w, ship, by, part, damage);
+            var reach = blast * ship.Spec.Scale;
+            foreach (var near in ship.Parts)
             {
-                part.Wrecked = true;
-                w.Report(EventKind.PartDestroyed, ship.Id, by, part.Id);
+                if (near == part || near.Destroyed || near is Subsystem { Spec.Critical: true }) continue;
+                var away = near.Place.DistanceTo(part.Place);
+                if (away < reach) Hurt(w, ship, by, near, damage * (1 - away / reach));
             }
-            else if (worked && !part.Works) w.Report(EventKind.PartDisabled, ship.Id, by, part.Id);
             critical = part is Subsystem { Destroyed: true, Spec.Critical: true };
         }
         Strain(w, ship, by, damage, place, part);
@@ -263,6 +275,18 @@ public static class Combat
         ship.firing.Clear();
         foreach (var weapon in ship.weapons) weapon.FiringAt = null;
         w.Report(EventKind.ShipDestroyed, ship.Id, by);
+    }
+
+    private static void Hurt(World w, Ship ship, string by, Part part, double damage)
+    {
+        var worked = part.Works;
+        part.Condition = Math.Max(0, part.Condition - damage);
+        if (part.Destroyed)
+        {
+            part.Wrecked = true;
+            w.Report(EventKind.PartDestroyed, ship.Id, by, part.Id);
+        }
+        else if (worked && !part.Works) w.Report(EventKind.PartDisabled, ship.Id, by, part.Id);
     }
 
     /// <summary>The section that holds the part that was hit, or else the nearest,

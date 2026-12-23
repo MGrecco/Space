@@ -202,7 +202,7 @@ internal sealed class Converter(string mod, ModShip source)
         }
         double Draw(string kind) => script.Where(h => h.Kind == kind).Sum(h => h.Number("SetNormalPowerPerSecond"));
         var (plant, sensors, repair) = (First("Power"), First("Sensor"), First("RepairSubsystem"));
-        var weapons = Weapons(script, Id);
+        var weapons = Weapons(script, radius, Id);
         clean.Add($"{parts.Count} subsystems and {weapons.Count} weapons, with their positions{(engines is null ? "" : ", engines and turning")}, six shields and power.");
         foreach (var (kind, what) in new[] { ("TractorBeam", "tractor beams"), ("CloakingSubsystem", "a cloak"), ("ObjectEmitter", "shuttle and probe bays"), ("BlinkingLight", "blinking lights"), ("PositionOrientation", "camera positions") })
             if (script.Count(h => h.Kind == kind) is > 0 and var count) lost.Add($"{char.ToUpperInvariant(what[0])}{what[1..]} ({count}): this game has no such thing yet.");
@@ -218,7 +218,7 @@ internal sealed class Converter(string mod, ModShip source)
             parts, weapons, Look: new());
     }
 
-    private List<WeaponSpec> Weapons(List<Hardpoint> script, Func<string, string> id)
+    private List<WeaponSpec> Weapons(List<Hardpoint> script, double radius, Func<string, string> id)
     {
         var weapons = new List<WeaponSpec>();
         var beams = script.Where(h => h.Kind == "Phaser").ToList();
@@ -234,9 +234,10 @@ internal sealed class Converter(string mod, ModShip source)
             var works = Math.Clamp(1 - h.Number("SetDisabledPercentage", 0.5), 0.1, 0.9);
             weapons.Add(beam
                 ? new(id(h.Name), Plain(h.Name), WeaponType.Beam, Ours(h.Position), strength, Ours(aim[0]), Ours(aim[1]), arc, 20000,
-                    Math.Round(Math.Clamp(h.Number("SetMaxDamage", 400) * BeamDamage * share, 5, 150), 1), 2.8, works, Duration: 1.2)
+                    Math.Round(Math.Clamp(h.Number("SetMaxDamage", 400) * BeamDamage * share, 5, 150), 1), 2.8, works, Duration: 1.2,
+                    Blast: Blast(h.Number("SetDamageRadiusFactor", 0.1)), FullRange: Round(Math.Clamp(h.Number("SetMaxDamageDistance", 150) * 60, 4000, 16000)))
                 : new(id(h.Name), Plain(h.Name), WeaponType.Pulse, Ours(h.Position), strength, Ours(aim[0]), Ours(aim[1]), arc, 14000,
-                    Math.Round(Math.Clamp((ShotFile(h, "SetModuleName") ?? 300) * ShotDamage, 10, 80), 1), Math.Round(Math.Clamp(h.Number("SetCooldownTime", 0.5) * 3, 0.8, 6), 1), works, Speed: 6000));
+                    Math.Round(Math.Clamp((ShotFile(h, "SetModuleName", "GetDamage") ?? 300) * ShotDamage, 10, 80), 1), Math.Round(Math.Clamp(h.Number("SetCooldownTime", 0.5) * 3, 0.8, 6), 1), works, Speed: 6000, Blast: Blast(h.Number("SetDamageRadiusFactor", 0.1))));
         }
 
         var tubes = script.Where(h => h.Kind == "TorpedoTube").ToList();
@@ -247,27 +248,35 @@ internal sealed class Converter(string mod, ModShip source)
             var ahead = h.Directions.TryGetValue("SetDirection", out var way) ? way[0] : Vector3.UnitY;
             var up = MathF.Abs(ahead.Z) > 0.9f ? Vector3.UnitY : Vector3.UnitZ;
             weapons.Add(new(id(h.Name), Plain(h.Name), WeaponType.Torpedo, Ours(h.Position), Round(Math.Max(h.Number("SetMaxCondition", 800) * Strength, 50)),
-                Ours(ahead), Ours(up), new(45, 45, 45, 45), 45000, Math.Round(Math.Clamp((system is null ? null : ShotFile(system, "SetTorpedoScript")) * TorpedoDamage ?? 200, 100, 400)),
+                Ours(ahead), Ours(up), new(45, 45, 45, 45), 45000, Math.Round(Math.Clamp((system is null ? null : ShotFile(system, "SetTorpedoScript", "GetDamage")) * TorpedoDamage ?? 200, 100, 400)),
                 Math.Round(Math.Clamp(h.Number("SetReloadDelay", 40) * 0.4, 8, 30), 1), Speed: 2200, TurnRate: 25,
-                Ready: (int)Math.Clamp(h.Number("SetMaxReady", 1), 1, 6), Ammunition: Math.Max(1, aboard / tubes.Count)));
+                Ready: (int)Math.Clamp(h.Number("SetMaxReady", 1), 1, 6), Ammunition: Math.Max(1, aboard / tubes.Count),
+                Blast: Blast(h.Number("SetDamageRadiusFactor", 0.15) * 2), Guidance: Math.Clamp((system is null ? null : ShotFile(system, "SetTorpedoScript", "GetGuidanceLifetime")) ?? 8, 1, 20)));
         }
         if (weapons.Count == 0) check.Add("It has no weapons.");
         return weapons;
 
+        // The original's factor taken as a share of the ship's reach.
+        double Blast(double factor) => Math.Round(Math.Clamp(factor, 0, 0.6) * radius, 3);
         static double Limit(double degrees, double most) => Math.Round(Math.Clamp(degrees, 0, most), 1);
     }
 
-    /// <summary>The damage a shot's own script gives it, if the mod includes it.</summary>
-    private double? ShotFile(Hardpoint h, string setting)
+    /// <summary>A number from the script of the shot a weapon fires, if the mod
+    /// includes it: what one of its functions returns, or one of its settings.</summary>
+    private double? ShotFile(Hardpoint h, string setting, string what)
     {
         if (!h.Settings.TryGetValue(setting, out var set)) return null;
         var name = set[0][^1].Split('.')[^1];
         var file = Directory.GetFiles(mod, name + ".py", SearchOption.AllDirectories).FirstOrDefault();
-        if (file is not null && Regex.Match(File.ReadAllText(file), @"def GetDamage\(\):\s*return\s*\(?\s*([\d.]+)") is { Success: true } found)
-            return double.Parse(found.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
-        var note = $"The mod does not include \"{name}\", which one of its weapons fires, so the usual damage was used.";
-        if (!check.Contains(note)) check.Add(note);
-        return null;
+        if (file is null)
+        {
+            var note = $"The mod does not include \"{name}\", which one of its weapons fires, so the usual values were used.";
+            if (!check.Contains(note)) check.Add(note);
+            return null;
+        }
+        var pattern = what.StartsWith("Get") ? $@"def {what}\(\):\s*return\s*\(?\s*([\d.]+)" : $@"\.{what}\(\s*([\d.]+)";
+        return Regex.Match(File.ReadAllText(file), pattern) is { Success: true } found
+            ? double.Parse(found.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : null;
     }
 
     // ---- The report ----

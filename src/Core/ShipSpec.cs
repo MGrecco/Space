@@ -79,7 +79,13 @@ public sealed record WeaponSpec(
     // Pulse and torpedo: Damage is per hit, Recharge is the time between shots.
     double Speed = 0,
     // Torpedo: how fast it turns, how many are ready, and how many are aboard.
-    double TurnRate = 0, int Ready = 1, int Ammunition = 0);
+    double TurnRate = 0, int Ready = 1, int Ammunition = 0,
+    // Everything this close to the part that is hit is hurt too, in model units.
+    double Blast = 0,
+    // Beam: full damage up to this distance, fading beyond it. 0 is half the range.
+    double FullRange = 0,
+    // Torpedo: seconds it can steer before it flies straight on. 0 is all the way.
+    double Guidance = 0);
 
 /// <summary>How far the arc opens to each side of forward, in degrees.</summary>
 public sealed record ArcSpec(double Left, double Right, double Down, double Up);

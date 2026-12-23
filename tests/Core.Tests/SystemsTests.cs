@@ -42,10 +42,10 @@ public class SystemsTests
         var game = Setup.TwoShips(Near).Do(new SetRepairs("us", ["bridge", "lantern"]));
         foreach (var id in new[] { "plant", "lantern", "bridge" }) game.Us().Part(id).Condition = 100;
         game.Run(10);
-        Assert.Equal(160, game.Us().Part("bridge").Condition, 0.01);
-        Assert.Equal(160, game.Us().Part("lantern").Condition, 0.01);
+        Assert.Equal(190, game.Us().Part("bridge").Condition, 0.01);
+        Assert.Equal(190, game.Us().Part("lantern").Condition, 0.01);
         Assert.Equal(100, game.Us().Part("plant").Condition);
-        game.Until(() => game.Happened(EventKind.PartRepaired, "us", "bridge"), 40);
+        game.Until(() => game.Happened(EventKind.PartRepaired, "us", "bridge"), 60);
     }
 
     [Fact]

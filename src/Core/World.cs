@@ -314,6 +314,10 @@ public sealed class Projectile : ISpaceObject
     public required double TurnRate { get; init; }
     public required string? Target { get; init; }
     public required string? TargetPart { get; init; }
+    public required double Blast { get; init; }
+
+    /// <summary>Seconds it can still turn.</summary>
+    public double SteersFor { get; internal set; }
     public Vec3 Position { get; internal set; }
     public Vec3 Velocity { get; internal set; }
 

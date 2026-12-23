@@ -47,10 +47,10 @@ public class CombatTests
     [Fact]
     public void Without_shields_the_hull_and_the_targeted_part_are_hurt()
     {
-        var game = Setup.TwoShips(Near).Do(new SetTarget("us", "them", "sensor-mast"), new OpenFire("us", WeaponType.Beam)).Run(11);
+        var game = Setup.TwoShips(Near).Do(new SetTarget("us", "them", "sensor-mast"), new OpenFire("us", WeaponType.Beam));
+        game.Until(() => game.Happened(EventKind.PartDisabled, "them", "sensor-mast"), 30);
         Assert.True(game.Them().Hull < Setup.Oath.Hull);
         Assert.True(game.Them().Part("sensor-mast").Condition < Setup.Oath.Subsystems.First(p => p.Id == "sensor-mast").Strength);
-        Assert.True(game.Happened(EventKind.PartDisabled, "them", "sensor-mast"));
         Assert.Equal(0, game.Them().Effect(PowerSystem.Sensors));
         Assert.True(game.Run(1).Them().Sees("us")); // by eye
     }
@@ -152,9 +152,61 @@ public class CombatTests
         Assert.Null(game.Run(1).Us().Target);
     }
 
-    /// <summary>Simply closing in and firing everything should still take a while.</summary>
+    /// <summary>Two ships with one beam or tube between them, close enough to hit.</summary>
+    private static Session Shooting(Func<WeaponSpec, WeaponSpec> change, WeaponType type, string part, Vec3? at = null)
+    {
+        var us = Setup.Meridian with { Sections = null, Weapons = [change(Setup.Meridian.Weapons.First(w => w.Type == type))] };
+        return Setup.TwoShips(at ?? Near, us: us, theirs: Setup.Oath.Unrepaired()).Do(new SetTarget("us", "them", part));
+    }
+
     [Fact]
-    public void A_simple_brawl_is_not_over_at_once()
+    public void A_blast_hurts_what_is_near_the_part_that_is_hit_but_never_the_critical_parts()
+    {
+        double[] Lost(double blast)
+        {
+            var game = Shooting(w => w with { Blast = blast }, WeaponType.Torpedo, "bridge").Do(new Launch("us")).Run(8);
+            return [.. new[] { "bridge", "beam-tower", "sensor-mast", "drive-port", "plant" }.Select(id => game.Them().Part(id).Strength - game.Them().Part(id).Condition)];
+        }
+        Assert.Equal([200, 0, 0, 0, 0], Lost(0));
+        var spread = Lost(1.3);
+        Assert.Equal(200, spread[0]);
+        Assert.True(spread[1] is > 0 and < 200 && spread[2] > spread[1], "nearer parts are hurt more"); // the mast is nearer
+        Assert.Equal([0, 0], spread[3..]);
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(9000, 1)]
+    [InlineData(14500, 0.675)]
+    [InlineData(20000, 0.35)]
+    public void A_beam_is_at_full_strength_up_to_a_distance_and_then_fades(double distance, double share) =>
+        Assert.Equal(share, Combat.Fade(Setup.Meridian.Weapons[0], distance), 0.001);
+
+    [Theory]
+    [InlineData(20, true)]
+    [InlineData(1, false)]
+    public void A_torpedo_can_be_dodged_once_it_stops_steering(double guidance, bool hits)
+    {
+        var game = Shooting(w => w with { Guidance = guidance }, WeaponType.Torpedo, "bridge", new(0, 0, -30000)).Do(new Launch("us")).Run(1.5)
+            .Do(new SetCourse("them", Vec3.Up, 1)).Run(25);
+        Assert.Equal(hits, game.Them().Hull < Setup.Oath.Hull);
+    }
+
+    [Theory]
+    [InlineData(Facing.Left)]
+    [InlineData(Facing.Right)]
+    public void A_captain_shows_the_stronger_flank(Facing weak)
+    {
+        var game = Setup.TwoShips(new(0, 0, -14000), new Order(OrderKind.Attack, "us"), us: Setup.Meridian with { Sections = null, Weapons = [] }).Run(1);
+        for (var i = 0; i < 6; i++) { game.Them().shields[(int)weak] = 0; game.Run(1); }
+        var toUs = game.Them().Attitude.ToLocal(game.Us().Position - game.Them().Position);
+        Assert.Equal(weak == Facing.Left, toUs.X > 0);
+    }
+
+    /// <summary>Simply closing in and firing everything should still take a while,
+    /// and neither be a sure win nor a sure loss.</summary>
+    [Fact]
+    public void A_simple_brawl_is_not_over_at_once_and_is_a_gamble()
     {
         var times = new List<double>();
         var wins = 0;
@@ -169,7 +221,8 @@ public class CombatTests
         }
         times.Sort();
         var report = $"Meridian won {wins} of 24 brawls; seconds: {string.Join(" ", times.Select(t => Math.Round(t)))}";
-        Assert.True(times[12] > 170, report);
+        Assert.True(times[12] > 150, report);
+        Assert.True(wins is > 4 and < 16, report);
         TestContext.Current.TestOutputHelper?.WriteLine(report);
     }
 

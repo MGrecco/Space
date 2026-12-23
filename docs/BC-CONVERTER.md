@@ -36,12 +36,14 @@ typical one and a hard one.
 - **Positions** of weapons, engines and systems. The scripts use units a hundred
   times larger than the models do; this was measured and holds for nearly all.
 - **Weapons** with their directions and firing arcs, **six shields**, power, hull,
-  engines, turning, sensors and repair crews.
+  engines, turning, sensors and repair crews. Also how far each hit spreads, how far
+  a beam keeps its strength, and how long a torpedo steers.
 
 **Needs a person**
 
-- **Balance.** Numbers are scaled by fixed factors to suit this game. The three
-  test ships fight sensibly, but each needs tuning.
+- **Balance.** Numbers are scaled by fixed factors, so ships keep their strength
+  compared to each other: a ship that was strong in the mod is strong here. The
+  three test ships fight sensibly, but an even match needs tuning.
 - **Firing arcs** are opened by 20 degrees on each side. The originals are narrow
   and leave ships here with too many blind spots.
 - **Sections that break off.** The originals do not name them. Models made of

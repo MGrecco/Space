@@ -106,6 +106,9 @@ public static class ShipFile
             Positive(w.Strength, $"{at}.strength");
             Positive(w.Range, $"{at}.range");
             NotNegative(w.Damage, $"{at}.damage");
+            NotNegative(w.Blast, $"{at}.blast");
+            NotNegative(w.Guidance, $"{at}.guidance");
+            Require(w.FullRange >= 0 && w.FullRange <= w.Range, $"{at}.fullRange", "must be from 0 up to the weapon's range");
             Positive(w.Recharge, $"{at}.recharge");
             Share(w.DisabledAt, $"{at}.disabledAt");
             Require(w.Forward.Length > 0.001 && w.Up.Length > 0.001 && w.Forward.Direction().Cross(w.Up.Direction()).Length > 0.001,

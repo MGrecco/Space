@@ -90,12 +90,21 @@ internal static class Flight
                 // A pursuer that stays on our stern is turned on after a while.
                 var since = w.Time - ship.PassStarted;
                 if (ship.Extending) ship.Extending = away < distance * 0.75 && since < 10 * World.TicksPerSecond;
-                else if (away < distance * 0.3 && since > 25 * World.TicksPerSecond) (ship.Extending, ship.PassStarted) = (true, w.Time);
+                else if (away < distance * 0.3 && since > (BowIsWorn(ship) ? 25 : 70) * World.TicksPerSecond) (ship.Extending, ship.PassStarted) = (true, w.Time);
                 var across = Vec3.Up.Cross(direction).Direction(Vec3.Starboard);
                 if (ship.Extending ? across.Dot(ship.Bow) < 0 : Exact.Sin(w.Seconds * 0.22) < 0) across = -across;
+                // On the way in, show the enemy the stronger flank.
+                if (!ship.Extending && WeakerFlank(ship) is { } weak)
+                {
+                    var leansRight = ship.Attitude.ToLocal(across).X > 0; // which shows the left side
+                    if (leansRight == (weak == Facing.Left)) across = -across;
+                }
                 if (ship.Extending) return ((across - direction * 0.35).Direction(ship.Bow), topSpeed);
-                var off = Exact.Radians(Math.Clamp(110 - 75 * away / distance, 10, 45));
-                return ((direction * Exact.Cos(off) + across * Exact.Sin(off)).Direction(direction), topSpeed * 0.7);
+                // Up close, meet the enemy with the bow while its shield is the
+                // strongest, and go slowly enough to keep the enemy ahead.
+                var off = Exact.Radians(Math.Clamp(110 - 75 * away / distance, 10, BowIsStrongest(ship) ? 20 : 45));
+                var pace = Math.Clamp(Exact.Radians(engines.TurnRate) * 0.6 * away, topSpeed * 0.25, topSpeed * 0.7);
+                return ((direction * Exact.Cos(off) + across * Exact.Sin(off)).Direction(direction), pace);
             }
             default: // Evade: run, weaving from side to side
             {
@@ -105,6 +114,22 @@ internal static class Flight
                 return ((-direction + across * (weave * 0.8) + Vec3.Up * (climb * 0.5)).Direction(-direction), topSpeed);
             }
         }
+    }
+
+    /// <summary>With a strong bow shield, facing the enemy is the safest place to be.</summary>
+    private static bool BowIsWorn(Ship ship) =>
+        !ship.ShieldsRaised || ship.shields[(int)Facing.Front] < ship.Spec.Shields.Strength.Front * 0.4;
+
+    private static bool BowIsStrongest(Ship ship) => ship.ShieldsRaised
+        && ship.shields[(int)Facing.Front] >= Math.Max(ship.shields[(int)Facing.Left], ship.shields[(int)Facing.Right]);
+
+    /// <summary>The side with clearly less shield left, if the shields are up.</summary>
+    private static Facing? WeakerFlank(Ship ship)
+    {
+        if (!ship.ShieldsRaised) return null;
+        double left = ship.shields[(int)Facing.Left], right = ship.shields[(int)Facing.Right];
+        if (Math.Abs(left - right) < 0.15 * Math.Max(ship.Spec.Shields.Strength.Left, ship.Spec.Shields.Strength.Right)) return null;
+        return left < right ? Facing.Left : Facing.Right;
     }
 
     private static double UsualDistance(ManeuverKind kind, Ship ship, ISpaceObject target) => kind switch
