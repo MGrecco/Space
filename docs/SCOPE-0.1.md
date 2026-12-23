@@ -38,7 +38,8 @@ action, never instead of it.
      order, and a last resort for a captain whose denser hull favors it.
    - Weapons fire from their own places on the model, in the color of the people
      who built the ship, or the weapon's own.
-   - Sounds for weapons, damage, engines, alarms and messages, made in code.
+   - Sounds for weapons, damage, engines, alarms and messages, mixed from free (CC0)
+     recordings listed in `docs/ASSETS.md`.
    - AI ships with orders: hold, approach, orbit, attack, flee, hail.
    - The design's systems as building blocks missions can use: standing orders,
      the escalation ladder, the Charter hold, and officer reports.

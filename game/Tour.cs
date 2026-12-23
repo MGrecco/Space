@@ -143,7 +143,8 @@ public partial class Tour : Node
                 }
             }
             foreach (var taken in World.Ships.Where(s => s.Captor is not null)) GD.Print($"Tour {name}: {taken.Id} was taken by {taken.Captor}");
-        GD.Print($"Tour {name}: done, {World.Seconds:0} s simulated, {main.Session.Commands.Count} commands");
+        GD.Print($"Tour {name}: {Sounds.Played} sounds played");
+            GD.Print($"Tour {name}: done, {World.Seconds:0} s simulated, {main.Session.Commands.Count} commands");
             var same = Session.Replay(main.Session.Commands).DescribeWorld() == main.Session.DescribeWorld();
             GD.Print($"Tour {name}: replay {(same ? "matches" : "DIFFERS")}");
             GetTree().Quit(same ? 0 : 1);
@@ -172,7 +173,7 @@ public partial class Tour : Node
         "kept in view" => inView > 0.97,
         "flying the other" => Us.Spec.Name == "Gilded Oath" && World.Seconds < 5,
         "swapped" => Us.Spec.Name == "Gilded Oath" && Them.Spec.Name == "Meridian",
-        "in command" => Us.Id == Sandbox.Other && Us.Order is null && World.FindShip(Sandbox.Own)!.Order?.Kind == OrderKind.Approach,
+        "in command" => Us.Id == Sandbox.Other && Us.Order is null && World.FindShip(Sandbox.Own) is var left && (left!.Destroyed || left.Order?.Kind == OrderKind.Approach),
         "towed" => Them.Held && Them.Order?.Kind == OrderKind.Hold,
         "harmed" => Us.Hull < Us.Spec.Hull * 0.5 && Them.Hull < Them.Spec.Hull,
         "restarted" => World.Seconds < 5 && !Us.Destroyed,

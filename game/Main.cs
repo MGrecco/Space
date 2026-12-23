@@ -54,14 +54,6 @@ public partial class Main : Node
             SetProcess(false);
             return;
         }
-        const string writeSounds = "--write-sounds=";
-        if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith(writeSounds)) is { } sounding)
-        {
-            foreach (var (name, wave) in Sounds.All) wave.SaveToWav(System.IO.Path.Combine(sounding[writeSounds.Length..], name.Replace(' ', '-') + ".wav"));
-            GetTree().Quit();
-            SetProcess(false);
-            return;
-        }
         // On very dense screens the 3D is drawn a little smaller and sharpened,
         // which keeps it smooth. The deck stays at full sharpness.
         GetViewport().Scaling3DMode = Viewport.Scaling3DModeEnum.Fsr;
@@ -135,7 +127,7 @@ public partial class Main : Node
     {
         var old = Us.Id;
         Send(new SetOrder(id, null));
-        Send(new SetOrder(old, new Order(OrderKind.Approach, id, 3000)));
+        if (!Us.Destroyed) Send(new SetOrder(old, new Order(OrderKind.Approach, id, 3000)));
         Sandbox.Player = id;
         foreach (var station in new Control[] { drawers, deck }) { root.RemoveChild(station); station.QueueFree(); }
         AddStations();
