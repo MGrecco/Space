@@ -1,0 +1,49 @@
+{
+  "name": "Meridian",
+  "class": "Concord survey vessel",
+  "model": "meridian.glb",
+  "scale": 40,
+  "radius": 3.3,
+  "mass": 90000,
+  "hull": 3000,
+  "power": {
+    "output": 100,
+    "battery": 3000,
+    "needs": { "engines": 30, "shields": 30, "sensors": 15, "weapons": 25 }
+  },
+  "engines": { "maxSpeed": 900, "acceleration": 120, "turnRate": 18, "turnAcceleration": 14 },
+  "shields": {
+    "strength": { "front": 1600, "rear": 1200, "top": 1400, "bottom": 1400, "left": 1400, "right": 1400 },
+    "recharge": { "front": 12, "rear": 9, "top": 10, "bottom": 10, "left": 10, "right": 10 },
+    "color": "#5fd0c4"
+  },
+  "sensors": { "range": 150000, "scanRange": 40000, "scanTime": 8 },
+  "repair": { "teams": 2, "rate": 6 },
+  "subsystems": [
+    { "id": "plant", "name": "Power plant", "kind": "power", "position": [0, 0, 0.8], "strength": 900, "critical": true },
+    { "id": "drive-main", "name": "Main drive", "kind": "engines", "position": [0, 0, 2.6], "strength": 600 },
+    { "id": "drive-keel", "name": "Keel drive", "kind": "engines", "position": [0, -0.4, 2.0], "strength": 500 },
+    { "id": "shield-emitter", "name": "Shield emitter", "kind": "shields", "position": [0, 0.4, 0.2], "strength": 600 },
+    { "id": "lantern", "name": "Sensor lantern", "kind": "sensors", "position": [0, 0, -3.2], "strength": 500 },
+    { "id": "fire-control", "name": "Fire control", "kind": "weaponControl", "position": [0, 0.2, -0.8], "strength": 500 },
+    { "id": "workshop", "name": "Workshop", "kind": "repair", "position": [0, -0.2, 0.4], "strength": 500 },
+    { "id": "bridge", "name": "Bridge", "kind": "bridge", "position": [0, 0.3, -1.4], "strength": 500 }
+  ],
+  "weapons": [
+    {
+      "id": "beam-dorsal", "name": "Dorsal beam", "type": "beam", "position": [0, 0.5, -1.0], "strength": 300,
+      "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 120, "right": 120, "down": 10, "up": 80 },
+      "range": 20000, "damage": 90, "duration": 3, "recharge": 6
+    },
+    {
+      "id": "beam-ventral", "name": "Ventral beam", "type": "beam", "position": [0, -0.5, -1.0], "strength": 300,
+      "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 120, "right": 120, "down": 80, "up": 10 },
+      "range": 20000, "damage": 90, "duration": 3, "recharge": 6
+    },
+    {
+      "id": "tube-bow", "name": "Bow tube", "type": "torpedo", "position": [0, -0.2, -2.6], "strength": 300,
+      "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 45, "right": 45, "down": 45, "up": 45 },
+      "range": 45000, "damage": 350, "speed": 2200, "turnRate": 25, "recharge": 15, "ready": 2, "ammunition": 24
+    }
+  ]
+}

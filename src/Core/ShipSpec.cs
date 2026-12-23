@@ -1,0 +1,74 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+using System.Text.Json.Serialization;
+
+namespace FirstLight.Core;
+
+/// <summary>The six sides a shield protects.</summary>
+public enum Facing { Front, Rear, Top, Bottom, Left, Right }
+
+public enum SubsystemKind { Power, Engines, Shields, Sensors, WeaponControl, Repair, Bridge }
+
+/// <summary>Beam: hits at once and drains a charge. Pulse: fast unguided shots.
+/// Torpedo: slow, guided, limited in number.</summary>
+public enum WeaponType { Beam, Pulse, Torpedo }
+
+/// <summary>
+/// A ship as described in ship.json; docs/SHIP-FORMAT.md explains every field.
+/// Positions and sizes are in the model's units, and Scale is how many meters
+/// one of those is. Everything else is in meters, seconds and degrees.
+/// </summary>
+public sealed record ShipSpec(
+    string Name, string Class, string Model, double Scale, double Radius, double Mass, double Hull,
+    PowerSpec Power, EngineSpec? Engines, ShieldSpec Shields, SensorSpec Sensors, RepairSpec Repair,
+    IReadOnlyList<SubsystemSpec> Subsystems, IReadOnlyList<WeaponSpec> Weapons)
+{
+    [JsonIgnore] public double RadiusInMeters => Radius * Scale;
+}
+
+/// <summary>Output is per second; the battery covers a shortfall. The needs are
+/// what each system draws per second at its normal setting.</summary>
+public sealed record PowerSpec(double Output, double Battery, PowerNeeds Needs);
+
+public sealed record PowerNeeds(double Engines, double Shields, double Sensors, double Weapons);
+
+public sealed record EngineSpec(double MaxSpeed, double Acceleration, double TurnRate, double TurnAcceleration);
+
+public sealed record ShieldSpec(FacingValues Strength, FacingValues Recharge, string Color);
+
+public sealed record FacingValues(double Front, double Rear, double Top, double Bottom, double Left, double Right)
+{
+    public double this[Facing side] => side switch
+    {
+        Facing.Front => Front, Facing.Rear => Rear, Facing.Top => Top,
+        Facing.Bottom => Bottom, Facing.Left => Left, _ => Right
+    };
+}
+
+/// <summary>Range to detect and scan; ScanTime is how long a scan takes.</summary>
+public sealed record SensorSpec(double Range, double ScanRange, double ScanTime);
+
+/// <summary>Each team restores Rate points of strength a second.</summary>
+public sealed record RepairSpec(int Teams, double Rate);
+
+/// <summary>A part that can be targeted and damaged. It stops working at or below
+/// DisabledAt (a share of its strength). Losing a critical part loses the ship.</summary>
+public sealed record SubsystemSpec(
+    string Id, string Name, SubsystemKind Kind, Vec3 Position, double Strength, double DisabledAt = 0.5, bool Critical = false);
+
+/// <summary>A weapon and its firing arc. Forward is the middle of the arc and Up
+/// says which way is up for it.</summary>
+public sealed record WeaponSpec(
+    string Id, string Name, WeaponType Type, Vec3 Position, double Strength, Vec3 Forward, Vec3 Up, ArcSpec Arc,
+    double Range, double Damage, double Recharge, double DisabledAt = 0.5,
+    // Beam: seconds a full charge lasts. Damage is per second.
+    double Duration = 0,
+    // Pulse and torpedo: Damage is per hit, Recharge is the time between shots.
+    double Speed = 0,
+    // Torpedo: how fast it turns, how many are ready, and how many are aboard.
+    double TurnRate = 0, int Ready = 1, int Ammunition = 0);
+
+/// <summary>How far the arc opens to each side of forward, in degrees.</summary>
+public sealed record ArcSpec(double Left, double Right, double Down, double Up);

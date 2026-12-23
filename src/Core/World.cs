@@ -1,0 +1,279 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+using System.Text.Json.Serialization;
+
+namespace FirstLight.Core;
+
+public enum EventKind
+{
+    Refused, ShipArrived, Detected, LostContact, ScanStarted, ScanCompleted, ScanBroken,
+    Hailed, Answered, WeaponFired, ShieldHit, ShieldDown, HullHit, PartDisabled, PartDestroyed, PartRepaired,
+    PowerShort, ShipDestroyed
+}
+
+/// <summary>Something that happened, for callouts, logs and mission triggers.
+/// Other is the second ship or object, and Detail a part, weapon, tone or reason.</summary>
+public sealed record SimEvent(int Tick, EventKind Kind, string Ship, string? Other = null, string? Detail = null, double Amount = 0);
+
+/// <summary>The whole simulated world. Anyone can read it; only the simulation
+/// changes it.</summary>
+public sealed class World
+{
+    /// <summary>Steps in a second of simulated time.</summary>
+    public const int TicksPerSecond = 20;
+    public const double Step = 1.0 / TicksPerSecond;
+
+    internal readonly SortedDictionary<string, Faction> factions = new(StringComparer.Ordinal);
+    internal readonly List<Ship> ships = [];
+    internal readonly List<Body> bodies = [];
+    internal readonly List<Projectile> projectiles = [];
+    internal readonly List<PendingAnswer> answers = [];
+    internal readonly List<SimEvent> events = [];
+
+    internal World() { }
+
+    public int Time { get; internal set; }
+    [JsonIgnore] public double Seconds => Time * Step;
+
+    public IReadOnlyDictionary<string, Faction> Factions => factions;
+    public IReadOnlyList<Ship> Ships => ships;
+    public IReadOnlyList<Body> Bodies => bodies;
+    public IReadOnlyList<Projectile> Projectiles => projectiles;
+    public IReadOnlyList<PendingAnswer> Answers => answers;
+    public IReadOnlyList<SimEvent> Events => events;
+    public int ProjectilesFired { get; internal set; }
+
+    public Ship? FindShip(string? id) => ships.Find(s => s.Id == id);
+
+    /// <summary>A ship still in one piece, or a body.</summary>
+    public ISpaceObject? Find(string? id) =>
+        (ISpaceObject?)ships.Find(s => s.Id == id && !s.Destroyed) ?? bodies.Find(b => b.Id == id);
+
+    internal void Report(EventKind kind, string ship, string? other = null, string? detail = null, double amount = 0) =>
+        events.Add(new(Time, kind, ship, other, detail, amount));
+
+    /// <summary>Reports damage. Hits of the same kind within a second are added
+    /// together, so that a beam is one event rather than twenty a second.</summary>
+    internal void ReportHit(EventKind kind, string ship, string by, string? detail, double amount)
+    {
+        for (var i = events.Count - 1; i >= 0 && events[i].Tick > Time - TicksPerSecond; i--)
+        {
+            var e = events[i];
+            if (e.Kind != kind || e.Ship != ship || e.Other != by || e.Detail != detail) continue;
+            events[i] = e with { Amount = e.Amount + amount };
+            return;
+        }
+        Report(kind, ship, by, detail, amount);
+    }
+}
+
+public interface ISpaceObject
+{
+    string Id { get; }
+    Vec3 Position { get; }
+    Vec3 Velocity { get; }
+    double Radius { get; }
+}
+
+public sealed record Body(string Id, string Name, Vec3 Position, double Radius, string Findings) : ISpaceObject
+{
+    [JsonIgnore] public Vec3 Velocity => Vec3.Zero;
+}
+
+/// <summary>What the helm is doing. Turn is only used by direct control.</summary>
+public sealed record Maneuver(
+    ManeuverKind Kind, Vec3 Heading = default, double Speed = 0, string? Target = null, double Distance = 0, Vec3 Turn = default);
+
+/// <summary>A part of a ship: a subsystem or a weapon.</summary>
+public class Part
+{
+    internal Part(string id, string name, double strength, double disabledAt, Vec3 place) =>
+        (Id, Name, Strength, Condition, DisabledAt, Place) = (id, name, strength, strength, disabledAt, place);
+
+    public string Id { get; }
+    [JsonIgnore] public string Name { get; }
+    [JsonIgnore] public double Strength { get; }
+    [JsonIgnore] public double DisabledAt { get; }
+
+    /// <summary>In meters from the ship's middle, along the ship's own axes.</summary>
+    [JsonIgnore] public Vec3 Place { get; }
+
+    public double Condition { get; internal set; }
+    [JsonIgnore] public bool Works => Condition > Strength * DisabledAt;
+    [JsonIgnore] public bool Destroyed => Condition <= 0;
+}
+
+public sealed class Subsystem : Part
+{
+    internal Subsystem(SubsystemSpec spec, double scale)
+        : base(spec.Id, spec.Name, spec.Strength, spec.DisabledAt, spec.Position * scale) => Spec = spec;
+
+    [JsonIgnore] public SubsystemSpec Spec { get; }
+}
+
+public sealed class Weapon : Part
+{
+    internal Weapon(WeaponSpec spec, double scale)
+        : base(spec.Id, spec.Name, spec.Strength, spec.DisabledAt, spec.Position * scale)
+    {
+        Spec = spec;
+        Charge = 1;
+        Ready = spec.Type == WeaponType.Torpedo ? Math.Min(spec.Ready, spec.Ammunition) : 0;
+        Aboard = spec.Type == WeaponType.Torpedo ? spec.Ammunition - Ready : 0;
+    }
+
+    [JsonIgnore] public WeaponSpec Spec { get; }
+
+    /// <summary>Beam and pulse: 1 is ready. Torpedo: progress of the next reload.</summary>
+    public double Charge { get; internal set; }
+
+    /// <summary>Torpedoes loaded, and torpedoes still in store for this tube.</summary>
+    public int Ready { get; internal set; }
+    public int Aboard { get; internal set; }
+
+    /// <summary>What a beam is hitting at this moment, for drawing it.</summary>
+    public string? FiringAt { get; internal set; }
+}
+
+/// <summary>What one ship knows about another object.</summary>
+public sealed class Contact(string id)
+{
+    public string Id { get; } = id;
+    public bool InRange { get; internal set; }
+    public bool Scanned { get; internal set; }
+
+    /// <summary>What a completed scan of an object revealed.</summary>
+    public string Findings { get; internal set; } = "";
+}
+
+public sealed class Ship : ISpaceObject
+{
+    internal readonly SortedDictionary<PowerSystem, double> power =
+        new(Enum.GetValues<PowerSystem>().ToDictionary(s => s, _ => 1.0));
+    internal readonly double[] shields;
+    internal readonly bool[] shieldsDown;
+    internal readonly List<Subsystem> subsystems;
+    internal readonly List<Weapon> weapons;
+    internal readonly List<Contact> contacts = [];
+    internal readonly SortedDictionary<string, Stance> stances = new(StringComparer.Ordinal);
+    internal readonly SortedSet<WeaponType> firing = [];
+    internal IReadOnlyList<string> repairsFirst = [];
+
+    internal Ship(string id, ShipSpec spec, string faction, Vec3 position, Vec3 heading)
+    {
+        (Id, Spec, Faction, Position, Attitude) = (id, spec, faction, position, Rotation.Facing(heading));
+        Hull = spec.Hull;
+        Battery = spec.Power.Battery;
+        shields = [.. Enum.GetValues<Facing>().Select(side => spec.Shields.Strength[side])];
+        shieldsDown = new bool[shields.Length];
+        subsystems = [.. spec.Subsystems.Select(p => new Subsystem(p, spec.Scale))];
+        weapons = [.. spec.Weapons.Select(w => new Weapon(w, spec.Scale))];
+    }
+
+    public string Id { get; }
+    public string Faction { get; }
+    [JsonIgnore] public ShipSpec Spec { get; }
+    [JsonIgnore] public double Radius => Spec.RadiusInMeters;
+
+    // Flight
+    public Vec3 Position { get; internal set; }
+    public Vec3 Velocity { get; internal set; }
+    public Rotation Attitude { get; internal set; }
+
+    /// <summary>Radians a second about the ship's own axes.</summary>
+    public Vec3 Turning { get; internal set; }
+    public Maneuver Maneuver { get; internal set; } = new(ManeuverKind.FullStop);
+    [JsonIgnore] public Vec3 Bow => Attitude.ToWorld(Vec3.Ahead);
+
+    // Systems
+    public IReadOnlyDictionary<PowerSystem, double> Power => power;
+    public double Battery { get; internal set; }
+
+    /// <summary>The share of the power asked for that is being met, 0 to 1.</summary>
+    public double Supply { get; internal set; } = 1;
+    public double Hull { get; internal set; }
+    public bool Destroyed { get; internal set; }
+    public bool ShieldsRaised { get; internal set; }
+
+    /// <summary>What is left of each shield, in the order of <see cref="Facing"/>.</summary>
+    public IReadOnlyList<double> Shields => shields;
+
+    /// <summary>Which shields have collapsed. One stops nothing until it has
+    /// recovered a tenth of its strength.</summary>
+    public IReadOnlyList<bool> ShieldsDown => shieldsDown;
+    public IReadOnlyList<Subsystem> Subsystems => subsystems;
+    public IReadOnlyList<Weapon> Weapons => weapons;
+    public IReadOnlyList<string> RepairsFirst => repairsFirst;
+
+    // Tactical, sensors and communications
+    public string? Target { get; internal set; }
+    public string? TargetPart { get; internal set; }
+    public IReadOnlySet<WeaponType> Firing => firing;
+    public IReadOnlyList<Contact> Contacts => contacts;
+    public string? Scanning { get; internal set; }
+    public double ScanProgress { get; internal set; }
+
+    /// <summary>This captain's view of other ships, by ship id.</summary>
+    public IReadOnlyDictionary<string, Stance> Stances => stances;
+    public Order? Order { get; internal set; }
+
+    /// <summary>True once a Hail order has been carried out.</summary>
+    public bool OrderDone { get; internal set; }
+
+    [JsonIgnore] public IEnumerable<Part> Parts => subsystems.Concat<Part>(weapons);
+
+    /// <summary>True if this ship's sensors have the object now.</summary>
+    public bool Sees(string? id) => contacts.Find(c => c.Id == id) is { InRange: true };
+
+    /// <summary>How well a system works now: 0 is not at all, 1 is normal.
+    /// Damage counts by the share of its parts still working.</summary>
+    public double Effect(PowerSystem system)
+    {
+        var kind = system switch
+        {
+            PowerSystem.Engines => SubsystemKind.Engines, PowerSystem.Shields => SubsystemKind.Shields,
+            PowerSystem.Sensors => SubsystemKind.Sensors, _ => SubsystemKind.WeaponControl
+        };
+        return power[system] * Supply * Working(kind);
+    }
+
+    /// <summary>The share of parts of a kind that work; 1 if the ship has none.</summary>
+    internal double Working(SubsystemKind kind)
+    {
+        int all = 0, working = 0;
+        foreach (var part in subsystems)
+        {
+            if (part.Spec.Kind != kind) continue;
+            all++;
+            if (part.Works) working++;
+        }
+        return all == 0 ? 1 : (double)working / all;
+    }
+}
+
+/// <summary>A pulse or torpedo in flight.</summary>
+public sealed class Projectile : ISpaceObject
+{
+    public required int Number { get; init; }
+    public required string From { get; init; }
+    public required WeaponType Type { get; init; }
+    public required double Damage { get; init; }
+    public required double Speed { get; init; }
+
+    /// <summary>Radians a second; 0 flies straight.</summary>
+    public required double TurnRate { get; init; }
+    public required string? Target { get; init; }
+    public required string? TargetPart { get; init; }
+    public Vec3 Position { get; internal set; }
+    public Vec3 Velocity { get; internal set; }
+
+    /// <summary>Meters it can still travel.</summary>
+    public double RangeLeft { get; internal set; }
+    [JsonIgnore] public string Id => $"projectile-{Number}";
+    [JsonIgnore] public double Radius => 0;
+}
+
+/// <summary>A captain thinking over a hail.</summary>
+public sealed record PendingAnswer(int At, string From, string To, Gesture Tone);

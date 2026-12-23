@@ -1,0 +1,232 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+namespace FirstLight.Core;
+
+/// <summary>Weapons, shots in flight, and damage.</summary>
+internal static class Combat
+{
+    public static void FireWeapons(World w, Ship ship)
+    {
+        var effect = ship.Effect(PowerSystem.Weapons);
+        var target = ship.Sees(ship.Target) ? w.FindShip(ship.Target) : null;
+        if (target is null or { Destroyed: true }) (target, ship.Target, ship.TargetPart) = (null, KeepBody(w, ship), null);
+        foreach (var weapon in ship.weapons)
+        {
+            var wasFiring = weapon.FiringAt is not null;
+            weapon.FiringAt = null;
+            if (!weapon.Works) continue;
+            var fire = target is { Destroyed: false } && ship.firing.Contains(weapon.Spec.Type) && CanHit(w, ship, weapon, target);
+            switch (weapon.Spec.Type)
+            {
+                case WeaponType.Beam: RunBeam(w, ship, weapon, fire ? target : null, wasFiring, effect); break;
+                case WeaponType.Pulse:
+                    weapon.Charge = Math.Min(1, weapon.Charge + World.Step * effect / weapon.Spec.Recharge);
+                    if (!fire || weapon.Charge < 1) break;
+                    weapon.Charge = 0;
+                    Shoot(w, ship, weapon, target!);
+                    break;
+                default:
+                    Reload(weapon, effect);
+                    // While firing at will, a tube spaces its shots a second apart.
+                    if (fire && weapon.Ready > 0 && w.Time % World.TicksPerSecond == 0) LaunchFrom(w, ship, weapon, target!);
+                    break;
+            }
+        }
+    }
+
+    // A target can also be a moon or wreck, which weapons ignore.
+    private static string? KeepBody(World w, Ship ship) => w.bodies.Exists(b => b.Id == ship.Target) ? ship.Target : null;
+
+    /// <summary>A beam waits for a full charge, then fires until it is spent or
+    /// the target leaves its arc. Damage fades to half at the end of its range.</summary>
+    private static void RunBeam(World w, Ship ship, Weapon weapon, Ship? target, bool wasFiring, double effect)
+    {
+        var spec = weapon.Spec;
+        if (target is null || !(wasFiring ? weapon.Charge > 0 : weapon.Charge >= 1))
+        {
+            weapon.Charge = Math.Min(1, weapon.Charge + World.Step * effect / spec.Recharge);
+            return;
+        }
+        if (!wasFiring) Fired(w, ship, weapon, target);
+        weapon.FiringAt = target.Id;
+        weapon.Charge = Math.Max(0, weapon.Charge - World.Step / spec.Duration);
+        var muzzle = Muzzle(ship, weapon);
+        var fade = 1 - 0.5 * Math.Min(1, muzzle.DistanceTo(target.Position) / spec.Range);
+        Hit(w, target, ship.Id, muzzle, spec.Damage * fade * Math.Min(effect, 1) * World.Step, ship.TargetPart);
+    }
+
+    private static void Reload(Weapon weapon, double effect)
+    {
+        if (weapon.Ready >= weapon.Spec.Ready || weapon.Aboard == 0) return;
+        if (weapon.Charge >= 1) weapon.Charge = 0; // a new reload begins
+        weapon.Charge += World.Step * effect / weapon.Spec.Recharge;
+        if (weapon.Charge < 1) return;
+        weapon.Ready++;
+        weapon.Aboard--;
+    }
+
+    public static bool LaunchSalvo(World w, Ship ship)
+    {
+        if (w.FindShip(ship.Target) is not { Destroyed: false } target || !ship.Sees(target.Id)) return false;
+        var any = false;
+        foreach (var weapon in ship.weapons)
+        {
+            if (weapon.Spec.Type != WeaponType.Torpedo || !weapon.Works || weapon.Ready == 0 || !CanHit(w, ship, weapon, target)) continue;
+            LaunchFrom(w, ship, weapon, target);
+            any = true;
+        }
+        return any;
+    }
+
+    private static void LaunchFrom(World w, Ship ship, Weapon tube, Ship target)
+    {
+        tube.Ready--;
+        Shoot(w, ship, tube, target);
+    }
+
+    private static void Shoot(World w, Ship ship, Weapon weapon, Ship target)
+    {
+        var spec = weapon.Spec;
+        var muzzle = Muzzle(ship, weapon);
+        // Aim where the target will be when the shot arrives.
+        var time = muzzle.DistanceTo(target.Position) / spec.Speed;
+        time = muzzle.DistanceTo(target.Position + target.Velocity * time) / spec.Speed;
+        var aim = (target.Position + target.Velocity * time - muzzle).Direction(ship.Bow);
+        w.projectiles.Add(new Projectile
+        {
+            Number = ++w.ProjectilesFired, From = ship.Id, Type = spec.Type, Damage = spec.Damage, Speed = spec.Speed,
+            TurnRate = Exact.Radians(spec.TurnRate), Target = target.Id, TargetPart = ship.TargetPart,
+            Position = muzzle, Velocity = aim * spec.Speed, RangeLeft = spec.Range
+        });
+        Fired(w, ship, weapon, target);
+    }
+
+    private static void Fired(World w, Ship ship, Weapon weapon, Ship target)
+    {
+        w.Report(EventKind.WeaponFired, ship.Id, target.Id, weapon.Id);
+        // Only the first shot is news to the other captain.
+        if (!(target.stances.TryGetValue(ship.Id, out var stance) && stance.seen.ContainsKey(Gesture.Attack)))
+            Comms.React(w, target, ship, Gesture.Attack);
+    }
+
+    /// <summary>In range, inside the firing arc, and with no moon in the way.</summary>
+    public static bool CanHit(World w, Ship ship, Weapon weapon, Ship target)
+    {
+        var spec = weapon.Spec;
+        var muzzle = Muzzle(ship, weapon);
+        var line = target.Position - muzzle;
+        if (line.Length > spec.Range) return false;
+
+        var d = ship.Attitude.ToLocal(line);
+        var forward = spec.Forward.Direction();
+        var right = forward.Cross(spec.Up).Direction();
+        var up = right.Cross(forward);
+        double ahead = d.Dot(forward), across = d.Dot(right), above = d.Dot(up);
+        var sideways = Exact.Degrees(Exact.Atan2(across, ahead));
+        var upward = Exact.Degrees(Exact.Atan2(above, Math.Sqrt(ahead * ahead + across * across)));
+        if (sideways < -spec.Arc.Left || sideways > spec.Arc.Right || upward < -spec.Arc.Down || upward > spec.Arc.Up) return false;
+
+        foreach (var body in w.bodies) if (Passes(muzzle, target.Position, body.Position, body.Radius)) return false;
+        return true;
+    }
+
+    public static Vec3 Muzzle(Ship ship, Weapon weapon) => ship.Position + ship.Attitude.ToWorld(weapon.Place);
+
+    /// <summary>True if the line from one point to another touches a sphere.</summary>
+    private static bool Passes(Vec3 from, Vec3 to, Vec3 middle, double radius)
+    {
+        var path = to - from;
+        var along = path.Dot(path) is > 0 and var square ? Math.Clamp((middle - from).Dot(path) / square, 0, 1) : 0;
+        return (from + path * along).DistanceTo(middle) < radius;
+    }
+
+    public static void MoveProjectiles(World w)
+    {
+        for (var i = 0; i < w.projectiles.Count; i++)
+        {
+            var p = w.projectiles[i];
+            if (p.TurnRate > 0 && w.FindShip(p.Target) is { Destroyed: false } target)
+            {
+                var course = p.Velocity.Direction();
+                var wanted = (target.Position - p.Position).Direction(course);
+                p.Velocity = Toward(course, wanted, p.TurnRate * World.Step) * p.Speed;
+            }
+            var next = p.Position + p.Velocity * World.Step;
+            p.RangeLeft -= p.Speed * World.Step;
+
+            var stopped = p.RangeLeft <= 0 || w.bodies.Exists(b => Passes(p.Position, next, b.Position, b.Radius));
+            foreach (var ship in w.ships)
+            {
+                if (stopped || ship.Destroyed || ship.Id == p.From || !Passes(p.Position, next, ship.Position, ship.Radius)) continue;
+                Hit(w, ship, p.From, p.Position, p.Damage, ship.Id == p.Target ? p.TargetPart : null);
+                stopped = true;
+            }
+            p.Position = next;
+            if (stopped) w.projectiles.RemoveAt(i--);
+        }
+    }
+
+    /// <summary>Turns one direction toward another by at most a small angle.</summary>
+    private static Vec3 Toward(Vec3 from, Vec3 to, double most)
+    {
+        var across = (to - from * from.Dot(to)).Direction();
+        var angle = Exact.Atan2(from.Cross(to).Length, from.Dot(to));
+        if (angle <= most) return to;
+        if (across == Vec3.Zero) across = from.Cross(Vec3.Up).Direction(Vec3.Starboard); // straight behind
+        return (from * Exact.Cos(most) + across * Exact.Sin(most)).Direction(from);
+    }
+
+    // ---- Damage ----
+
+    /// <summary>The shield facing the shot takes the damage first. What gets
+    /// through hurts the hull and one part: the one aimed at, or the nearest.</summary>
+    private static void Hit(World w, Ship ship, string by, Vec3 from, double damage, string? aimedAt)
+    {
+        if (ship.Destroyed || damage <= 0) return;
+        var direction = ship.Attitude.ToLocal(from - ship.Position).Direction(Vec3.Ahead);
+        var side = FacingOf(direction);
+        if (ship.ShieldsRaised && ship.Effect(PowerSystem.Shields) > 0 && ship.shields[(int)side] > 0 && !ship.shieldsDown[(int)side])
+        {
+            var taken = Math.Min(damage, ship.shields[(int)side]);
+            ship.shields[(int)side] -= taken;
+            damage -= taken;
+            w.ReportHit(EventKind.ShieldHit, ship.Id, by, side.ToString(), taken);
+            if (ship.shields[(int)side] <= 0)
+            {
+                ship.shieldsDown[(int)side] = true;
+                w.Report(EventKind.ShieldDown, ship.Id, by, side.ToString());
+            }
+            if (damage <= 0) return;
+        }
+
+        ship.Hull = Math.Max(0, ship.Hull - damage);
+        w.ReportHit(EventKind.HullHit, ship.Id, by, null, damage);
+        var place = direction * ship.Radius;
+        var part = ship.Parts.FirstOrDefault(p => p.Id == aimedAt && !p.Destroyed)
+            ?? ship.Parts.Where(p => !p.Destroyed).MinBy(p => p.Place.DistanceTo(place));
+        var critical = false;
+        if (part is not null)
+        {
+            var worked = part.Works;
+            part.Condition = Math.Max(0, part.Condition - damage);
+            if (part.Destroyed) w.Report(EventKind.PartDestroyed, ship.Id, by, part.Id);
+            else if (worked && !part.Works) w.Report(EventKind.PartDisabled, ship.Id, by, part.Id);
+            critical = part is Subsystem { Destroyed: true, Spec.Critical: true };
+        }
+        if (ship.Hull > 0 && !critical) return;
+        ship.Destroyed = true;
+        ship.firing.Clear();
+        foreach (var weapon in ship.weapons) weapon.FiringAt = null;
+        w.Report(EventKind.ShipDestroyed, ship.Id, by);
+    }
+
+    public static Facing FacingOf(Vec3 local)
+    {
+        double x = Math.Abs(local.X), y = Math.Abs(local.Y), z = Math.Abs(local.Z);
+        if (z >= x && z >= y) return local.Z <= 0 ? Facing.Front : Facing.Rear;
+        if (x >= y) return local.X < 0 ? Facing.Left : Facing.Right;
+        return local.Y > 0 ? Facing.Top : Facing.Bottom;
+    }
+}

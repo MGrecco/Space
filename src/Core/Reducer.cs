@@ -1,0 +1,138 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+namespace FirstLight.Core;
+
+/// <summary>
+/// The only place that changes the world: it applies one command at a time.
+/// A command that makes no sense now changes nothing but reports why.
+/// </summary>
+internal static class Reducer
+{
+    public static void Apply(World w, ICommand command)
+    {
+        switch (command)
+        {
+            case Tick _: Advance(w); break;
+            case AddFaction c: w.factions[c.Faction.Id] = c.Faction; break;
+            case AddShip c: Add(w, c); break;
+            case AddBody c: Add(w, c); break;
+            case IShipCommand c:
+                if (w.FindShip(c.Ship) is not { Destroyed: false } ship) w.Report(EventKind.Refused, c.Ship, detail: "no such ship");
+                else if (Obey(w, ship, c) is { } reason) w.Report(EventKind.Refused, ship.Id, detail: reason);
+                break;
+            default: throw new ArgumentException($"Unknown command {command.GetType().Name}");
+        }
+    }
+
+    /// <summary>One step of time. The order matters and never changes.</summary>
+    private static void Advance(World w)
+    {
+        w.Time++;
+        foreach (var ship in w.ships) if (!ship.Destroyed) Pilot.Think(w, ship);
+        foreach (var ship in w.ships) if (!ship.Destroyed) Systems.Run(w, ship);
+        foreach (var ship in w.ships) if (!ship.Destroyed) Flight.Move(w, ship);
+        foreach (var ship in w.ships) if (!ship.Destroyed) Sensors.Look(w, ship);
+        foreach (var ship in w.ships) if (!ship.Destroyed) Combat.FireWeapons(w, ship);
+        Combat.MoveProjectiles(w);
+        Comms.Answer(w);
+    }
+
+    private static void Add(World w, AddShip c)
+    {
+        var problems = ShipFile.Check(c.Spec);
+        if (IdProblem(w, c.Id) is { } id) w.Report(EventKind.Refused, c.Id, detail: id);
+        else if (problems.Count > 0) w.Report(EventKind.Refused, c.Id, detail: problems[0]);
+        else if (!w.factions.ContainsKey(c.Faction)) w.Report(EventKind.Refused, c.Id, detail: $"no faction \"{c.Faction}\"");
+        else
+        {
+            w.ships.Add(new Ship(c.Id, c.Spec, c.Faction, c.Position, c.Heading) { Order = c.Order });
+            w.Report(EventKind.ShipArrived, c.Id);
+        }
+    }
+
+    private static void Add(World w, AddBody c)
+    {
+        if (IdProblem(w, c.Id) is { } id) w.Report(EventKind.Refused, c.Id, detail: id);
+        else w.bodies.Add(new Body(c.Id, c.Name, c.Position, c.Radius, c.Findings));
+    }
+
+    private static string? IdProblem(World w, string id) =>
+        w.FindShip(id) is not null || w.Find(id) is not null ? $"the id \"{id}\" is already used" : null;
+
+    /// <summary>Carries out an order, or returns why it cannot be.</summary>
+    private static string? Obey(World w, Ship ship, IShipCommand command)
+    {
+        switch (command)
+        {
+            case SetCourse c:
+                if (!c.Heading.IsFinite || c.Heading.Length < 1e-6) return "no heading given";
+                ship.Maneuver = new(ManeuverKind.Course, c.Heading.Direction(), Limit(c.Speed, 0, 1));
+                return null;
+
+            case SetManeuver c:
+                if (c.Kind is ManeuverKind.Course or ManeuverKind.Helm) return "use a course or the helm for that";
+                if (c.Kind != ManeuverKind.FullStop && Unseen(w, ship, c.Target) is { } hidden) return hidden;
+                ship.Maneuver = new(c.Kind, Target: c.Target, Distance: Math.Max(0, c.Distance));
+                return null;
+
+            case TakeHelm c:
+                ship.Maneuver = new(ManeuverKind.Helm, Speed: Limit(c.Speed, 0, 1),
+                    Turn: new(Limit(c.Pitch, -1, 1), Limit(c.Yaw, -1, 1), Limit(c.Roll, -1, 1)));
+                return null;
+
+            case SetPower c:
+                ship.power[c.System] = Limit(c.Level, 0, Systems.MostPower);
+                return null;
+
+            case SetRepairs c:
+                ship.repairsFirst = [.. c.First];
+                return null;
+
+            case SetShields c:
+                if (ship.ShieldsRaised == c.Raised) return null;
+                ship.ShieldsRaised = c.Raised;
+                if (c.Raised) Comms.Notice(w, ship, Gesture.ShieldsRaised);
+                return null;
+
+            case SetTarget c:
+                if (c.Target is null) { ship.Target = ship.TargetPart = null; return null; }
+                if (Unseen(w, ship, c.Target) is { } unseen) return unseen;
+                if (c.Part is not null && w.FindShip(c.Target)?.Parts.Any(p => p.Id == c.Part) != true) return $"the target has no part \"{c.Part}\"";
+                var changed = ship.Target != c.Target;
+                (ship.Target, ship.TargetPart) = (c.Target, c.Part);
+                if (changed && w.FindShip(c.Target) is { } target) Comms.React(w, target, ship, Gesture.WeaponsLocked);
+                return null;
+
+            case OpenFire c:
+                if (ship.Target is null) return "no target";
+                if (!ship.weapons.Exists(weapon => weapon.Spec.Type == c.Weapons)) return $"no {c.Weapons.ToString().ToLowerInvariant()} weapons";
+                ship.firing.Add(c.Weapons);
+                return null;
+
+            case CeaseFire c:
+                ship.firing.Remove(c.Weapons);
+                return null;
+
+            case Launch _:
+                if (ship.Target is null) return "no target";
+                return Combat.LaunchSalvo(w, ship) ? null : "no tube can fire at the target";
+
+            case Scan c: return Sensors.Start(w, ship, c.Target);
+            case Hail c: return Comms.Hail(w, ship, c.Target, c.Tone);
+
+            case SetOrder c:
+                (ship.Order, ship.OrderDone) = (c.Order, false);
+                return null;
+        }
+        throw new ArgumentException($"Unknown command {command.GetType().Name}");
+    }
+
+    private static string? Unseen(World w, Ship ship, string? target) =>
+        target is null || w.Find(target) is null ? "no such target"
+        : target == ship.Id ? "that is this ship"
+        : ship.Sees(target) ? null : "the target is not on sensors";
+
+    private static double Limit(double value, double least, double most) => double.IsFinite(value) ? Math.Clamp(value, least, most) : least;
+}

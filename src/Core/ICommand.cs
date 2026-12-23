@@ -2,10 +2,95 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using System.Text.Json.Serialization;
+
 namespace FirstLight.Core;
 
 /// <summary>
-/// A request to change the game state. Every change goes through a command, so
-/// that a recorded list of commands can rebuild a game exactly.
+/// A request to change the world. Every change goes through a command, so that a
+/// recorded list of commands can rebuild a session exactly. The names below are
+/// the ones used in saved command logs.
 /// </summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+[JsonDerivedType(typeof(AddFaction), "addFaction")]
+[JsonDerivedType(typeof(AddShip), "addShip")]
+[JsonDerivedType(typeof(AddBody), "addBody")]
+[JsonDerivedType(typeof(Tick), "tick")]
+[JsonDerivedType(typeof(SetCourse), "setCourse")]
+[JsonDerivedType(typeof(SetManeuver), "setManeuver")]
+[JsonDerivedType(typeof(TakeHelm), "takeHelm")]
+[JsonDerivedType(typeof(SetPower), "setPower")]
+[JsonDerivedType(typeof(SetRepairs), "setRepairs")]
+[JsonDerivedType(typeof(SetShields), "setShields")]
+[JsonDerivedType(typeof(SetTarget), "setTarget")]
+[JsonDerivedType(typeof(OpenFire), "openFire")]
+[JsonDerivedType(typeof(CeaseFire), "ceaseFire")]
+[JsonDerivedType(typeof(Launch), "launch")]
+[JsonDerivedType(typeof(Scan), "scan")]
+[JsonDerivedType(typeof(Hail), "hail")]
+[JsonDerivedType(typeof(SetOrder), "setOrder")]
 public interface ICommand;
+
+// ---- Setting up the world ----
+
+public sealed record AddFaction(Faction Faction) : ICommand;
+
+/// <summary>Adds a ship. Ships with an order fly themselves; others wait for commands.</summary>
+public sealed record AddShip(
+    string Id, ShipSpec Spec, string Faction, Vec3 Position, Vec3 Heading, Order? Order = null) : ICommand;
+
+/// <summary>Adds a moon, planet, wreck or other object. Findings is what a scan reveals.</summary>
+public sealed record AddBody(string Id, string Name, Vec3 Position, double Radius, string Findings = "") : ICommand;
+
+/// <summary>Moves time on by one step. Nothing else does.</summary>
+public sealed record Tick : ICommand;
+
+// ---- Orders to a ship ----
+
+public interface IShipCommand : ICommand { string Ship { get; } }
+
+/// <summary>Turn to a heading and hold a speed, given as a share of full speed.</summary>
+public sealed record SetCourse(string Ship, Vec3 Heading, double Speed) : IShipCommand;
+
+/// <summary>Fly a maneuver around a target. A distance of 0 uses a sensible one.</summary>
+public sealed record SetManeuver(string Ship, ManeuverKind Kind, string? Target = null, double Distance = 0) : IShipCommand;
+
+/// <summary>Direct control. Each turn is from -1 to 1: pitch up, yaw to port and
+/// roll to port are positive. Speed is a share of full speed.</summary>
+public sealed record TakeHelm(string Ship, double Pitch, double Yaw, double Roll, double Speed) : IShipCommand;
+
+/// <summary>Sets a system's power, where 1 is normal and 1.25 the most.</summary>
+public sealed record SetPower(string Ship, PowerSystem System, double Level) : IShipCommand;
+
+/// <summary>Which damaged parts to repair first, by id. The rest follow in the
+/// order the ship lists them.</summary>
+public sealed record SetRepairs(string Ship, IReadOnlyList<string> First) : IShipCommand;
+
+public sealed record SetShields(string Ship, bool Raised) : IShipCommand;
+
+/// <summary>Targets a ship, or one part of it. No target clears it.</summary>
+public sealed record SetTarget(string Ship, string? Target, string? Part = null) : IShipCommand;
+
+/// <summary>Keep firing one type of weapon at the target whenever it can bear.</summary>
+public sealed record OpenFire(string Ship, WeaponType Weapons) : IShipCommand;
+
+public sealed record CeaseFire(string Ship, WeaponType Weapons) : IShipCommand;
+
+/// <summary>Fire one torpedo from every tube that can bear.</summary>
+public sealed record Launch(string Ship) : IShipCommand;
+
+public sealed record Scan(string Ship, string Target) : IShipCommand;
+
+public sealed record Hail(string Ship, string Target, Gesture Tone) : IShipCommand;
+
+/// <summary>Tells a ship to fly itself, or with no order, to stop doing so.</summary>
+public sealed record SetOrder(string Ship, Order? Order) : IShipCommand;
+
+public enum PowerSystem { Engines, Shields, Sensors, Weapons }
+
+public enum ManeuverKind { FullStop, Course, Helm, Intercept, Follow, KeepDistance, Orbit, Evade }
+
+public enum OrderKind { Hold, Approach, Orbit, Attack, Flee, Hail }
+
+/// <summary>What a self-flying ship is trying to do. Tone is used by Hail.</summary>
+public sealed record Order(OrderKind Kind, string? Target = null, double Distance = 0, Gesture Tone = Gesture.Courtesy);

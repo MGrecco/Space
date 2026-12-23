@@ -1,7 +1,8 @@
 # First Light
 
-A starship command game about exploration, diplomacy and restraint, set in the
-original Concord of Worlds universe, and built on an open, moddable platform.
+A modern starship command engine in the spirit of Bridge Commander. You command a
+ship in real time in 3D; creators bring their own ships and missions. First Light,
+set in the original Concord of Worlds universe, is its first mission set.
 
 **Status:** version 0.1 in development. See `docs/SCOPE-0.1.md`.
 
@@ -25,7 +26,8 @@ To run the game, open `game/project.godot` in Godot and press Play.
 
 | Folder | Contents |
 | --- | --- |
-| `src/Core` | Game rules, with no engine references |
+| `src/Core` | The simulation: every rule, with no engine references |
 | `tests/Core.Tests` | Tests for the rules |
+| `content/packages` | The ships; see `docs/SHIP-FORMAT.md` |
 | `game` | The Godot project: what the player sees |
 | `scripts` | Checks used by CI (the automatic checks on GitHub) |
