@@ -1,0 +1,21 @@
+; Engine configuration file.
+; Pinned engine: Godot 4.8 stable, .NET edition (see docs/SCOPE-0.1.md).
+
+config_version=5
+
+[application]
+
+config/name="First Light"
+config/version="0.1.0"
+run/main_scene="res://Main.tscn"
+config/features=PackedStringArray("4.8", "C#", "Forward Plus")
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+
+[dotnet]
+
+project/assembly_name="FirstLight"
+project/solution_directory="res://.."

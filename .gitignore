@@ -3,6 +3,7 @@
 *.translation
 export_presets.cfg.bak
 /game/android/
+*.csproj.old
 
 # .NET
 bin/
@@ -20,3 +21,9 @@ TestResults/
 # OS
 .DS_Store
 Thumbs.db
+
+# Local tools (Godot .NET edition, NuGet cache)
+/.tools/
+
+# Personal Claude Code settings
+.claude/settings.local.json
