@@ -27,3 +27,8 @@ Thumbs.db
 
 # Personal Claude Code settings
 .claude/settings.local.json
+
+# Third-party test models (never commit Bridge Commander or other third-party files)
+*.nif
+*.NIF
+/local-test-models/

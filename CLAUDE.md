@@ -1,25 +1,38 @@
 # Project brief for Claude
 
-This repository is **First Light**, a starship command game about exploration,
-diplomacy and restraint, built on an open, moddable platform. The project lead is
-Miguel Grecco. He decides on design, playtests every milestone, and reviews every
-pull request.
+This repository is a **modern starship command engine in the spirit of Bridge
+Commander**. Players command a ship in real time in 3D, on patrols they choose from a
+sector map: self-contained problems with several ways through, joined by a career. Creators bring their own ships, including models converted
+from Bridge Commander, and write their own missions as files the engine runs. The
+project lead is Miguel Grecco. He decides on design, playtests every milestone,
+and reviews every pull request.
 
-Read `docs/SCOPE-0.1.md` before any work. It is the contract for the current
+Read `docs/SCOPE-0.2.md` before any work. It is the contract for the current
 version. Anything not in it is out of scope until Miguel says otherwise.
+`docs/SCOPE-0.1.md` describes the version being closed and holds the pinned tools.
 
 ## What the game is
 
-- An episodic starship command game in an original setting (the Concord of Worlds),
-  with the feel of a thoughtful bridge drama, not a space shooter.
-- Pillars: restraint is the power fantasy; problems are systems, not scripts; the
-  crew thinks and the captain decides; force closes doors; consequences persist.
-- Combat exists and should feel good, but it always has lasting costs.
-- The design reference is the earlier browser demo in
-  `docs/reference/first-light-browser-demo.html`. Its simulation core (the
-  `apply`, `tick`, `decide`, `execOptions` and `resolve` functions and the data
-  tables above them) is the source of truth for the 0.1 rules. Port it faithfully;
-  where porting forces a change, note it in the pull request.
+- A real-time 3D starship command engine: the player gives orders to the crew,
+  steers, routes power, scans, hails and, when it comes to it, fights. It should
+  feel like a modernized Bridge Commander.
+- **The experience rule:** never a screen where the player picks an option from a
+  menu and then reads about the outcome. Text appears as crew callouts, dialogue
+  and logs alongside the action, never instead of it.
+- **Creators first:** ships come from content packages and missions from mission
+  files. Nothing mission-specific is hard-coded; if a mission needs a capability,
+  add it to the engine or the mission format so every creator gets it.
+- **Solutions come from the simulation:** officers propose plans, the player carries
+  them out in real time, and anything that works by the rules works, whether or not
+  the mission's author thought of it.
+- First Light's setting (the Concord of Worlds) and pillars still shape the
+  default content: restraint is the power fantasy; force works but closes doors;
+  consequences persist. The engine itself supports any kind of mission, combat
+  included.
+- The browser demo in `docs/reference/first-light-browser-demo.html` is a
+  reference for the stance and diplomacy rules only (fear, trust, standing,
+  escalation, the Charter hold). It is a menu-driven prototype and must not be
+  used as the model for how the game plays.
 
 ## Intellectual property rules (strict)
 
@@ -49,8 +62,16 @@ version. Anything not in it is out of scope until Miguel says otherwise.
   and sends commands. GDScript is allowed for presentation glue; game rules never
   live here.
 - **Content packages** (`content/packages/<id>/`): a folder per package with a
-  `package.json` (id, version, type, dependencies) plus its files. In 0.1 only
-  ship packages: a glTF/GLB model and a JSON description, loaded at runtime.
+  `package.json` (id, version, type, dependencies) plus its files. In 0.1, ship
+  packages: a GLB model and a `ship.json` description, loaded at runtime, also
+  from a user content folder.
+- **Missions** (`content/missions/`): files in the documented mission format
+  (`docs/MISSION-FORMAT.md`), loaded and run by the core. Validation errors must
+  tell a creator exactly what is wrong and where.
+- **Bridge Commander converter** (`tools/bc-convert`): a separate command-line
+  tool that turns NIF 3.1 models into ship packages. It is not part of the game.
+  Never commit Bridge Commander or other third-party model files to this
+  repository; test files stay on Miguel's machine.
 - **Tests** (`tests/Core.Tests`): xUnit tests for the core, run in CI on every
   push.
 
