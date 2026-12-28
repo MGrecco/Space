@@ -1,0 +1,261 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+using FirstLight.Core;
+using Godot;
+
+namespace FirstLight.Game;
+
+/// <summary>Panels that slide over the right of the view for what is needed less
+/// often: hails, repairs, findings, the log and practice. One is open at a time.</summary>
+public partial class Drawers : Control
+{
+    private static readonly Color Color = new("#a98be8");
+    private readonly Session session;
+    private readonly Action<ICommand> send;
+    private readonly Action<string> takeCommand;
+    private readonly List<Action> updates = [];
+    private readonly Dictionary<string, Control> panels = [];
+    private readonly VBoxContainer log = Ui.Column(3);
+    private readonly VBoxContainer tabs = Ui.Column(5);
+
+    private World World => session.World;
+    private Ship Us => World.FindShip(Cast.Player)!;
+    /// <summary>True while someone is speaking: one conversation at a time.</summary>
+    private bool Busy => World.Mission is { Ending: null, Talking: true };
+    private Ship? TargetShip => World.FindShip(Us.Target);
+
+    /// <summary>The name of the open drawer, or empty.</summary>
+    public string Shown { get; private set; } = "";
+
+    public Drawers(Session session, Action<ICommand> send, Action restart, Action<string> takeCommand)
+    {
+        (this.session, this.send, this.takeCommand) = (session, send, takeCommand);
+        MouseFilter = MouseFilterEnum.Ignore;
+        AddChild(tabs);
+        (tabs.AnchorLeft, tabs.AnchorRight) = (1, 1);
+        (tabs.OffsetLeft, tabs.OffsetRight, tabs.OffsetTop, tabs.OffsetBottom) = (-104, 0, 0, 200);
+        Add("HAIL", "Y", Hails());
+        Add("REPAIRS", "U", Repairs());
+        Add("FINDINGS", "J", Findings());
+        Add("LOG", "P", Ui.Scroll(log));
+        if (World.Mission is null) Add("PRACTICE", "0", Practice(restart));
+        else Add("MISSION", "0", Mission(World.Mission));
+
+        void Add(string name, string key, Control content)
+        {
+            var tile = new Tile(name, Color, () => Toggle(name), key, 34);
+            updates.Add(() => tile.Show(Shown == name));
+            tabs.AddChild(tile);
+            var station = new Station(name, Color, 430, content) { Visible = false };
+            AddChild(station);
+            (station.AnchorLeft, station.AnchorRight, station.AnchorBottom) = (1, 1, 1);
+            (station.OffsetLeft, station.OffsetRight) = (-544, -112);
+            panels[name] = station;
+        }
+    }
+
+    public void Toggle(string name)
+    {
+        Shown = Shown == name ? "" : name;
+        foreach (var (key, panel) in panels) panel.Visible = key == Shown;
+        Refresh();
+    }
+
+    public void Refresh()
+    {
+        foreach (var update in updates) update();
+    }
+
+    public void AddToLog(string time, string who, string text, Color color)
+    {
+        var line = Ui.Row(8, Ui.Inline(Ui.Small(time)), Ui.Inline(Ui.Small(who, color)), Ui.Text(text, size: 13));
+        log.AddChild(line);
+        log.MoveChild(line, 0); // newest first
+        if (log.GetChildCount() > 120) log.GetChild(log.GetChildCount() - 1).QueueFree();
+    }
+
+    private Control Hails()
+    {
+        // General tones that fit any encounter, two to a row.
+        var general = Ui.Grid(2, new[] {
+            (Gesture.Courtesy, "GREET"), (Gesture.Question, "ASK INTENTIONS"), (Gesture.Request, "ASK FOR HELP"),
+            (Gesture.Offer, "OFFER TERMS"), (Gesture.Warning, "WARN"), (Gesture.Demand, "DEMAND SURRENDER") }.Select(option =>
+        {
+            var (tone, title) = option;
+            var tile = new Tile(title, Color, () => send(new Hail(Us.Id, Us.Target ?? "", tone)), height: 44) { SizeFlagsVertical = SizeFlags.Fill };
+            updates.Add(() => tile.Show(false, !Busy && TargetShip is { Destroyed: false, Surrendered: false }));
+            return (Control)tile;
+        }));
+
+        // What this situation adds, for the ship that is targeted.
+        var topics = Ui.Column(6);
+        var listed = "";
+        updates.Add(() =>
+        {
+            var now = World.Topics.Where(t => t.Ship == Us.Target && TargetShip is { Destroyed: false } them && them.Faction != Us.Faction).ToList();
+            var key = string.Join("|", now.Select(t => t.Id + t.Words)) + Busy;
+            if (key == listed) return;
+            listed = key;
+            Ui.Clear(topics);
+            foreach (var topic in now)
+            {
+                var tile = new Tile(topic.Words.ToUpperInvariant(), Ui.Twilight, () => send(new Hail(Us.Id, topic.Ship, topic.Tone, topic.Id)), height: 40);
+                tile.Show(false, !Busy);
+                topics.AddChild(tile);
+            }
+        });
+        // A ship on our side takes orders instead.
+        var orders = Ui.Column(6, Ui.Text("This ship is ours.", Ui.Dim, 13),
+            new Tile("TAKE COMMAND", Ui.Current, () => takeCommand(Us.Target!)), new Tile("FOLLOW US", Color, () => Tell(OrderKind.Approach)), new Tile("HOLD STILL HERE", Color, () => Tell(OrderKind.Hold)));
+        void Tell(OrderKind kind) => send(new SetOrder(Us.Target!, new Order(kind, Us.Id, 3000)));
+        var column = Ui.Column(8, orders, general, topics);
+        updates.Add(() => (orders.Visible, general.Visible) = TargetShip is { Destroyed: false } them && them.Faction == Us.Faction ? (true, false) : (false, true));
+        var stance = Ui.Column(5);
+        updates.Add(() =>
+        {
+            Ui.Clear(stance);
+            if (TargetShip is not { } them) stance.AddChild(Ui.Text("Target a ship to speak to it.", Ui.Dim, 13));
+            else if (them.Faction == Us.Faction) return;
+            else if (!them.Stances.TryGetValue(Us.Id, out var view)) stance.AddChild(Ui.Text("They have formed no view of us yet.", Ui.Dim, 13));
+            else
+            {
+                // The escalation ladder: how far we have gone against them.
+                stance.AddChild(Ui.Row(4, [.. Ladder.Select(step => { var rung = Ui.Small(step.Words, Missions.EscalationWith(World, them.Id) >= step.Is ? step.Is >= Escalation.Threat ? Ui.Alarm : Ui.Current : Ui.Line); rung.SizeFlagsHorizontal = SizeFlags.ExpandFill; return (Control)rung; })]));
+                if (them.Captain is { } captain) stance.AddChild(Ui.Text($"Captain {captain.Name}{(captain.Second is { } second ? $". Second in command: {second.Name}" : "")}", size: 14));
+                stance.AddChild(Ui.Meter("Fear of us", "", view.Fear, Ui.Alarm));
+                stance.AddChild(Ui.Meter("Trust in us", "", view.Trust, Ui.Current));
+                stance.AddChild(Ui.Meter("Their captain's standing", "with their crew", view.Standing, Ui.Twilight));
+                if (Us.Contacts.Any(c => c.Id == them.Id && c.Scanned)) stance.AddChild(Ui.Meter("Their crew's morale", Deck.Spirit(them.Morale), them.Morale, Ui.Twilight));
+            }
+        });
+        var surrender = new Tile("SURRENDER OUR SHIP", Ui.Alarm, () => send(new Surrender(Us.Id)), height: 38) { SizeFlagsVertical = SizeFlags.ShrinkEnd, TooltipText = "Possible only with no working weapons and no shields" };
+        updates.Add(() => surrender.Show(Us.Surrendered, !Us.CanFight && !Us.CanShield && !Us.Surrendered));
+        stance.SizeFlagsVertical = SizeFlags.ExpandFill;
+        column.AddChild(stance);
+        column.AddChild(surrender);
+        return column;
+    }
+
+    private static readonly (Escalation Is, string Words)[] Ladder = [(Escalation.Talk, "TALK"), (Escalation.ShieldsUp, "SHIELDS UP"), (Escalation.Threat, "THREAT"), (Escalation.Force, "FORCE")];
+
+    /// <summary>What we are here to do, what the crew can be told to do about it, and
+    /// what they have found out.</summary>
+    private Control Mission(MissionState mission)
+    {
+        var (goals, orders, advice, reports) = (Ui.Column(4), Ui.Column(6), Ui.Column(6), Ui.Column(10));
+        var shown = "";
+        updates.Add(() =>
+        {
+            var crew = World.Topics.Where(t => t.Ship == "").ToList();
+            var now = string.Join("|", mission.Objectives.Select(o => o.Value.ToString()).Concat(crew.Select(t => t.Id)).Concat(mission.Advisers).Append($"{mission.Reports.Count}{Busy}{mission.SomeoneSpeaks}"));
+            if (now == shown) return;
+            shown = now;
+            Ui.Clear(goals);
+            foreach (var goal in mission.Mission.Objectives ?? [])
+            {
+                var state = mission.Objectives[goal.Id];
+                if (state == ObjectiveState.Hidden) continue;
+                var color = state == ObjectiveState.Failed ? Ui.Alarm : state == ObjectiveState.Done ? Ui.Current : Ui.Ink;
+                goals.AddChild(Ui.Row(8, Ui.Inline(Ui.Small(state.ToString().ToUpperInvariant().PadRight(6), color)), Ui.Text(goal.Text, color, 14)));
+            }
+            Ui.Clear(orders);
+            if (crew.Count == 0) orders.AddChild(Ui.Text("None for now.", Ui.Dim, 13));
+            foreach (var topic in crew)
+            {
+                var tile = new Tile(topic.Words.ToUpperInvariant(), Ui.Current, () => send(new OrderCrew(Us.Id, topic.Id)), height: 40);
+                tile.Show(false, !Busy);
+                orders.AddChild(tile);
+            }
+            Ui.Clear(advice);
+            advice.AddChild(Ui.Grid(3, mission.Advisers.Select(who =>
+            {
+                var tile = new Tile(who.ToUpperInvariant(), Ui.Current, () => send(new Ask(Us.Id, who)), height: 34) { SizeFlagsVertical = SizeFlags.Fill, AccessibilityName = $"Ask {who}" };
+                tile.Show(false, !mission.SomeoneSpeaks);
+                return (Control)tile;
+            })));
+            Ui.Clear(reports);
+            foreach (var report in mission.Reports.Reverse()) reports.AddChild(Ui.Column(2, Ui.Strong(report.Title, size: 15), Ui.Voice(report.Who, report.Text, Ui.Current, 14)));
+        });
+        return Ui.Scroll(Ui.Column(12, Ui.Section("Objectives"), goals, Ui.Section("Orders to the crew"), orders, Ui.Section("Ask an officer what they think"), advice, Ui.Section("Reports"), reports));
+    }
+
+    private Control Repairs()
+    {
+        var column = Ui.Column(4, Ui.Text($"{Us.Spec.Repair.Teams} crews, one part each. Press a part to repair it first. A destroyed part can be patched up, slowly; the hull cannot.", Ui.Dim, 13));
+        foreach (var part in Us.Parts)
+        {
+            var tile = new Tile(part.Name, Color, () => send(new SetRepairs(Us.Id, [part.Id, .. Us.RepairsFirst.Where(id => id != part.Id)])), height: 24);
+            tile.AccessibilityName = $"Repair {part.Name}";
+            var lamp = new Lamp("");
+            updates.Add(() =>
+            {
+                tile.Show(Us.RepairsFirst.FirstOrDefault() == part.Id, !part.Gone, part.Name);
+                var share = part.Condition / part.Strength;
+                lamp.Show(part.Works ? $"{share * 100:0}%{(part.Wrecked ? " patched" : "")}" : part.Gone ? "LOST WITH ITS SECTION" : $"{(part.Destroyed ? "DESTROYED" : "OUT")} {Deck.Mending(part)}",
+                    !part.Works ? Ui.Alarm : share > 0.8 ? Ui.Current : Ui.Twilight);
+            });
+            column.AddChild(Ui.Row(8, tile, lamp));
+        }
+        return Ui.Scroll(column);
+    }
+
+    private Control Findings()
+    {
+        var text = Ui.Text("", size: 14);
+        updates.Add(() => text.Text = Describe());
+        return Ui.Scroll(text);
+    }
+
+    private string Describe()
+    {
+        var contact = Us.Contacts.FirstOrDefault(c => c.Id == Us.Target);
+        if (contact is null) return "Choose a target and scan it.";
+        if (!contact.Scanned) return $"{Callouts.Name(World, contact.Id)} has not been scanned. {(World.Find(contact.Id) is { } thing && Sensors.ScanReach(Us, thing) is var reach && reach < Us.Spec.Sensors.ScanRange ? "It gives nothing away from afar: a scan needs us within" : "Scans reach")} {Markers.Kilometers(World.Find(contact.Id) is { } it ? Sensors.ScanReach(Us, it) : Us.Spec.Sensors.ScanRange)}.";
+        if (TargetShip is not { } ship) return contact.Findings;
+        var parts = ship.Parts.Select(p => $"{p.Name}: {(p.Destroyed ? "destroyed" : !p.Works ? "out" : $"{p.Condition / p.Strength * 100:0}%")}");
+        return $"{ship.Spec.Name}, {ship.Spec.Class}. Top speed {ship.Spec.Engines?.MaxSpeed ?? 0:0} m/s.\nCrew {ship.Crew:0}, {Crews.Rank(ship.Experience)}; {Crews.Defenders(ship):0} can bear arms. Morale: {Deck.Spirit(ship.Morale)}.{(ship.Faction == Us.Faction || ship.Destroyed ? "" : $"\n{Deck.Odds(Us, ship)}")}\n\n{string.Join("\n", parts)}";
+    }
+
+    /// <summary>Tells the other ship what to do, for trying things out.</summary>
+    private Control Practice(Action restart)
+    {
+        var column = Ui.Column(6, Ui.Text("Give the other ship an order:", Ui.Dim, 13));
+        foreach (var (kind, title, distance) in new[] {
+            (OrderKind.Hold, "HOLD STILL", 0), (OrderKind.Approach, "APPROACH US", 7000), (OrderKind.Orbit, "ORBIT US", 6000),
+            (OrderKind.Attack, "ATTACK US", 0), (OrderKind.Flee, "FLEE", 0) })
+        {
+            var tile = new Tile(title, Color, () => send(new SetOrder(Sandbox.Other, new Order(kind, Us.Id, distance))), height: 30);
+            updates.Add(() => tile.Show(World.FindShip(Sandbox.Other)?.Order?.Kind == kind));
+            column.AddChild(tile);
+        }
+        var tow = new Tile("LET US TOW THEM", Color, () => send(new AcceptTow(Sandbox.Other, World.FindShip(Sandbox.Other)?.TowedBy is null ? Us.Id : null)), height: 30) { TooltipText = "As a mission can: our tractor beam is welcome and is no attack" };
+        updates.Add(() => tow.Show(World.FindShip(Sandbox.Other)?.TowedBy is not null, Us.Id != Sandbox.Other));
+        column.AddChild(tow);
+        column.AddChild(Ui.Text("Their captain (starts again):", Ui.Dim, 13));
+        column.AddChild(Ui.Grid(2, Sandbox.Captains.Select(c => (Id: c.Key, Title: c.Value.Captain.Name.ToUpperInvariant(), c.Value.Is)).Append(("any", "WHOEVER COMES", "a surprise")).Select(option =>
+        {
+            var (id, title, manner) = option;
+            var tile = new Tile(title, Ui.Twilight, () => { Sandbox.TheirCaptain = id; restart(); }, height: 30) { SizeFlagsVertical = SizeFlags.Fill, TooltipText = char.ToUpperInvariant(manner[0]) + manner[1..], AccessibilityName = $"Captain {id}" };
+            updates.Add(() => tile.Show(Sandbox.TheirCaptain == id));
+            return (Control)tile;
+        })));
+        // Any ship that is installed can be flown, or fought.
+        var ships = ShipPackage.List(ShipLoader.Folders());
+        foreach (var (words, color, now, choose) in new (string, Color, Func<string>, Action<string>)[] {
+            ("Fly a ship (starts again):", Ui.Current, () => Sandbox.PlayerShip, id => Sandbox.PlayerShip = id),
+            ("Face a ship (starts again):", Ui.Twilight, () => Sandbox.OtherShip, id => Sandbox.OtherShip = id) })
+        {
+            column.AddChild(Ui.Text(words, Ui.Dim, 13));
+            column.AddChild(Ui.Grid(ships.Count > 8 ? 3 : 2, ships.Select(id =>
+            {
+                var tile = new Tile(id.Replace('-', ' ').ToUpperInvariant(), color, () => { choose(id); restart(); }, height: 30) { SizeFlagsVertical = SizeFlags.Fill };
+                tile.AccessibilityName = $"{(color == Ui.Current ? "Fly" : "Face")} {id}";
+                updates.Add(() => tile.Show(now() == id));
+                return (Control)tile;
+            })));
+        }
+        return Ui.Scroll(column);
+    }
+}

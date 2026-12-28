@@ -1,0 +1,84 @@
+{
+  "name": "Meridian",
+  "class": "Concord survey vessel",
+  "model": "meridian.glb",
+  "scale": 120,
+  "radius": 3.4,
+  "size": [3.3, 1.15, 6.4],
+  "mass": 2400000,
+  "hull": 2780,
+  "look": { "plate": 0.115, "windows": 0.16, "windowLight": "#cfeaff", "plume": "#6fd4ff", "plumeSize": 1 },
+  "crew": { "size": 180, "strikeTeam": 36, "experience": 55 },
+  "power": {
+    "output": 100,
+    "battery": 3000,
+    "needs": { "engines": 30, "shields": 30, "sensors": 15, "weapons": 25 }
+  },
+  "engines": { "maxSpeed": 900, "acceleration": 90, "turnRate": 12, "turnAcceleration": 8 },
+  "shields": {
+    "strength": { "front": 2390, "rear": 1280, "top": 1920, "bottom": 1920, "left": 1280, "right": 1280 },
+    "recharge": { "front": 4.8, "rear": 2.5, "top": 3.8, "bottom": 3.8, "left": 2.5, "right": 2.5 },
+    "color": "#5fd0c4"
+  },
+  "sensors": { "range": 150000, "scanRange": 40000, "scanTime": 8 },
+  "repair": { "teams": 2, "rate": 9 },
+  "subsystems": [
+    { "id": "plant", "name": "Power plant", "kind": "power", "position": [0, 0, 1.2], "strength": 1975, "critical": true },
+    { "id": "drive-port", "name": "Port drive", "kind": "engines", "position": [-1.03, 0.02, 2.8], "strength": 1000 },
+    { "id": "drive-starboard", "name": "Starboard drive", "kind": "engines", "position": [1.03, 0.02, 2.8], "strength": 1000 },
+    { "id": "shield-emitter", "name": "Shield emitter", "kind": "shields", "position": [0, 0.25, 0.6], "strength": 1390 },
+    { "id": "lantern", "name": "Sensor harp", "kind": "sensors", "position": [0, 0.08, -1.9], "strength": 1250 },
+    { "id": "fire-control", "name": "Fire control", "kind": "weaponControl", "position": [0, 0.1, -0.3], "strength": 835 },
+    { "id": "workshop", "name": "Workshop", "kind": "repair", "position": [0, -0.12, 0.5], "strength": 1250 },
+    { "id": "bridge", "name": "Bridge", "kind": "bridge", "position": [0, 0.55, 0.25], "strength": 1110 }
+  ],
+  "weapons": [
+    {
+      "id": "beam-dorsal", "name": "Fore upper", "type": "beam", "position": [0, 0.355, -0.47], "strength": 695,
+      "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 130, "right": 130, "down": 10, "up": 90 },
+      "range": 20000, "damage": 40.8, "blast": 0.5, "fullRange": 9000, "duration": 1.2, "recharge": 2.8
+    },
+    {
+      "id": "beam-ventral", "name": "Fore lower", "type": "beam", "position": [0, -0.245, -0.55], "strength": 695,
+      "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 130, "right": 130, "down": 90, "up": 10 },
+      "range": 20000, "damage": 40.8, "blast": 0.5, "fullRange": 9000, "duration": 1.2, "recharge": 2.8
+    },
+    {
+      "id": "tube-bow", "name": "Bow tube", "type": "torpedo", "position": [0, -0.09, -2.15], "strength": 1110,
+      "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 45, "right": 45, "down": 45, "up": 45 },
+      "range": 45000, "damage": 200, "blast": 1.3, "guidance": 8, "speed": 2200, "turnRate": 25, "recharge": 15, "ready": 2, "ammunition": 24
+    },
+    {
+      "id": "beam-port", "name": "Port bow", "type": "beam", "position": [-1.18, 0.02, -2.0], "strength": 695,
+      "forward": [-1, 0, 0], "up": [0, 1, 0], "arc": { "left": 110, "right": 110, "down": 60, "up": 60 },
+      "range": 20000, "damage": 40.8, "blast": 0.5, "fullRange": 9000, "duration": 1.2, "recharge": 2.8
+    },
+    {
+      "id": "beam-starboard", "name": "Starboard bow", "type": "beam", "position": [1.18, 0.02, -2.0], "strength": 695,
+      "forward": [1, 0, 0], "up": [0, 1, 0], "arc": { "left": 110, "right": 110, "down": 60, "up": 60 },
+      "range": 20000, "damage": 40.8, "blast": 0.5, "fullRange": 9000, "duration": 1.2, "recharge": 2.8
+    },
+    {
+      "id": "beam-mast", "name": "Aft upper", "type": "beam", "position": [0, 0.56, 1.7], "strength": 695,
+      "forward": [0, 0, 1], "up": [0, 1, 0], "arc": { "left": 140, "right": 140, "down": 25, "up": 90 },
+      "range": 20000, "damage": 40.8, "blast": 0.5, "fullRange": 9000, "duration": 1.2, "recharge": 2.8
+    },
+    {
+      "id": "beam-keel", "name": "Aft lower", "type": "beam", "position": [0, -0.46, 1.3], "strength": 695,
+      "forward": [0, 0, 1], "up": [0, 1, 0], "arc": { "left": 130, "right": 130, "down": 90, "up": 15 },
+      "range": 20000, "damage": 40.8, "blast": 0.5, "fullRange": 9000, "duration": 1.2, "recharge": 2.8
+    },
+    {
+      "id": "tractor", "name": "Tractor", "type": "tractor", "position": [0, -0.2, -1.6], "strength": 700,
+      "forward": [0, 0, -1], "up": [0, 1, 0], "arc": { "left": 180, "right": 180, "down": 90, "up": 25 },
+      "range": 6000, "damage": 0, "recharge": 1, "pull": 400000000
+    }
+  ],
+  "sections": [
+    { "id": "section-harp", "name": "Sensor bay", "position": [0, 0.03, -1.8], "strength": 850, "parts": ["lantern", "tube-bow"] },
+    { "id": "section-mast", "name": "Mast house", "position": [0, 0.45, 1.65], "strength": 490, "parts": ["beam-mast"] },
+    { "id": "section-bow-port", "name": "Port bow", "position": [-0.86, 0.02, -2.5], "strength": 490, "parts": ["beam-port"] },
+    { "id": "section-bow-starboard", "name": "Starboard bow", "position": [0.86, 0.02, -2.5], "strength": 490, "parts": ["beam-starboard"] },
+    { "id": "section-keel", "name": "Keel house", "position": [0, -0.3, 1.2], "strength": 720, "parts": ["beam-keel"] }
+  ]
+}

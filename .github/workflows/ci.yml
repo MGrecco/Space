@@ -31,6 +31,38 @@ jobs:
           global-json-file: global.json
       - run: dotnet build FirstLight.sln -c Debug
 
+  playable:
+    name: Playable build
+    # A push covers branches of this repository; the second case is a fork.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [macos, windows]
+    env:
+      GODOT: ${{ github.workspace }}/.tools/Godot_mono.app/Contents/MacOS/Godot
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/cache@v6
+        id: godot
+        with:
+          path: |
+            .tools/Godot_mono.app
+            ~/Library/Application Support/Godot/export_templates
+          key: godot-4.8-stable-mono-${{ matrix.target }}
+      - if: steps.godot.outputs.cache-hit != 'true'
+        run: scripts/get-godot.sh ${{ matrix.target }}
+      - run: scripts/export.sh ${{ matrix.target }}
+      - uses: actions/upload-artifact@v7
+        with:
+          path: build/first-light-${{ matrix.target }}.zip
+          archive: false
+          if-no-files-found: error
+
   dco:
     name: DCO sign-off
     if: github.event_name == 'pull_request'
