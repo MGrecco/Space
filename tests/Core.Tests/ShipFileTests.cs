@@ -21,12 +21,12 @@ public class ShipFileTests
     [InlineData("\"scale\": 120", "\"scale\": 0", "scale: must be more than 0")]
     [InlineData("\"mass\"", "\"mas\"", "mas")]
     [InlineData("\"kind\": \"power\"", "\"kind\": \"powr\"", "line 2")]
-    [InlineData("\"position\": [0, 0, 0.8]", "\"position\": [0, 0]", "expected three numbers")]
+    [InlineData("\"position\": [0, 0, 1.2]", "\"position\": [0, 0]", "expected three numbers")]
     [InlineData("\"id\": \"tube-bow\"", "\"id\": \"plant\"", "the id \"plant\" is used 2 times")]
     [InlineData("\"duration\": 1.2, ", "", "weapons[0] \"beam-dorsal\".duration: must be more than 0")]
     [InlineData("\"kind\": \"sensors\"", "\"kind\": \"bridge\"", "needs at least one of kind \"sensors\"")]
-    [InlineData("\"parts\": [\"drive-keel\", \"beam-keel\"]", "\"parts\": [\"plant\"]", "is critical, so it cannot be in a section")]
-    [InlineData("\"parts\": [\"drive-keel\", \"beam-keel\"]", "\"parts\": [\"rudder\"]", "there is no subsystem or weapon \"rudder\"")]
+    [InlineData("\"parts\": [\"beam-keel\"]", "\"parts\": [\"plant\"]", "is critical, so it cannot be in a section")]
+    [InlineData("\"parts\": [\"beam-keel\"]", "\"parts\": [\"rudder\"]", "there is no subsystem or weapon \"rudder\"")]
     [InlineData("\"up\": 90", "\"up\": 95", "down and up must be from 0 to 90")]
     public void Mistakes_are_explained(string from, string to, string problem)
     {

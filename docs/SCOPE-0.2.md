@@ -127,7 +127,7 @@ needs its own design to avoid becoming a set of menus.
 | Tier | Role | Good at | Poor at | Model |
 | --- | --- | --- | --- | --- |
 | Scout | First command, handful of crew | Speed, sensors, hiding | Pull, firepower, berths | New |
-| Survey vessel | All-rounder | Science, flexibility | Long fights | *Meridian*, to be redesigned |
+| Survey vessel | All-rounder | Science, flexibility | Long fights | *Meridian*, twin-hulled |
 | Capital ship | Final command | Power, shields, berths | Agility, stealth | New |
 
 **One family, a new shape.** The *Meridian*'s round body and three fins look like a toy

@@ -84,6 +84,11 @@ public partial class Tour : Node
             "press:NEXT", "press:INTERCEPT", "run:12", "see:chase", "portrait:player 0.45,0.35,0.95", "see:stern", "portrait:player 0.9,0.2,0.4", "see:side", "portrait:player 0,0.05,1.1", "see:astern",
         ],
         ["ships"] = ["portrait:player -0.62,0.42,-0.75", "see:player-bow", "portrait:player 0.6,0.4,0.8", "see:player-stern", "portrait:other -0.62,0.42,-0.75", "see:other-bow", "portrait:other 0.6,0.4,0.8", "see:other-stern"],
+        ["shape"] =
+        [
+            "portrait:player -0.62,0.42,-0.75", "see:bow", "portrait:player 0.6,0.4,0.8", "see:stern", "portrait:player 0,1.15,0.01", "see:top", "portrait:player -1.05,0.06,0", "see:side",
+            "portrait:player 0.5,-0.55,-0.7", "see:below", "portrait:player -0.16,0.16,-0.5", "see:near",
+        ],
         ["map"] =
         [
             "key:Tab", "check:map open", "see:map", "map-turn:120,-40", "see:turned", "press:MAP VIEW", "see:above", "map:orr", "check:moon chosen", "map:other", "check:has target", "see:chosen", "map-steer:90", "run:14", "check:eastward", "check:level", "see:under-way",

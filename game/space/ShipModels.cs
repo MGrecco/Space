@@ -52,78 +52,140 @@ public static class ShipModels
         }
     }
 
-    /// <summary>The Meridian: a slender survey ship. A long smooth hull, three swept
-    /// vanes that ride the currents, and an open lantern of sensors at the bow.</summary>
+    /// <summary>The Meridian: two long hulls joined by a central deck. The bows are
+    /// tall and thin, and broaden aft into low, wide sterns. In the open bay between
+    /// them the sensors are strung like a harp.</summary>
     private static IEnumerable<MeshInstance3D> Meridian(Material material)
     {
-        const string pale = "#b9c4d0", steel = "#7d8b9c", dark = "#39434f", light = "#5fe0d2";
-        var hull = new MeshBuilder().Paint(pale)
-            .Hull(40, false, new(-1.95f, 0.20f, 0.19f), new(-1.6f, 0.27f, 0.25f, 0.01f), new(-1.0f, 0.37f, 0.33f, 0.02f, 2.3f), new(-0.3f, 0.45f, 0.38f, 0.02f, 2.5f),
-                new(0.5f, 0.48f, 0.40f, 0.01f, 2.6f), new(1.2f, 0.45f, 0.38f, 0, 2.5f), new(1.9f, 0.37f, 0.33f, 0, 2.3f), new(2.35f, 0.31f, 0.29f))
-            // A raised spine with the bridge at its front.
-            .Hull(20, false, new(-1.5f, 0.05f, 0.03f, 0.27f), new(-1.25f, 0.13f, 0.12f, 0.32f, 2.5f), new(-0.7f, 0.16f, 0.15f, 0.36f, 3), new(0.4f, 0.13f, 0.12f, 0.40f, 3), new(1.3f, 0.05f, 0.05f, 0.38f))
-            .Paint(steel);
-        // Bands around the hull, and long fairings along its sides.
-        foreach (var z in new[] { -0.75f, 0.25f, 1.35f })
+        const string pale = "#b4bdc6", deck = "#8d98a4", steel = "#6f7b88", dark = "#2c343d", light = "#5fe0d2", drive = "#9fe8ff", warm = "#ffd9a0";
+        const float inside = 0.69f, bulkhead = -1.75f; // the inner face is straight; the bow breaks off at the bulkhead
+        // The starboard hull. The port one is its mirror image.
+        Ring[] shape = [.. new (float Z, float Wide, float High, float Shape)[]
         {
-            var (w, h) = z < 0 ? (0.415f, 0.365f) : z < 1 ? (0.488f, 0.41f) : (0.45f, 0.385f);
-            hull.Hull(40, false, new(z - 0.06f, w - 0.02f, h - 0.02f, 0.015f, 2.5f), new(z - 0.04f, w + 0.02f, h + 0.02f, 0.015f, 2.5f), new(z + 0.04f, w + 0.02f, h + 0.02f, 0.015f, 2.5f), new(z + 0.06f, w - 0.02f, h - 0.02f, 0.015f, 2.5f));
-        }
+            (-3.34f, 0.010f, 0.13f, 2.2f), (-3.15f, 0.045f, 0.20f, 2.3f), (-2.8f, 0.105f, 0.26f, 2.5f), (-2.3f, 0.185f, 0.315f, 2.8f), (bulkhead, 0.265f, 0.35f, 3), (-0.9f, 0.365f, 0.38f, 3.4f),
+            (0.1f, 0.44f, 0.385f, 3.6f), (1.1f, 0.46f, 0.365f, 3.7f), (1.9f, 0.43f, 0.31f, 3.8f), (2.5f, 0.38f, 0.23f, 3.8f), (2.82f, 0.345f, 0.175f, 3.8f),
+        }.Select(r => new Ring(r.Z, r.Wide, r.High, 0.02f, r.Shape, inside + r.Wide))];
+
+        var hull = new MeshBuilder();
         foreach (var side in new[] { -1f, 1f })
         {
-            hull.Paint(steel).Slab([new(-1.5f, -0.05f), new(1.2f, -0.09f), new(1.7f, 0), new(1.2f, 0.09f), new(-1.5f, 0.05f)], 0.10f, 0.03f,
-                new(new Basis(Vector3.Up, Mathf.Pi / 2), new(side * 0.47f, -0.05f, 0.2f)));
-            hull.Paint(light, 1.6f, 0).Box(new(side * 0.525f, -0.05f, 0.0f), new(0.012f, 0.022f, 1.7f));
-            // Beam mounts above and below, matching ship.json.
-            hull.Paint(dark).Rod(new(0, side * 0.36f, -1.0f), new(0, side * 0.47f, -1.0f), 0.13f, 0.10f, 20).Paint(light, 1.2f, 0).Ball(new(0, side * 0.48f, -1.0f), 0.055f);
+            hull.Paint(pale).Hull(52, false, Mirror(Cut(shape, bulkhead, 2.82f, 30), side));
+            // Along the hull: a raised walkway, a belt outside with a line of light, and a darker one inside.
+            hull.Paint(deck).Hull(24, false, Mirror(Along(-1.55f, 2.35f, z => At(shape, z) is var r ? new(z, 0.42f * r.Wide, 0.05f, r.Lift + r.High, 3.6f, r.Side) : default), side));
+            hull.Paint(steel).Hull(24, false, Mirror(Along(-1.6f, 2.55f, z => At(shape, z) is var r ? new(z, 0.045f, 0.34f * r.High, 0.02f, 3.6f, r.Side + r.Wide - 0.005f) : default), side));
+            hull.Paint(light, 1.5f, 0).Hull(8, false, Mirror([.. Cut(shape, -1.1f, 2.1f, 20).Select(r => new Ring(r.Z, 0.010f, 0.010f, 0.02f, 2, r.Side + r.Wide + 0.038f))], side));
+            // Bands where the frames are.
+            foreach (var z in new[] { -0.45f, 0.75f, 1.75f }) Band(hull.Paint(steel), shape, z, side);
+            // The drives are slots of light across the stern.
+            hull.Paint(dark).Hull(44, false, Mirror([.. new[] { (2.74f, -0.01f), (2.79f, 0.022f), (2.95f, 0.014f), (3.0f, -0.02f) }.Select(b => At(shape, 2.82f) is var r ? new Ring(b.Item1, r.Wide + b.Item2, r.High + b.Item2, 0.02f, 4, r.Side) : default)], side));
+            foreach (var y in new[] { -0.052f, 0.092f }) hull.Paint(drive, 4.5f, 0).Hull(24, false, Mirror([new(2.99f, 0.27f, 0.045f, y, 5, 1.035f), new(3.012f, 0.262f, 0.040f, y, 5, 1.035f)], side));
+            Fittings(hull.Paint(steel), side < 0 ? 11 : 23, 60, shape, -1.4f, 2.4f, side);
         }
-        // Main drive: a dark ring around a bright throat.
-        hull.Paint(dark).Hull(32, false, new(2.3f, 0.30f, 0.28f), new(2.42f, 0.34f, 0.33f), new(2.72f, 0.36f, 0.35f), new(2.82f, 0.31f, 0.30f));
-        for (var i = 0; i < 12; i++) hull.Paint(steel).Box(new Vector3(0, 0.355f, 2.57f).Rotated(Vector3.Back, Mathf.Tau * i / 12), new(0.05f, 0.05f, 0.34f), new Basis(Vector3.Back, Mathf.Tau * i / 12));
-        hull.Paint("#9fe8ff", 5, 0).Rod(new(0, 0, 2.80f), new(0, 0, 2.835f), 0.25f, 0.22f, 28);
-        Greebles(hull.Paint(steel), 11, 46, _ => (0.445f, 0.375f), -0.45f, 1.3f);
+        // The central deck begins as a rounded nose in the bay and widens to meet the hulls.
+        Ring[] middle = [new(-1.52f, 0.05f, 0.03f, 0, 2.4f), new(-1.42f, 0.17f, 0.085f, 0, 2.6f), new(-1.1f, 0.40f, 0.15f, 0, 2.8f), new(-0.65f, 0.68f, 0.20f, 0, 3), new(0, 0.84f, 0.235f, 0, 3.2f), new(1.2f, 0.88f, 0.25f, 0, 3.4f), new(2.1f, 0.84f, 0.21f, 0, 3.8f), new(2.4f, 0.80f, 0.16f, 0, 4)];
+        hull.Paint(deck).Hull(48, false, Cut(middle, -1.52f, 2.4f, 30))
+            // The hangar, open to the stern.
+            .Paint(dark).Box(new(0, 0, 2.40f), new(0.84f, 0.20f, 0.05f), bevel: 0.015f).Paint(warm, 1.3f, 0).Box(new(0, -0.01f, 2.427f), new(0.66f, 0.10f, 0.012f));
+        // Decks stepped up toward the bridge, whose windows look forward.
+        Ring[] lower = [new(-0.72f, 0.06f, 0.03f, 0.19f, 2.6f), new(-0.55f, 0.24f, 0.10f, 0.21f, 2.8f), new(-0.15f, 0.40f, 0.17f, 0.24f, 3.2f), new(0.6f, 0.47f, 0.20f, 0.25f, 3.5f), new(1.4f, 0.42f, 0.17f, 0.25f, 3.5f), new(2.0f, 0.20f, 0.06f, 0.22f, 3)];
+        Ring[] upper = [new(-0.18f, 0.05f, 0.03f, 0.43f, 2.6f), new(-0.05f, 0.18f, 0.08f, 0.44f, 2.8f), new(0.25f, 0.29f, 0.12f, 0.46f, 3.2f), new(0.75f, 0.29f, 0.12f, 0.46f, 3.4f), new(1.25f, 0.14f, 0.06f, 0.43f, 3)];
+        Ring[] bridge = [new(0.06f, 0.03f, 0.02f, 0.595f, 2.6f), new(0.13f, 0.11f, 0.045f, 0.60f, 2.8f), new(0.3f, 0.165f, 0.065f, 0.605f, 3.2f), new(0.55f, 0.15f, 0.055f, 0.60f, 3.2f), new(0.78f, 0.05f, 0.02f, 0.575f, 2.8f)];
+        hull.Paint(steel).Hull(44, false, Cut(lower, -0.72f, 2.0f, 26)).Paint(pale).Hull(44, false, Cut(upper, -0.18f, 1.25f, 22)).Paint(steel).Hull(36, false, Cut(bridge, 0.06f, 0.78f, 18))
+            .Paint(light, 2.2f, 0).Hull(36, false, [.. Cut(bridge, 0.075f, 0.36f, 10).Select(r => r with { Wide = r.Wide + 0.004f, High = 0.009f, Lift = 0.618f, Shape = 2.6f })]);
+        // Beam mounts above and below, matching ship.json.
+        Mount(hull, new(0, 0.315f, -0.47f), Vector3.Up);
+        Mount(hull, new(0, -0.205f, -0.55f), Vector3.Down);
+        Fittings(hull.Paint(steel), 7, 40, middle, -0.6f, 2.1f, 1);
         yield return hull.Finish("hull", material);
 
-        // The bow: a collar, curved ribs around the lantern, and the torpedo tube.
-        var bow = new MeshBuilder().Paint(steel)
-            .Hull(32, false, new(-2.20f, 0.13f, 0.13f), new(-2.12f, 0.19f, 0.19f), new(-1.98f, 0.225f, 0.215f), new(-1.90f, 0.20f, 0.19f))
-            .Paint(dark).Rod(new(0, 0, -2.2f), new(0, 0, -2.75f), 0.07f, 0.05f);
-        for (var i = 0; i < 6; i++)
+        foreach (var (name, side) in new[] { ("port", -1f), ("starboard", 1f) })
         {
-            var turn = new Basis(Vector3.Back, Mathf.Tau * i / 6);
-            Vector3[] rib = [new(0, 0.16f, -2.12f), new(0, 0.30f, -2.42f), new(0, 0.36f, -2.80f), new(0, 0.31f, -3.18f), new(0, 0.16f, -3.48f), new(0, 0.03f, -3.62f)];
-            for (var k = 0; k < rib.Length - 1; k++) bow.Paint(pale).Rod(turn * rib[k], turn * rib[k + 1], 0.030f - k * 0.003f, 0.027f - k * 0.003f, 8);
-        }
-        bow.Paint(light, 3.2f, 0).Ball(new(0, 0, -2.86f), 0.17f, 24).Paint(dark).Rod(new(0, 0, -3.55f), new(0, 0, -3.75f), 0.045f, 0.01f)
-            .Paint(steel).Hull(16, false, new(-2.72f, 0.05f, 0.05f, -0.24f), new(-2.66f, 0.075f, 0.07f, -0.24f), new(-2.0f, 0.085f, 0.08f, -0.18f), new(-1.8f, 0.04f, 0.04f, -0.15f))
-            .Paint("#a98be8", 2.0f, 0).Ball(new(0, -0.24f, -2.72f), 0.036f, 12);
-        yield return bow.Finish("section-bow", material);
-
-        // Three vanes, evenly around the hull, each lit along its leading edge.
-        foreach (var (name, degrees) in new[] { ("dorsal", 0f), ("port", 120f), ("starboard", -120f) })
-        {
-            // The outline is drawn with x astern and y outward.
-            var place = new Transform3D(new Basis(Vector3.Back, Mathf.DegToRad(degrees)) * new Basis(Vector3.Up, -Mathf.Pi / 2), Vector3.Zero);
-            var vane = new MeshBuilder()
-                .Paint(steel).Slab([new(-0.05f, 0.30f), new(1.55f, 0.30f), new(1.45f, 0.62f), new(0.25f, 0.66f)], 0.17f, 0.05f, place)
-                .Paint(pale).Slab([new(0.16f, 0.58f), new(1.36f, 0.58f), new(1.62f, 1.75f), new(1.86f, 2.38f), new(1.58f, 2.46f), new(1.02f, 1.72f)], 0.075f, 0.03f, place)
-                .Paint(dark).Slab([new(0.62f, 0.80f), new(1.22f, 0.80f), new(1.44f, 1.66f), new(1.16f, 1.66f)], 0.092f, 0.01f, place)
-                .Paint(light, 2.4f, 0);
-            Vector3[] edge = [place * new Vector3(0.13f, 0.60f, 0), place * new Vector3(0.99f, 1.74f, 0), place * new Vector3(1.56f, 2.47f, 0)];
-            vane.Rod(edge[0], edge[1], 0.022f, 0.022f, 8).Rod(edge[1], edge[2], 0.022f, 0.016f, 8);
-            for (var k = 0; k < 3; k++) vane.Rod(place * new Vector3(0.80f + k * 0.17f, 0.86f, 0.05f), place * new Vector3(1.20f + k * 0.10f, 1.60f, 0.05f), 0.008f, 0.008f, 6);
-            vane.Paint(dark).Ball(place * new Vector3(1.73f, 2.43f, 0), 0.055f, 16).Paint(light, 2.6f, 0).Ball(place * new Vector3(1.75f, 2.47f, 0), 0.034f, 12);
-            yield return vane.Finish($"section-vane-{name}", material);
+            var part = new MeshBuilder().Paint(pale).Hull(52, false, Mirror(Cut(shape, -3.34f, bulkhead, 22), side))
+                // A long dark cheek on the inside, facing the sensors.
+                .Paint(dark).Hull(16, false, Mirror(Along(-2.95f, -1.78f, z => new(z, 0.02f, 0.10f, 0.02f, 3.6f, inside)), side));
+            Band(part.Paint(steel), shape, -2.35f, side);
+            Mount(part, new(side * (At(shape, -2.0f) is var r ? r.Side + r.Wide - 0.012f : 0), 0.02f, -2.0f), new(side, 0, 0));
+            Fittings(part.Paint(steel), side < 0 ? 31 : 37, 12, shape, -2.7f, -1.85f, side);
+            yield return part.Finish($"section-bow-{name}", material);
         }
 
-        // The keel pod with the second drive.
-        yield return new MeshBuilder().Paint(steel)
-            .Slab([new(0.7f, -0.30f), new(1.9f, -0.30f), new(1.75f, -0.56f), new(1.0f, -0.56f)], 0.12f, 0.03f, new(new Basis(Vector3.Up, -Mathf.Pi / 2), Vector3.Zero))
-            .Paint(pale).Hull(28, false, new(0.25f, 0.03f, 0.03f, -0.66f), new(0.45f, 0.13f, 0.11f, -0.66f), new(0.9f, 0.19f, 0.15f, -0.66f, 2.4f), new(1.7f, 0.19f, 0.15f, -0.65f, 2.4f), new(2.1f, 0.15f, 0.13f, -0.64f))
-            .Paint(dark).Hull(24, false, new(2.08f, 0.145f, 0.125f, -0.64f), new(2.14f, 0.175f, 0.155f, -0.64f), new(2.32f, 0.17f, 0.15f, -0.64f), new(2.36f, 0.14f, 0.13f, -0.64f))
-            .Paint(dark).Rod(new(0, -0.78f, 1.9f), new(0, -0.82f, 1.9f), 0.06f, 0.045f, 14).Paint(light, 2.2f, 0).Ball(new(0, -0.825f, 1.9f), 0.03f, 12)
-            .Paint("#9fe8ff", 5, 0).Rod(new(0, -0.64f, 2.35f), new(0, -0.64f, 2.375f), 0.11f, 0.095f, 20)
-            .Finish("section-keel", material);
+        // The sensors: two arched spars across the bay with strings between them. The
+        // torpedo tube and the tractor are slung beneath.
+        var harp = new MeshBuilder();
+        Vector3 Arch(float x, float z) => (1 - x * x / 0.5f) is var bend ? new(x, 0.02f + 0.10f * bend, z - 0.20f * bend) : default;
+        foreach (var (z, thick) in new[] { (-2.45f, 0.026f), (-1.32f, 0.034f) })
+            for (var i = -8; i < 8; i++) harp.Paint(steel).Rod(Arch(i * 0.0885f, z), Arch((i + 1) * 0.0885f, z), thick, thick, 12);
+        for (var i = -6; i <= 6; i++) harp.Paint(light, 2.4f, 0).Rod(Arch(i * 0.092f, -2.45f), Arch(i * 0.092f, -1.32f), 0.006f, 0.006f, 6);
+        harp.Paint(steel).Hull(28, false, Along(-2.12f, -1.2f, z => new(z, 0.15f, 0.075f, -0.09f, 3.6f)))
+            .Paint(dark).Box(new(0, -0.09f, -2.115f), new(0.20f, 0.085f, 0.03f), bevel: 0.01f).Paint("#a98be8", 2.2f, 0).Box(new(0, -0.09f, -2.134f), new(0.13f, 0.04f, 0.006f))
+            .Paint(steel).Rod(new(0, 0.10f, -1.5f), new(0, -0.06f, -1.42f), 0.03f, 0.03f, 10);
+        Mount(harp, new(0, -0.165f, -1.6f), Vector3.Down);
+        yield return harp.Finish("section-harp", material);
+
+        // The mast house behind the bridge, with masts of different heights.
+        Ring[] house = [new(1.22f, 0.04f, 0.03f, 0.41f, 2.8f), new(1.36f, 0.15f, 0.08f, 0.42f, 3.2f), new(1.7f, 0.17f, 0.10f, 0.42f, 3.4f), new(2.02f, 0.05f, 0.03f, 0.34f, 3)];
+        var mast = new MeshBuilder().Paint(steel).Hull(32, false, Cut(house, 1.22f, 2.02f, 16))
+            .Paint(dark).Rod(new(-0.10f, 0.48f, 1.40f), new(-0.10f, 0.90f, 1.46f), 0.014f, 0.006f, 8).Rod(new(0.10f, 0.48f, 1.40f), new(0.10f, 0.78f, 1.44f), 0.014f, 0.006f, 8)
+            .Box(new(-0.10f, 0.74f, 1.435f), new(0.16f, 0.010f, 0.02f)).Box(new(-0.10f, 0.82f, 1.445f), new(0.10f, 0.010f, 0.02f)).Paint(light, 3, 0).Ball(new(-0.10f, 0.905f, 1.46f), 0.012f, 8);
+        Mount(mast, new(0, 0.52f, 1.70f), Vector3.Up);
+        yield return mast.Finish("section-mast", material);
+
+        // The keel house under the deck.
+        Ring[] low = [new(-0.1f, 0.05f, 0.03f, -0.22f, 2.8f), new(0.25f, 0.22f, 0.10f, -0.25f, 3.2f), new(1.3f, 0.30f, 0.15f, -0.27f, 3.6f), new(2.0f, 0.20f, 0.07f, -0.22f, 3.4f), new(2.2f, 0.05f, 0.03f, -0.19f, 3)];
+        var keel = new MeshBuilder().Paint(steel).Hull(36, false, Cut(low, -0.1f, 2.2f, 24))
+            .Paint(warm, 1.1f, 0).Hull(16, false, [.. Cut(low, 0.4f, 1.6f, 12).Select(r => r with { Wide = r.Wide + 0.003f, High = 0.007f })]);
+        Mount(keel, new(0, -0.42f, 1.3f), Vector3.Down);
+        yield return keel.Finish("section-keel", material);
+    }
+
+    /// <summary>The cross-section at any place along a hull, on a smooth curve through
+    /// the ones that are given.</summary>
+    private static Ring At(Ring[] rings, float z)
+    {
+        var i = Math.Clamp(Array.FindLastIndex(rings, r => r.Z <= z), 0, rings.Length - 2);
+        Ring a = rings[Math.Max(i - 1, 0)], b = rings[i], c = rings[i + 1], d = rings[Math.Min(i + 2, rings.Length - 1)];
+        var t = Mathf.Clamp((z - b.Z) / (c.Z - b.Z), 0, 1);
+        float Curve(Func<Ring, float> of) => Mathf.CubicInterpolateInTime(of(b), of(c), of(a), of(d), t, c.Z - b.Z, Math.Min(a.Z - b.Z, -0.001f), Math.Max(d.Z - b.Z, c.Z - b.Z + 0.001f));
+        return new(z, Math.Max(Curve(r => r.Wide), 0.005f), Math.Max(Curve(r => r.High), 0.005f), Curve(r => r.Lift), Curve(r => r.Shape), Curve(r => r.Side));
+    }
+
+    /// <summary>A stretch of a hull in many fine steps.</summary>
+    private static Ring[] Cut(Ring[] rings, float from, float to, int steps) => [.. Enumerable.Range(0, steps + 1).Select(i => At(rings, Mathf.Lerp(from, to, (float)i / steps)))];
+
+    /// <summary>A long low shape that follows a hull and tapers to nothing at both ends.</summary>
+    private static Ring[] Along(float from, float to, Func<float, Ring> shape) => [.. Enumerable.Range(0, 29).Select(i =>
+    {
+        var t = i / 28f;
+        var full = Mathf.Sqrt(Mathf.Clamp(Math.Min(t, 1 - t) * 7, 0.004f, 1));
+        return shape(Mathf.Lerp(from, to, t)) is var r ? r with { Wide = r.Wide * full, High = r.High * full } : default;
+    })];
+
+    /// <summary>The same cross-sections, for the port side when side is -1.</summary>
+    private static Ring[] Mirror(Ring[] rings, float side) => [.. rings.Select(r => r with { Side = r.Side * side })];
+
+    /// <summary>A narrow band around a hull, just proud of it.</summary>
+    private static void Band(MeshBuilder to, Ring[] hull, float z, float side) =>
+        to.Hull(52, false, Mirror([.. new[] { (-0.045f, -0.015f), (-0.034f, 0.006f), (0.034f, 0.006f), (0.045f, -0.015f) }.Select(b => At(hull, z + b.Item1) is var r ? r with { Wide = r.Wide + b.Item2, High = r.High + b.Item2 } : default)], side));
+
+    /// <summary>A beam mount: a low housing on the hull with a slot of light.</summary>
+    private static void Mount(MeshBuilder to, Vector3 at, Vector3 way)
+    {
+        var turn = new Basis(way.Cross(Vector3.Back), way, Vector3.Back);
+        to.Paint("#2c343d").Box(at, new(0.15f, 0.07f, 0.34f), turn, 0.022f).Paint("#5fe0d2", 2.2f, 0).Box(at + way * 0.034f, new(0.035f, 0.012f, 0.24f), turn, 0.004f);
+    }
+
+    /// <summary>Hatches and housings lying flat on a hull, always the same ones.</summary>
+    private static void Fittings(MeshBuilder to, int seed, int count, Ring[] hull, float bow, float stern, float side)
+    {
+        var random = new Random(seed);
+        for (var i = 0; i < count; i++)
+        {
+            var r = At(hull, Mathf.Lerp(bow, stern, random.NextSingle()));
+            // On the top or the bottom.
+            var (across, up) = (random.NextSingle() * 1.1f - 0.55f, random.Next(2) == 0 ? 1f : -1f);
+            var at = new Vector3(r.Side + across * r.Wide, r.Lift + up * (r.High - 0.004f) * Mathf.Pow(1 - Mathf.Pow(Math.Abs(across), r.Shape), 1 / r.Shape), r.Z);
+            to.Box(at * new Vector3(side, 1, 1), new(0.03f + random.NextSingle() * 0.07f, 0.022f, 0.06f + random.NextSingle() * 0.20f), null, 0.007f);
+        }
     }
 
     /// <summary>The Gilded Oath: a ship of state built like a cathedral in armor.

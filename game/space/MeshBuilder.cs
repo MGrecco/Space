@@ -26,8 +26,9 @@ public sealed class MeshBuilder
     }
 
     /// <summary>One cross-section of a hull: where along the ship, its size, how
-    /// high it sits, and its shape: 2 is an ellipse, more is boxier.</summary>
-    public readonly record struct Ring(float Z, float Wide, float High, float Lift = 0, float Shape = 2);
+    /// high it sits, its shape (2 is an ellipse, more is boxier), and how far to
+    /// starboard of the middle it is.</summary>
+    public readonly record struct Ring(float Z, float Wide, float High, float Lift = 0, float Shape = 2, float Side = 0);
 
     /// <summary>A hull skinned over cross-sections from bow to stern. Flat gives
     /// it hard edges, as cast armor has.</summary>
@@ -38,7 +39,7 @@ public sealed class MeshBuilder
             var angle = Mathf.Tau * (i + 0.5f) / sides;
             float c = Mathf.Cos(angle), s = Mathf.Sin(angle);
             var power = 2 / r.Shape;
-            return new Vector3(Mathf.Sign(c) * Mathf.Pow(Mathf.Abs(c), power) * r.Wide, Mathf.Sign(s) * Mathf.Pow(Mathf.Abs(s), power) * r.High + r.Lift, r.Z);
+            return new Vector3(Mathf.Sign(c) * Mathf.Pow(Mathf.Abs(c), power) * r.Wide + r.Side, Mathf.Sign(s) * Mathf.Pow(Mathf.Abs(s), power) * r.High + r.Lift, r.Z);
         }).ToArray()).ToArray();
 
         Vector3 Smooth(int ring, int side)
@@ -46,7 +47,7 @@ public sealed class MeshBuilder
             var along = points[Math.Min(ring + 1, rings.Length - 1)][side] - points[Math.Max(ring - 1, 0)][side];
             var around = points[ring][(side + 1) % sides] - points[ring][(side + sides - 1) % sides];
             var normal = along.Cross(around).Normalized();
-            var outward = points[ring][side] - new Vector3(0, rings[ring].Lift, points[ring][side].Z);
+            var outward = points[ring][side] - new Vector3(rings[ring].Side, rings[ring].Lift, points[ring][side].Z);
             return normal.Dot(outward) < 0 ? -normal : normal;
         }
 
@@ -55,7 +56,7 @@ public sealed class MeshBuilder
             {
                 var j = (i + 1) % sides;
                 Vector3 a = points[r][i], b = points[r][j], c = points[r + 1][j], d = points[r + 1][i];
-                if (flat) Quad(a, b, c, d, new Vector3(0, (rings[r].Lift + rings[r + 1].Lift) / 2, (rings[r].Z + rings[r + 1].Z) / 2));
+                if (flat) Quad(a, b, c, d, new Vector3((rings[r].Side + rings[r + 1].Side) / 2, (rings[r].Lift + rings[r + 1].Lift) / 2, (rings[r].Z + rings[r + 1].Z) / 2));
                 else
                 {
                     Vector3 na = Smooth(r, i), nb = Smooth(r, j), nc = Smooth(r + 1, j), nd = Smooth(r + 1, i);
