@@ -52,7 +52,7 @@ public static class Missions
     private static void Bring(World w, BodyPlace b)
     {
         if (w.bodies.Exists(x => x.Id == b.Id)) return;
-        w.bodies.Add(new Body(b.Id, b.Name, Place(w, b.Near, b.Position), b.Radius, b.Findings, b.ScanWithin));
+        w.bodies.Add(new Body(b.Id, b.Name, Place(w, b.Near, b.Position), b.Radius, b.Findings, b.ScanWithin, b.Charted));
         w.Report(EventKind.BodyFound, b.Id);
     }
 
@@ -226,6 +226,7 @@ public static class Missions
         if (a.Order is { } o && Ready(o.Ship) is { } ordered) Reducer.Apply(w, new SetOrder(ordered.Id, new Order(o.Kind, Id(w, o.Target), o.Distance, o.Tone)));
         if (a.Shields is { } s && Ready(s.Ship) is { } shielded) Reducer.Apply(w, new SetShields(shielded.Id, s.Raised));
         if (a.Tow is { } t && Ready(t.Ship) is { } towed) Reducer.Apply(w, new AcceptTow(towed.Id, Id(w, t.By)));
+        if (a.Currents is { } flowing) m.Currents = flowing;
         if (a.Talk is { } talk)
         {
             // One conversation at a time.

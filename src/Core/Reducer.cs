@@ -39,14 +39,14 @@ internal static class Reducer
     private static void Advance(World w)
     {
         w.Time++;
-        foreach (var ship in w.ships) if (!ship.Destroyed) Pilot.Think(w, ship);
+        foreach (var ship in w.ships) if (ship.Here) Pilot.Think(w, ship);
         foreach (var ship in w.ships) if (!ship.Destroyed) Systems.Run(w, ship);
         foreach (var ship in w.ships) if (!ship.Destroyed) Flight.Move(w, ship);
         Collisions.Settle(w);
         Collisions.Warn(w);
-        foreach (var ship in w.ships) if (!ship.Destroyed) Sensors.Look(w, ship);
+        foreach (var ship in w.ships) if (ship.Here) Sensors.Look(w, ship);
         foreach (var ship in w.ships) ship.Held = false;
-        foreach (var ship in w.ships) if (!ship.Destroyed) Combat.FireWeapons(w, ship);
+        foreach (var ship in w.ships) if (ship.Here) Combat.FireWeapons(w, ship);
         Combat.MoveProjectiles(w);
         foreach (var ship in w.ships) if (!ship.Destroyed) Crews.FightAboard(w, ship);
         foreach (var ship in w.ships) if (!ship.Destroyed) Morale.Settle(w, ship);
@@ -70,7 +70,7 @@ internal static class Reducer
     private static void Add(World w, AddBody c)
     {
         if (IdProblem(w, c.Id) is { } id) w.Report(EventKind.Refused, c.Id, detail: id);
-        else w.bodies.Add(new Body(c.Id, c.Name, c.Position, c.Radius, c.Findings));
+        else w.bodies.Add(new Body(c.Id, c.Name, c.Position, c.Radius, c.Findings, Charted: c.Charted));
     }
 
     private static string? IdProblem(World w, string id) =>
@@ -79,6 +79,7 @@ internal static class Reducer
     /// <summary>Carries out an order, or returns why it cannot be.</summary>
     private static string? Obey(World w, Ship ship, IShipCommand command)
     {
+        if (ship.Crossing is not null && command is (Launch or Board or Scan or OpenFire or RideCurrent)) return "nothing can be done until we are out of the current";
         switch (command)
         {
             case SetCourse c:
@@ -87,7 +88,7 @@ internal static class Reducer
                 return null;
 
             case SetManeuver c:
-                if (c.Kind is ManeuverKind.Course or ManeuverKind.Helm) return "use a course or the helm for that";
+                if (c.Kind is ManeuverKind.Course or ManeuverKind.Helm or ManeuverKind.Ride) return "use a course or the helm for that";
                 if (c.Kind == ManeuverKind.Route)
                 {
                     if (ship.Route.Count == 0) return "no course has been plotted";
@@ -106,13 +107,18 @@ internal static class Reducer
                 return null;
 
             case SetRoute c:
-                if (c.Points.Any(p => !p.IsFinite)) return "a trackpoint has no place";
+                if (c.Points.Any(p => !p.At.IsFinite)) return "a trackpoint has no place";
                 foreach (var body in w.bodies)
-                    if (ship.contacts.Any(k => k.Id == body.Id) && c.Points.Any(p => p.DistanceTo(body.Position) < body.Radius + Flight.Clearance(ship)))
+                    if (ship.contacts.Any(k => k.Id == body.Id) && c.Points.Any(p => p.At.DistanceTo(body.Position) < body.Radius + Flight.Clearance(ship)))
                         return $"that trackpoint is too close to {body.Name}";
                 ship.Route = [.. c.Points];
                 ship.RouteSpeed = Limit(c.Speed, 0, 1);
                 if (ship.Route.Count == 0 && ship.Maneuver.Kind == ManeuverKind.Route) ship.Maneuver = new(ManeuverKind.FullStop);
+                return null;
+
+            case RideCurrent c:
+                if (Currents.WhyNot(w, ship, c.To) is { } trouble) return trouble;
+                ship.Maneuver = new(ManeuverKind.Ride, Place: c.To);
                 return null;
 
             case TakeHelm c:

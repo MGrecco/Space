@@ -255,7 +255,7 @@ public static class Combat
         {
             var p = w.projectiles[i];
             p.SteersFor -= World.Step;
-            if (p.TurnRate > 0 && p.SteersFor > 0 && w.FindShip(p.Target) is { Destroyed: false } target)
+            if (p.TurnRate > 0 && p.SteersFor > 0 && w.FindShip(p.Target) is { Here: true } target)
             {
                 var course = p.Velocity.Direction();
                 var wanted = (target.Position - p.Position).Direction(course);
@@ -267,7 +267,7 @@ public static class Combat
             var stopped = p.RangeLeft <= 0 || w.bodies.Exists(b => Passes(p.Position, next, b.Position, b.Radius));
             foreach (var ship in w.ships)
             {
-                if (stopped || ship.Destroyed || ship.Id == p.From || !Passes(p.Position, next, ship.Position, ship.Radius)) continue;
+                if (stopped || !ship.Here || ship.Id == p.From || !Passes(p.Position, next, ship.Position, ship.Radius)) continue;
                 Hit(w, ship, p.From, p.Position, p.Damage, ship.Id == p.Target ? p.TargetPart : null, p.Blast);
                 stopped = true;
             }

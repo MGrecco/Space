@@ -28,6 +28,7 @@ namespace FirstLight.Core;
 [JsonDerivedType(typeof(SetCourse), "setCourse")]
 [JsonDerivedType(typeof(SetManeuver), "setManeuver")]
 [JsonDerivedType(typeof(SetRoute), "setRoute")]
+[JsonDerivedType(typeof(RideCurrent), "rideCurrent")]
 [JsonDerivedType(typeof(TakeHelm), "takeHelm")]
 [JsonDerivedType(typeof(SetPower), "setPower")]
 [JsonDerivedType(typeof(SetRepairs), "setRepairs")]
@@ -55,8 +56,9 @@ public sealed record AddFaction(Faction Faction) : ICommand;
 public sealed record AddShip(
     string Id, ShipSpec Spec, string Faction, Vec3 Position, Vec3 Heading, Order? Order = null, Captain? Captain = null) : ICommand;
 
-/// <summary>Adds a moon, planet, wreck or other object. Findings is what a scan reveals.</summary>
-public sealed record AddBody(string Id, string Name, Vec3 Position, double Radius, string Findings = "") : ICommand;
+/// <summary>Adds a moon, planet, wreck or other object. Findings is what a scan reveals.
+/// Everyone knows where a charted one is, though not what is there now.</summary>
+public sealed record AddBody(string Id, string Name, Vec3 Position, double Radius, string Findings = "", bool Charted = false) : ICommand;
 
 /// <summary>Gives the player something particular to say to a ship.</summary>
 public sealed record AddTopic(Topic Topic) : ICommand;
@@ -87,7 +89,11 @@ public sealed record SetManeuver(string Ship, ManeuverKind Kind, string? Target 
 /// <summary>Plots a course through trackpoints, in place of any before it, and how
 /// fast to fly it. The ship follows it once given the Route maneuver; a ship already
 /// following one goes on with the new one. No points clears it.</summary>
-public sealed record SetRoute(string Ship, IReadOnlyList<Vec3> Points, double Speed = 1) : IShipCommand;
+public sealed record SetRoute(string Ship, IReadOnlyList<Trackpoint> Points, double Speed = 1) : IShipCommand;
+
+/// <summary>Charge the drive and ride a current to a place. Any other order to the
+/// helm calls it off, until the ship has left.</summary>
+public sealed record RideCurrent(string Ship, Vec3 To) : IShipCommand;
 
 /// <summary>Direct control. Each turn is from -1 to 1: pitch up, yaw to port and
 /// roll to port are positive. Speed is a share of full speed.</summary>
@@ -158,7 +164,7 @@ public sealed record SetOrder(string Ship, Order? Order) : IShipCommand;
 
 public enum PowerSystem { Engines, Shields, Sensors, Weapons }
 
-public enum ManeuverKind { FullStop, Course, Helm, Intercept, Follow, KeepDistance, Orbit, Skirmish, Evade, Ram, Route }
+public enum ManeuverKind { FullStop, Course, Helm, Intercept, Follow, KeepDistance, Orbit, Skirmish, Evade, Ram, Route, Ride }
 
 public enum OrderKind { Hold, Approach, Orbit, Attack, Flee, Hail, Leave }
 

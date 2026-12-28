@@ -10,6 +10,7 @@
   "author": "First Light project",
   "summary": "Something lies wrecked over the moon Orr, above a world that has never met a stranger. You are not the only one who wants to know what killed it.",
   "player": "meridian",
+  "currents": false, // everything here is close together, and leaving is not an answer
 
   "briefing": [
     { "who": "Vance", "text": "We hold station off Orr, the outer moon of Selir. Four cities down there, and not one of them knows we exist." },

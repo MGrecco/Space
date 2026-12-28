@@ -12,7 +12,7 @@ public sealed record Mission(
     string Author = "", IReadOnlyList<Line>? Briefing = null, IReadOnlyList<StandingOrder>? StandingOrders = null,
     IReadOnlyList<BodyPlace>? Bodies = null, IReadOnlyDictionary<string, double>? Variables = null,
     IReadOnlyList<Objective>? Objectives = null, IReadOnlyList<MissionTopic>? Topics = null, IReadOnlyList<Hold>? Holds = null,
-    IReadOnlyList<Conversation>? Conversations = null, IReadOnlyList<Counsel>? Counsel = null);
+    IReadOnlyList<Conversation>? Conversations = null, IReadOnlyList<Counsel>? Counsel = null, bool Currents = true);
 
 /// <summary>Someone speaking. Alarm lines are shown as urgent.</summary>
 public sealed record Line(string Who, string Text, bool Alarm = false);
@@ -28,7 +28,7 @@ public sealed record ShipPlace(
     string Id, string Package, string Faction, Vec3 Position, Vec3? Heading = null, string? Near = null, string? Name = null,
     Captain? Captain = null, Order? Order = null, bool Later = false, double Hull = 1, IReadOnlyList<string>? Out = null);
 
-public sealed record BodyPlace(string Id, string Name, Vec3 Position, double Radius, string Findings = "", string? Near = null, bool Later = false, double? ScanWithin = null);
+public sealed record BodyPlace(string Id, string Name, Vec3 Position, double Radius, string Findings = "", string? Near = null, bool Later = false, double? ScanWithin = null, bool Charted = false);
 
 public enum ObjectiveState { Hidden, Open, Done, Failed }
 public sealed record Objective(string Id, string Text, bool Hidden = false);
@@ -106,7 +106,7 @@ public sealed record EscalationCheck(string With, Escalation AtLeast);
 public sealed record MissionAction(
     double After = 0, Line? Say = null, Report? Report = null, IReadOnlyDictionary<string, ObjectiveState>? Objectives = null,
     IReadOnlyDictionary<string, double>? Set = null, IReadOnlyDictionary<string, double>? Add = null,
-    string? Spawn = null, OrderChange? Order = null, StanceChange? Stance = null, ShieldChange? Shields = null, TowChange? Tow = null, string? Talk = null, string? End = null);
+    string? Spawn = null, OrderChange? Order = null, StanceChange? Stance = null, ShieldChange? Shields = null, TowChange? Tow = null, string? Talk = null, string? End = null, bool? Currents = null);
 
 /// <summary>What an officer has found out, kept where the captain can read it again.</summary>
 public sealed record Report(string Who, string Title, string Text);
@@ -131,12 +131,15 @@ public sealed class MissionState
     internal readonly SortedSet<string> overridden = new(StringComparer.Ordinal);
     internal IReadOnlyDictionary<string, ShipSpec> packages = new Dictionary<string, ShipSpec>();
 
-    internal MissionState(Mission mission) => Mission = mission;
+    internal MissionState(Mission mission) => (Mission, Currents) = (mission, mission.Currents);
 
     [System.Text.Json.Serialization.JsonIgnore] public Mission Mission { get; }
     public IReadOnlyDictionary<string, double> Variables => variables;
     public IReadOnlyDictionary<string, string> StandingOrders => standingOrders;
     public IReadOnlyDictionary<string, ObjectiveState> Objectives => objectives;
+
+    /// <summary>True while ships can ride the currents.</summary>
+    public bool Currents { get; internal set; }
 
     /// <summary>The step at which each trigger last fired.</summary>
     public IReadOnlyDictionary<string, int> Fired => fired;

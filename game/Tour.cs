@@ -96,6 +96,12 @@ public partial class Tour : Node
             "press:FOLLOW COURSE", "check:following", "run:12", "set:SPEED=50", "check:half speed", "check:following", "see:following", "key:Key7", "check:stopped", "key:Key7", "check:following", "set:SPEED=100",
             "until:course done", "run:8", "check:stopped", "see:done", "map-at:Shift+5,5", "check:one point", "press:CLEAR", "check:no points", "map-zoom:3", "map-move:80,20", "see:moved", "key:Tab", "check:map closed",
         ],
+        ["ride"] =
+        [
+            "press:NEXT", "key:Key8", "check:map open", "map-look:derelict", "see:choosing", "map-look:wreck", "see:not-there", "map:derelict", "check:riding", "real:2", "key:Tab", "until:charging", "real:1", "see:charging",
+            "until:departed", "real:1", "see:crossing", "until:arrived", "real:0.1", "see:arrived", "run:30", "check:at the derelict", "see:derelict",
+            "key:Tab", "press:PLOT COURSE", "map-at:6,-6", "map-zoom:-14", "map-at:60,-30", "see:mixed", "map-toggle:2", "check:a leg to ride", "see:mixed",
+        ],
         ["speed"] = ["press:NEXT", "press:NEXT", "press:ORBIT", "run:20", "watch:8", "see:moon"],
         ["torpedo"] =
         [
@@ -184,16 +190,24 @@ public partial class Tour : Node
                     {
                         var firm = what.StartsWith("Shift+");
                         var words = (firm ? what[6..] : what).Split(' ');
-                        (pointBefore, pointsMoved) = (Us.Route[int.Parse(words[0]) - 1], int.Parse(words[0]) - 1);
+                        (pointBefore, pointsMoved) = (Us.Route[int.Parse(words[0]) - 1].At, int.Parse(words[0]) - 1);
                         await Drag(main.Map.PlaceOf(pointBefore), Numbers(words[1]), MouseButton.Left, firm);
                         break;
                     }
                     case "map-turn": await Drag(new Vector2(500, 420), Numbers(what), MouseButton.Left); break;
                     case "map-move": await Drag(new Vector2(500, 420), Numbers(what), MouseButton.Right); break;
                     case "map-zoom":
-                        for (var i = 0; i < int.Parse(what); i++) GetViewport().PushInput(new InputEventMouseButton { Position = OnMap(main.Map.Size / 2), GlobalPosition = OnMap(main.Map.Size / 2), ButtonIndex = MouseButton.WheelUp, Pressed = true }, true);
+                        for (var i = 0; i < Math.Abs(int.Parse(what)); i++) GetViewport().PushInput(new InputEventMouseButton { Position = OnMap(main.Map.Size / 2), GlobalPosition = OnMap(main.Map.Size / 2), ButtonIndex = what[0] == '-' ? MouseButton.WheelDown : MouseButton.WheelUp, Pressed = true }, true);
                         break;
-                    case "map-remove": Click(OnMap(main.Map.PlaceOf(Us.Route[int.Parse(what) - 1])), MouseButton.Right); break;
+                    case "map-toggle": Click(OnMap(main.Map.PlaceOf(Us.Route[int.Parse(what) - 1].At))); break;
+                    case "map-look":
+                    {
+                        var over = OnMap(main.Map.PlaceOf(World.Find(what)!.Position));
+                        Input.WarpMouse(over);
+                        GetViewport().PushInput(new InputEventMouseMotion { Position = over, GlobalPosition = over }, true);
+                        break;
+                    }
+                    case "map-remove": Click(OnMap(main.Map.PlaceOf(Us.Route[int.Parse(what) - 1].At)), MouseButton.Right); break;
                     case "steer": Steer(float.Parse(what)); break;
                     case "watch": await Watch(double.Parse(what)); break;
                     case "portrait":
@@ -246,15 +260,18 @@ public partial class Tour : Node
         "paused" => World.Time == timeBefore,
         "at speed" => Us.Velocity.Length > 850,
         "turned" => Compass.Bearing(Us.Bow) is > 50 and < 70,
-        "three points" => Us.Route.Count == 3 && Us.Route[0].DistanceTo(Us.Position + new Vec3(12000, 0, -6000)) < 200,
+        "three points" => Us.Route.Count == 3 && Us.Route[0].At.DistanceTo(Us.Position + new Vec3(12000, 0, -6000)) < 200,
         "two points" => Us.Route.Count == 2,
         "one point" => Us.Route.Count == 1,
         "no points" => Us.Route.Count == 0,
-        "moved level" => Us.Route[pointsMoved] is var p && Math.Abs(p.Y - pointBefore.Y) < 1 && p.DistanceTo(pointBefore) > 1000,
-        "raised" => Us.Route[pointsMoved] is var p && p.Y > pointBefore.Y + 2000 && p.DistanceTo(pointBefore with { Y = p.Y }) < 1,
+        "moved level" => Us.Route[pointsMoved].At is var p && Math.Abs(p.Y - pointBefore.Y) < 1 && p.DistanceTo(pointBefore) > 1000,
+        "raised" => Us.Route[pointsMoved].At is var p && p.Y > pointBefore.Y + 2000 && p.DistanceTo(pointBefore with { Y = p.Y }) < 1,
         "following" => Us.Maneuver.Kind == ManeuverKind.Route,
         "half speed" => Us.RouteSpeed == 0.5,
         "stopped" => Us.Maneuver.Kind == ManeuverKind.FullStop,
+        "riding" => Us.Maneuver.Kind == ManeuverKind.Ride,
+        "at the derelict" => Us.Sees("derelict") && Us.Position.DistanceTo(World.Find("derelict")!.Position) < 15000,
+        "a leg to ride" => Us.Route.Count == 2 && !Us.Route[0].Ride && Us.Route[1].Ride,
         "map open" => main.Map.Visible,
         "map closed" => !main.Map.Visible,
         "moon chosen" => Us.Target == "orr",
@@ -286,6 +303,9 @@ public partial class Tour : Node
         "replies" => World.Mission!.Replies.Count > 0,
         "quiet" => !World.Mission!.Talking,
         _ when what.StartsWith("near ") => World.Find(what[5..]) is { } thing && Sensors.Gap(Us, thing) < Sensors.ScanReach(Us, thing),
+        "charging" => Us.Charge > 0.6,
+        "departed" => Us.Crossing is not null,
+        "arrived" => World.Events.Any(e => e.Kind == EventKind.Arrived && e.Ship == Us.Id),
         "course done" => World.Events.Any(e => e.Kind == EventKind.CourseDone),
         "mission over" => World.Mission!.Ending is not null,
         "fight" => Us.Weapons.Any(w => w.FiringAt is not null),

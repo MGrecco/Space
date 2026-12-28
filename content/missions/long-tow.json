@@ -5,6 +5,7 @@
   "author": "First Light project",
   "summary": "A Throne ship lies dead above the moon with her power plant failing. Her captain would rather die than ask.",
   "player": "meridian",
+  "currents": false, // everything here is close together, and leaving is not an answer
   "briefing": [
     { "who": "Calder", "text": "The Patient Hand. Engines gone, shields gone, and her plant is running away. She'll go up in about eight minutes." },
     { "who": "Oduya", "text": "There's old ordnance in that wreck beside her. If she blows there, it all does. Get her twelve kilometers clear and her crew can vent the plant safely." },

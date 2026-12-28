@@ -29,11 +29,12 @@ public static class Effects
     }
 
     /// <summary>The flash of an explosion, and the light it throws on every hull near it.</summary>
-    public static void Flash(Node3D parent, Vector3 at, float size, float life, float power = 1)
+    public static void Flash(Node3D parent, Vector3 at, float size, float life, float power = 1, string? tint = null)
     {
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://space/flash.gdshader") };
+        if (tint is not null) material.SetShaderParameter("tint", new Color(tint));
         var glare = new MeshInstance3D { Mesh = new QuadMesh { Size = Vector2.One * 2 }, MaterialOverride = material, Position = at, Scale = Vector3.One * size * 2.5f, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-        var light = new OmniLight3D { Position = at, LightColor = new Color("#ff9a4a"), OmniRange = size * 7, OmniAttenuation = 1.2f };
+        var light = new OmniLight3D { Position = at, LightColor = new Color(tint ?? "#ff9a4a"), OmniRange = size * 7, OmniAttenuation = 1.2f };
         parent.AddChild(glare);
         parent.AddChild(light);
         var tween = glare.CreateTween().SetParallel();

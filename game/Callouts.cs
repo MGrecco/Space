@@ -60,6 +60,14 @@ public static class Callouts
             EventKind.Ramming when ours && w.FindShip(e.Other) is { } target => Say("Vance", $"Ramming course, Captain. {Deck.Odds(w.FindShip(e.Ship)!, target)}"),
             EventKind.Ramming => Say("Vance", $"{ship} is turning straight for us. They mean to ram!", Ui.Alarm),
             EventKind.TrackpointReached when ours => Say("Vance", $"Trackpoint reached. {e.Amount:0} to go."),
+            EventKind.Charging when ours => Say("Oduya", $"Charging the drive. About {Math.Ceiling(e.Amount):0} seconds, once we're facing it."),
+            EventKind.Charging => Sighted(w, e) ? Say("Calder", $"{ship} is charging to ride a current! Hit the engines and they can't.", Ui.Alarm) : null,
+            EventKind.Departed when ours => Say("Vance", "We're in the current."),
+            EventKind.Departed => Sighted(w, e) ? Say("Calder", $"{ship} has gone into a current.") : null,
+            EventKind.Arrived when ours => Say("Vance", e.Amount < 400 ? "We're out, Captain. Right on the mark." : $"We're out, Captain. {e.Amount / 1000:0.0} kilometers off the mark."),
+            EventKind.Arrived => Sighted(w, e) ? Say("Calder", $"{ship} has come out of a current!", Ui.Alarm) : null,
+            EventKind.RideBroken when ours => Say("Oduya", $"We've lost the charge, Captain: {e.Detail}.", Ui.Alarm),
+            EventKind.RideBroken => Sighted(w, e) ? Say("Calder", $"{ship} has lost its charge. It isn't going anywhere.") : null,
             EventKind.CourseDone when ours => Say("Vance", "End of the plotted course, Captain. All stop."),
             EventKind.CollisionAhead when ours && e.Detail == "Ram" => Say("Vance", "All hands, brace for impact!", Ui.Alarm),
             EventKind.CollisionAhead when ours && e.Detail == "Ramming" => Say("Vance", $"{other} is ramming us! Turn away!", Ui.Alarm),
@@ -116,6 +124,10 @@ public static class Callouts
 
     public static string PartName(World w, string? ship, string? part) =>
         w.FindShip(ship)?.Parts.FirstOrDefault(p => p.Id == part)?.Name ?? part ?? "";
+
+    /// <summary>True if our own sensors would have shown it.</summary>
+    private static bool Sighted(World w, SimEvent e) =>
+        w.FindShip(Cast.Player) is { Here: true } us && w.FindShip(e.Ship) is { } them && us.Position.DistanceTo(them.Position) < us.Spec.Sensors.Range;
 
     private static string SectionName(World w, SimEvent e) =>
         (w.FindShip(e.Ship)?.Sections.FirstOrDefault(s => s.Id == e.Detail)?.Spec.Name ?? "hull").ToLowerInvariant();

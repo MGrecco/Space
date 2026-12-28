@@ -19,10 +19,10 @@ public partial class TacticalMap : Control
     private const float Reach = 24, PointReach = 14; // how near a click must be
     private const double Foresight = 30; // seconds of travel each course line shows
     private const float FromAbove = Mathf.Pi / 2, Lowest = 0.2f, Slanted = 0.62f;
-    private static readonly Color CourseColor = new("#ffe08a");
+    private static readonly Color CourseColor = new("#ffe08a"), RideColor = new("#a98be8");
 
     private readonly World world;
-    private readonly Tile viewTile, plotTile, followTile, undoTile, clearTile;
+    private readonly Tile viewTile, plotTile, followTile, undoTile, clearTile, rideTile;
     private double scale; // pixels in a meter
     private Vector2 look; // how far the view was moved, in pixels
     private float turn, tilt = Slanted; // how the view is turned, and how high it looks from
@@ -35,10 +35,16 @@ public partial class TacticalMap : Control
     public event Action<Vec3>? Steered;
 
     /// <summary>The course was changed to these points.</summary>
-    public event Action<IReadOnlyList<Vec3>>? Plotted;
+    public event Action<IReadOnlyList<Trackpoint>>? Plotted;
 
     /// <summary>Follow the course, or stop doing so.</summary>
     public event Action? Followed;
+
+    /// <summary>Ride a current to a place.</summary>
+    public event Action<Vec3>? Rode;
+
+    /// <summary>True while a click chooses where to ride a current to.</summary>
+    public bool Riding { get; private set; }
 
     /// <summary>True while each click adds a trackpoint.</summary>
     public bool Plotting { get; private set; }
@@ -50,14 +56,15 @@ public partial class TacticalMap : Control
         ClipContents = true;
         AccessibilityName = "TACTICAL MAP";
         viewTile = new("FROM ABOVE", Ui.Twilight, () => { (turn, tilt) = (0, tilt < FromAbove ? FromAbove : Slanted); Fit(); }, height: 34) { AccessibilityName = "MAP VIEW" };
-        plotTile = new("PLOT COURSE", CourseColor, () => Plotting = !Plotting, height: 34) { AccessibilityName = "PLOT COURSE" };
+        plotTile = new("PLOT COURSE", CourseColor, () => (Plotting, Riding) = (!Plotting, false), height: 34) { AccessibilityName = "PLOT COURSE" };
         undoTile = new("REMOVE LAST", CourseColor, () => Plotted?.Invoke([.. Us.Route.SkipLast(1)]), height: 34);
         clearTile = new("CLEAR", CourseColor, () => Plotted?.Invoke([]), height: 34);
         followTile = new("FOLLOW COURSE", CourseColor, () => { Plotting = false; Followed?.Invoke(); }, "7", 34) { AccessibilityName = "FOLLOW COURSE" };
-        var row = Ui.Row(5, viewTile, plotTile, undoTile, clearTile, followTile);
+        rideTile = new("RIDE A CURRENT", RideColor, ToggleRiding, "8", 34) { AccessibilityName = "RIDE A CURRENT" };
+        var row = Ui.Row(5, rideTile, viewTile, plotTile, undoTile, clearTile, followTile);
         AddChild(row);
         (row.AnchorLeft, row.AnchorRight, row.AnchorTop, row.AnchorBottom) = (1, 1, 1, 1);
-        (row.OffsetLeft, row.OffsetRight, row.OffsetTop, row.OffsetBottom) = (-650, -10, -44, -10);
+        (row.OffsetLeft, row.OffsetRight, row.OffsetTop, row.OffsetBottom) = (-900, -10, -44, -10);
     }
 
     private Ship Us => world.FindShip(Cast.Player)!;
@@ -67,10 +74,10 @@ public partial class TacticalMap : Control
         Us.Contacts.Select(c => (Thing: world.Find(c.Id)!, At: c.InRange ? world.Find(c.Id)?.Position ?? c.LastSeen : c.LastSeen, c.InRange)).Where(c => c.Thing is not null);
 
     /// <summary>The course as drawn, with a point being moved where the hand has it.</summary>
-    private List<Vec3> Points()
+    private List<Trackpoint> Points()
     {
         var points = Us.Route.ToList();
-        if (held is { } h && h <= points.Count) points[^h] = heldAt;
+        if (held is { } h && h <= points.Count) points[^h] = points[^h] with { At = heldAt };
         return points;
     }
 
@@ -78,24 +85,32 @@ public partial class TacticalMap : Control
     public void Toggle()
     {
         Visible = !Visible;
-        (Plotting, held) = (false, null);
+        (Plotting, Riding, held) = (false, false, null);
         if (Visible) Fit();
     }
 
-    /// <summary>Stops plotting. False if there was nothing to stop.</summary>
-    public bool StopPlotting()
+    /// <summary>Begins or stops choosing where to ride to. It looks far enough out to
+    /// show every place that is known.</summary>
+    public void ToggleRiding()
     {
-        if (!Plotting) return false;
-        Plotting = false;
+        (Plotting, Riding) = (false, !Riding);
+        if (Riding) Fit(everything: true);
+    }
+
+    /// <summary>Stops plotting or riding. False if there was nothing to stop.</summary>
+    public bool StopChoosing()
+    {
+        if (!Plotting && !Riding) return false;
+        (Plotting, Riding) = (false, false);
         return true;
     }
 
-    private void Fit()
+    private void Fit(bool everything = false)
     {
         // The part of the view that callouts, drawers and buttons leave free.
         var room = new Rect2(410, 75, Size.X - 410 - 230, Size.Y - 75 - 90);
         var box = new Rect2(-6000, -6000, 12000, 12000);
-        foreach (var (at, radius) in Known().Select(k => (k.At, k.Thing.Radius)).Concat(Us.Route.Select(p => (p, 0.0))))
+        foreach (var (at, radius) in Known().Where(k => k.Seen || everything).Select(k => (k.At, k.Thing.Radius)).Concat(Us.Route.Select(p => (p.At, 0.0))))
         {
             var reach = Vector2.One * (float)radius;
             box = box.Merge(new(Flat(at - Us.Position) - reach, reach * 2));
@@ -109,6 +124,7 @@ public partial class TacticalMap : Control
         if (!Visible) return;
         var following = Us.Maneuver.Kind == ManeuverKind.Route;
         viewTile.Show(false, true, tilt < FromAbove ? "FROM ABOVE" : "3D VIEW");
+        rideTile.Show(Riding || Us.Maneuver.Kind == ManeuverKind.Ride, Us.Here, Riding ? "CHOOSE A PLACE" : Us.Charge > 0 ? $"CHARGING {Us.Charge * 100:0}%" : "RIDE A CURRENT");
         plotTile.Show(Plotting, true, Plotting ? "DONE" : "PLOT COURSE");
         undoTile.Show(false, Us.Route.Count > 0);
         clearTile.Show(false, Us.Route.Count > 0);
@@ -168,17 +184,21 @@ public partial class TacticalMap : Control
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } left:
                 dragged = false;
                 held = PointAt(left.Position);
-                if (held is { } h) heldAt = Us.Route[^h];
+                if (held is { } h) heldAt = Us.Route[^h].At;
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } left:
                 if (held is not null)
                 {
-                    if (dragged && held <= Us.Route.Count) Plotted?.Invoke(Points());
+                    // Dragging moves a point; a click changes how the ship gets there.
+                    if (Riding && !dragged) Go(left.Position);
+                    else if (dragged && held <= Us.Route.Count) Plotted?.Invoke(Points());
+                    else if (held is { } same && same <= Us.Route.Count) Plotted?.Invoke([.. Us.Route.Select((p, i) => i == Us.Route.Count - same ? p with { Ride = !p.Ride } : p)]);
                     held = null;
                 }
                 else if (dragged) break;
+                else if (Riding) Go(left.Position);
                 // A new point keeps the height of the one before it.
-                else if (Plotting || left.ShiftPressed) Plotted?.Invoke([.. Us.Route, Under(left.Position, Us.Route.Count > 0 ? Us.Route[^1].Y : Us.Position.Y)]);
+                else if (Plotting || left.ShiftPressed) Plotted?.Invoke([.. Us.Route, Under(left.Position, Us.Route.Count > 0 ? Us.Route[^1].At.Y : Us.Position.Y)]);
                 else if (At(left.Position) is { Seen: true } found) Chosen?.Invoke(found.Thing.Id);
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Right or MouseButton.Middle, Pressed: true }: dragged = false; break;
@@ -197,6 +217,41 @@ public partial class TacticalMap : Control
         AcceptEvent();
     }
 
+    private void Go(Vector2 point)
+    {
+        Riding = false;
+        Rode?.Invoke(Goal(point));
+    }
+
+    /// <summary>Where a click would ride to: a trackpoint, just short of a contact, or
+    /// empty space at our own height.</summary>
+    private Vec3 Goal(Vector2 point)
+    {
+        if (PointAt(point) is { } marked) return Us.Route[^marked].At;
+        if (At(point) is not { } there) return Under(point, Us.Position.Y);
+        var shortOf = there.Thing is Body body ? Currents.Calm(body) + 3000 : 12000;
+        return there.At + (Us.Position - there.At).Direction(Vec3.Up) * shortOf;
+    }
+
+    /// <summary>What riding to the place under the pointer would take, or why it cannot
+    /// be done.</summary>
+    private void Preview(Ship us)
+    {
+        var point = GetLocalMousePosition();
+        if (!new Rect2(0, 0, Size.X, Size.Y - 52).HasPoint(point)) return;
+        var to = Goal(point);
+        var distance = us.Position.DistanceTo(to);
+        var why = Currents.WhyNot(world, us, to);
+        var color = why is null ? RideColor.Lightened(0.25f) : Ui.Alarm;
+        var (battery, charging, crossing, miss) = Currents.Estimate(us, distance);
+        DrawDashedLine(Middle, PlaceOf(to), color with { A = 0.8f }, 1.6f, 10);
+        Stem(to, color);
+        written.Add(new(PlaceOf(to) - Vector2.One * 8, Vector2.One * 16));
+        Ring(to, Math.Max(miss, 6 / scale), color, 32, 1.4f);
+        Label(PlaceOf(to), Mathf.Max(8, (float)(miss * scale)), why is null ? $"{distance / 1000:0} km in about {charging + crossing:0} s" : $"Not here: {why}",
+            why is null ? $"{battery * 100:0}% of the battery, within {Markers.Kilometers(miss)}" : $"{distance / 1000:0} km", color);
+    }
+
     /// <summary>Zooms about the pointer, so that what is under it stays there.</summary>
     private void Zoom(double by, Vector2 about)
     {
@@ -208,7 +263,7 @@ public partial class TacticalMap : Control
     /// <summary>The trackpoint under a point on screen, counted from the end, since
     /// those at the start are left behind as the ship flies.</summary>
     private int? PointAt(Vector2 point) =>
-        Us.Route.Select((p, i) => (Back: (int?)(Us.Route.Count - i), Distance: PlaceOf(p).DistanceTo(point))).Where(p => p.Distance < PointReach).OrderBy(p => p.Distance).Select(p => p.Back).FirstOrDefault();
+        Us.Route.Select((p, i) => (Back: (int?)(Us.Route.Count - i), Distance: PlaceOf(p.At).DistanceTo(point))).Where(p => p.Distance < PointReach).OrderBy(p => p.Distance).Select(p => p.Back).FirstOrDefault();
 
     private (ISpaceObject Thing, Vec3 At, bool Seen)? At(Vector2 point)
     {
@@ -249,7 +304,7 @@ public partial class TacticalMap : Control
             if (chosen) DrawArc(place, size + 6, 0, Mathf.Tau, 48, color, 1.6f, true);
 
             var gap = Markers.Kilometers(us.Position.DistanceTo(at) - thing.Radius);
-            var note = !seen ? $"last seen here, {gap}" : gap + Height(at, ", ");
+            var note = !seen ? $"{(thing is Body { Charted: true } ? "on the chart" : "last seen here")}, {gap}" : gap + Height(at, ", ");
             labels.Add((place, size, Callouts.Name(world, thing.Id), note, color, chosen ? 0 : ship is null ? 3 : 1));
             if (ship is not null) written.Add(new(place - Vector2.One * 14, Vector2.One * 28));
         }
@@ -260,10 +315,11 @@ public partial class TacticalMap : Control
             DrawDashedLine(middle, middle + Flat(us.Maneuver.Heading) * (float)(400000 * scale), Ui.Current with { A = 0.35f }, 1, 8);
         Course(us.Position, us.Velocity, Ui.Current);
         Arrowhead(us.Position, us.Attitude, Ui.Current, 1.25f);
+        if (Riding) Preview(us);
         foreach (var (at, size, name, note, color, _) in labels.OrderBy(l => l.Rank)) Label(at, size, name, note, color);
         Scales(us);
-        Write(new(18, Size.Y - 34), Plotting ? "Click: add a trackpoint   Drag one: move it   Shift and drag: raise or lower it" : "Click: target   Right-click: steer   Shift-click: add a trackpoint", Plotting ? CourseColor : Ui.Dim, 13);
-        Write(new(18, Size.Y - 14), Plotting ? "Right-click one: remove it   Esc: done" : "Drag: turn   Right-drag: move   Scroll: zoom   Tab: close", Plotting ? CourseColor : Ui.Dim, 13);
+        Write(new(18, Size.Y - 34), Riding ? "Click a place to ride a current there" : Plotting ? "Click: add a trackpoint   Click one: fly there or ride a current   Drag one: move it" : "Click: target   Right-click: steer   Shift-click: add a trackpoint", Riding ? RideColor.Lightened(0.3f) : Plotting ? CourseColor : Ui.Dim, 13);
+        Write(new(18, Size.Y - 14), Riding ? "Scroll: zoom out for places further away   Esc: never mind" : Plotting ? "Shift and drag one: raise or lower it   Right-click one: remove it   Esc: done" : "Drag: turn   Right-drag: move   Scroll: zoom   Tab: close", Riding ? RideColor.Lightened(0.3f) : Plotting ? CourseColor : Ui.Dim, 13);
     }
 
     private string Height(Vec3 at, string before = "")
@@ -278,21 +334,25 @@ public partial class TacticalMap : Control
     {
         var points = Points();
         var following = us.Maneuver.Kind == ManeuverKind.Route;
-        var (from, far) = (us.Position, 0.0);
+        var (from, time) = (us.Position, 0.0);
         var pace = (us.Spec.Engines?.MaxSpeed ?? 0) * us.Effect(PowerSystem.Engines) * us.RouteSpeed;
         for (var i = 0; i < points.Count; i++)
         {
-            var (at, place) = (points[i], PlaceOf(points[i]));
-            if (following) DrawLine(PlaceOf(from), place, CourseColor with { A = 0.85f }, 1.8f, true);
-            else DrawDashedLine(PlaceOf(from), place, CourseColor with { A = 0.6f }, 1.4f, 7);
-            Stem(at, CourseColor);
+            var ((at, ride), place) = (points[i], PlaceOf(points[i].At));
+            var distance = from.DistanceTo(at);
+            var trouble = ride ? Currents.WhyNotFrom(world, from, at) : null;
+            var color = trouble is not null ? Ui.Alarm : ride ? RideColor.Lightened(0.25f) : CourseColor;
+            if (following && !ride) DrawLine(PlaceOf(from), place, color with { A = 0.85f }, 1.8f, true);
+            else DrawDashedLine(PlaceOf(from), place, color with { A = following ? 0.9f : 0.6f }, 1.4f, ride ? 14 : 7);
+            Stem(at, color);
             var size = held == points.Count - i ? 9f : 6.5f;
-            DrawPrimitive([place + Vector2.Up * size, place + Vector2.Right * size, place + Vector2.Down * size, place + Vector2.Left * size], [CourseColor, CourseColor, CourseColor, CourseColor], []);
+            DrawPrimitive([place + Vector2.Up * size, place + Vector2.Right * size, place + Vector2.Down * size, place + Vector2.Left * size], [color, color, color, color], []);
             written.Add(new(place - Vector2.One * 8, Vector2.One * 16));
-            far += from.DistanceTo(at);
+            var (battery, charging, crossing, _) = Currents.Estimate(us, distance);
+            time += ride ? charging + crossing : pace > 1 ? distance / pace : double.PositiveInfinity;
             from = at;
-            var time = pace > 1 ? $"about {(int)(far / pace) / 60}:{(int)(far / pace) % 60:00}" : Markers.Kilometers(far);
-            yield return (place, 7, $"{i + 1}", time + Height(at, ", "), CourseColor, 2);
+            var note = trouble is not null ? $"will be flown: {trouble}" : $"{(double.IsFinite(time) ? $"about {(int)time / 60}:{(int)time % 60:00}" : "engines out")}{(ride ? $", by current, {battery * 100:0}% of the battery" : "")}{Height(at, ", ")}";
+            yield return (place, 7, $"{i + 1}", note, color, 2);
         }
     }
 

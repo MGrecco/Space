@@ -42,7 +42,8 @@ are their keys.
 | Control | What it does |
 | --- | --- |
 | Tab | Open or close the tactical map: click to target, right-click to steer, drag to turn it, right-drag to move it, scroll to zoom |
-| On the map: Plot course | Each click adds a trackpoint. Drag one to move it, Shift and drag to raise or lower it, right-click to remove it |
+| On the map: Plot course | Each click adds a trackpoint. Drag one to move it, Shift and drag to raise or lower it, right-click to remove it. Click one to change how the ship gets there: flying, or riding a current |
+| 8 | Ride a current: click a far-off place on the map, and the ship charges its drive and is carried there in seconds. The Derelict in the skirmish is a place to try it |
 | 7 | Follow the plotted course, or stop |
 | Click a contact, or Shift+Tab | Choose a target; the camera then keeps it in view |
 | Drag, scroll | Look around, zoom |

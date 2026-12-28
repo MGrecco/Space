@@ -55,8 +55,9 @@ public static class Collisions
     public static (ISpaceObject What, double Seconds)? Ahead(World w, Ship ship, double within = Warning)
     {
         (ISpaceObject, double)? first = null;
+        if (!ship.Here) return null;
         foreach (var other in w.ships)
-            if (other != ship && !other.Destroyed && Meets(ship, other, other.Velocity, 0) is { } time) Note(other, time);
+            if (other != ship && other.Here && Meets(ship, other, other.Velocity, 0) is { } time) Note(other, time);
         foreach (var body in w.bodies) if (Meets(ship, body, Vec3.Zero, 0) is { } time) Note(body, time);
         return first;
 
@@ -98,7 +99,7 @@ public static class Collisions
     {
         // A plotted course goes around moons by itself, and may pass low over one.
         foreach (var body in w.bodies) if (ship.Maneuver.Kind != ManeuverKind.Route && !StopsShortOf(w, ship, body)) heading = Around(body, Vec3.Zero, heading);
-        foreach (var other in w.ships) if (other != ship && !other.Destroyed) heading = Around(other, other.Velocity, heading);
+        foreach (var other in w.ships) if (other != ship && other.Here) heading = Around(other, other.Velocity, heading);
         return heading;
 
         Vec3 Around(ISpaceObject other, Vec3 velocity, Vec3 heading)
@@ -125,7 +126,7 @@ public static class Collisions
     {
         foreach (var ship in w.ships)
         {
-            if (ship.Destroyed) continue;
+            if (!ship.Here) continue;
             if (Ahead(w, ship) is not { } danger)
             {
                 if (w.Time > ship.WarnedUntil) ship.WarnedOf = null;
@@ -146,10 +147,10 @@ public static class Collisions
         for (var i = 0; i < w.ships.Count; i++)
         {
             var ship = w.ships[i];
-            if (ship.Destroyed) continue;
+            if (!ship.Here) continue;
             foreach (var body in w.bodies) Land(w, ship, body);
             for (var j = i + 1; j < w.ships.Count && !ship.Destroyed; j++)
-                if (!w.ships[j].Destroyed) Meet(w, ship, w.ships[j]);
+                if (w.ships[j].Here) Meet(w, ship, w.ships[j]);
         }
     }
 

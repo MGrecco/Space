@@ -27,7 +27,7 @@ public partial class Main : Node
     private Label state = null!, ending = null!;
     private Tile pause = null!, camera = null!, sound = null!, mapTile = null!;
     private readonly Sounds sounds = new();
-    private PanelContainer danger = null!;
+    private PanelContainer danger = null!, passage = null!;
     private readonly List<(string Time, string Who, string Text, Color Color)> said = [];
     private int eventsShown, pace;
     private double untilStep, untilRefresh;
@@ -116,6 +116,7 @@ public partial class Main : Node
         map.Steered += direction => deck.Course(direction, Math.Max(deck.SpeedOrdered, 0.25));
         map.Plotted += points => Send(new SetRoute(Us.Id, points, Us.RouteSpeed));
         map.Followed += FollowCourse;
+        map.Rode += place => Send(new RideCurrent(Us.Id, place));
         Place(map, 0, 0, 1, 1, 0, 0, 0, -Deck.Height - 14);
 
         callouts = Ui.Column(6);
@@ -137,6 +138,14 @@ public partial class Main : Node
         warning.HorizontalAlignment = HorizontalAlignment.Center;
         danger.AddChild(warning);
         Place(danger, 0.5f, 0, 0.5f, 0, -260, 112, 260, 160);
+
+        // How a charge or a crossing is going.
+        passage = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+        passage.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new Color("#a98be8"), ContentMarginTop = 7, ContentMarginBottom = 7 });
+        var going = Ui.Strong("", Ui.Abyss, 18);
+        going.HorizontalAlignment = HorizontalAlignment.Center;
+        passage.AddChild(going);
+        Place(passage, 0.5f, 0, 0.5f, 0, -260, 66, 260, 104);
 
         said.Clear();
         AddStations();
@@ -341,6 +350,9 @@ public partial class Main : Node
             danger.GetChild<Label>(0).Text = $"{(rammed ? "THEY ARE RAMMING US" : Us.Maneuver.Kind == ManeuverKind.Ram ? "BRACE FOR IMPACT" : "COLLISION AHEAD")}  ·  {Math.Ceiling(threat.Seconds):0} s";
             danger.Modulate = Colors.White with { A = w.Time / 5 % 2 == 0 ? 1 : 0.7f };
         }
+        passage.Visible = Us.Charge > 0 || Us.Crossing is not null;
+        passage.GetChild<Label>(0).Text = Us.Crossing is { } on ? $"RIDING THE CURRENT  ·  {Math.Ceiling(on.Seconds * (1 - on.Done)):0} s"
+            : $"CHARGING TO RIDE A CURRENT  ·  {Us.Charge * 100:0}%";
         sounds.Keep(Us, Paused, ahead is not null);
         deck.Refresh();
         drawers.Refresh();
@@ -439,8 +451,9 @@ public partial class Main : Node
             case Key.Enter or Key.KpEnter when Session.World.Mission?.Speaking is not null: Send(new Continue(Us.Id)); return true;
             case Key.Tab when shift: NextTarget(); return true;
             case Key.Tab: ToggleMap(); return true;
-            case Key.Escape when map.Visible: if (!map.StopPlotting()) ToggleMap(); return true;
+            case Key.Escape when map.Visible: if (!map.StopChoosing()) ToggleMap(); return true;
             case Key.Key7: FollowCourse(); return true;
+            case Key.Key8: if (!map.Visible) ToggleMap(); map.ToggleRiding(); return true;
             case Key.C: NextCamera(); return true;
             case Key.G: deck.ToggleShields(); return true;
             case Key.B: deck.ToggleFire(WeaponType.Beam); return true;

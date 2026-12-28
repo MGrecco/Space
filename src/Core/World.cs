@@ -14,7 +14,7 @@ public enum EventKind
     Wavering, Mutiny, Boarded, BoardersLost, Captured, DrillDone, Shaken,
     CollisionAhead, Collided, Ramming,
     Said, Reported, CrewOrdered, ObjectiveChanged, HoldRaised, HoldAnswered, MissionEnded, BodyFound, Replied,
-    TrackpointReached, CourseDone
+    TrackpointReached, CourseDone, Charging, Departed, Arrived, RideBroken
 }
 
 /// <summary>Something that happened, for callouts, logs and mission triggers.
@@ -92,14 +92,20 @@ public interface ISpaceObject
     double Radius { get; }
 }
 
-public sealed record Body(string Id, string Name, Vec3 Position, double Radius, string Findings, double? ScanWithin = null) : ISpaceObject
+public sealed record Body(string Id, string Name, Vec3 Position, double Radius, string Findings, double? ScanWithin = null, bool Charted = false) : ISpaceObject
 {
     [JsonIgnore] public Vec3 Velocity => Vec3.Zero;
 }
 
 /// <summary>What the helm is doing. Turn is only used by direct control.</summary>
 public sealed record Maneuver(
-    ManeuverKind Kind, Vec3 Heading = default, double Speed = 0, string? Target = null, double Distance = 0, Vec3 Turn = default);
+    ManeuverKind Kind, Vec3 Heading = default, double Speed = 0, string? Target = null, double Distance = 0, Vec3 Turn = default, Vec3 Place = default);
+
+/// <summary>A place on a plotted course. The ship flies there, or rides a current.</summary>
+public sealed record Trackpoint(Vec3 At, bool Ride = false)
+{
+    public static implicit operator Trackpoint(Vec3 at) => new(at);
+}
 
 /// <summary>A part of a ship: a subsystem or a weapon.</summary>
 public class Part
@@ -261,10 +267,25 @@ public sealed class Ship : ISpaceObject
     /// something else, so that the course can be taken up again.
     /// The list itself never changes, only which list it is: orders and saved games
     /// may hold on to it.</summary>
-    public IReadOnlyList<Vec3> Route { get; internal set; } = [];
+    public IReadOnlyList<Trackpoint> Route { get; internal set; } = [];
 
     /// <summary>How fast to fly it, as a share of full speed.</summary>
     public double RouteSpeed { get; internal set; } = 1;
+
+    // Riding a current
+    /// <summary>How far the drive is charged, 0 to 1.</summary>
+    public double Charge { get; internal set; }
+    internal Vec3? ChargingFor;
+    internal double EnginesWere;
+    internal int NextRide;
+
+    /// <summary>Set while a current is carrying the ship.</summary>
+    public Crossing? Crossing { get; internal set; }
+
+    /// <summary>True if the ship is whole and not between places: others can see it,
+    /// hit it and run into it.</summary>
+    [JsonIgnore] public bool Here => !Destroyed && Crossing is null;
+
     /// <summary>In a skirmish: true while drawing away for another pass.</summary>
     public bool Extending { get; internal set; }
     public int PassStarted { get; internal set; } = -1000;

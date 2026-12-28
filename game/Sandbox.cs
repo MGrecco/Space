@@ -69,6 +69,8 @@ public static class Sandbox
         var orr = new Vec3(-46000, -34000, -62000);
         yield return new AddBody("orr", "Orr", orr, 45000, "A small grey moon. No air, no water. Something metallic lies near its north pole.");
         yield return new AddBody("wreck", "Wreck", orr * (1 - 45300 / orr.Length) + new Vec3(0, 900, 0), 350, "It left the Aether violently. The failure pattern is unknown.");
+        // Somewhere to ride a current to.
+        yield return new AddBody("derelict", "Derelict", new Vec3(270000, 14000, 120000), 220, "A freighter, abandoned in good order: the boats are gone. Something in the hold still burns.", Charted: true);
         yield return new TakeCommand(Own);
     }
 

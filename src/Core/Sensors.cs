@@ -15,7 +15,7 @@ public static class Sensors
     {
         var effect = ship.Effect(PowerSystem.Sensors);
         var range = Math.Max(SightRange, ship.Spec.Sensors.Range * effect);
-        foreach (var other in w.ships) Check(other, !other.Destroyed);
+        foreach (var other in w.ships) Check(other, other.Here);
         foreach (var body in w.bodies) Check(body, true);
         if (ship.Scanning is not null) ContinueScan(w, ship, effect);
 
@@ -24,6 +24,7 @@ public static class Sensors
             if (other.Id == ship.Id) return;
             var contact = ship.contacts.Find(c => c.Id == other.Id);
             var inRange = there && Gap(ship, other) <= range;
+            if (contact is null && other is Body { Charted: true }) ship.contacts.Add(contact = new Contact(other.Id) { LastSeen = other.Position });
             if (inRange && contact is not null) contact.LastSeen = other.Position;
             if (inRange == (contact?.InRange ?? false)) return;
             if (contact is null) ship.contacts.Add(contact = new Contact(other.Id) { LastSeen = other.Position });

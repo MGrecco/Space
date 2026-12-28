@@ -24,6 +24,8 @@ public partial class SpaceView : Node3D
     private readonly Dictionary<string, ShipView> ships = [];
     private readonly Dictionary<int, (Node3D Shape, bool Torpedo)> shots = [];
     private MultiMeshInstance3D dust = null!;
+    private readonly ShaderMaterial stream = new();
+    private float carried, streamed;
     private Vector3[] dustPlaces = [];
     private int eventsShown;
     private float part, yaw = 0.35f, pitch = 0.28f, zoom = 1;
@@ -38,7 +40,7 @@ public partial class SpaceView : Node3D
     public CameraMode Mode { get; private set; } = CameraMode.Locked;
 
     /// <summary>True while the camera is holding a target in view.</summary>
-    public bool Tracking => Mode == CameraMode.Locked && Watched is not null;
+    public bool Tracking => Mode == CameraMode.Locked && Watched is not null && world.FindShip(Cast.Player)!.Crossing is null;
     private Vector3? Watched => PlaceOf(world.FindShip(Cast.Player)!.Target);
     public Camera3D Camera => camera;
 
@@ -77,6 +79,11 @@ public partial class SpaceView : Node3D
         var film = new CanvasLayer { Layer = -1 };
         var print = new ColorRect { Material = new ShaderMaterial { Shader = GD.Load<Shader>("res://space/film.gdshader") }, MouseFilter = Control.MouseFilterEnum.Ignore };
         print.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        // Under it, the threads of a current when we ride one.
+        stream.Shader = GD.Load<Shader>("res://space/current.gdshader");
+        var threads = new ColorRect { Material = stream, MouseFilter = Control.MouseFilterEnum.Ignore };
+        threads.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        film.AddChild(threads);
         film.AddChild(print);
         AddChild(film);
 
@@ -121,8 +128,25 @@ public partial class SpaceView : Node3D
         Adrift.Pace = pace;
         foreach (var ship in ships.Values) ship.Animate(dt * pace, (id, shooter) => ships.TryGetValue(id, out var target) ? target.Surface(shooter) : PlaceOf(id));
         DrawShots();
+        foreach (var ship in world.Ships) if (ship.Id != Cast.Player && !ship.Destroyed) ships[ship.Id].Visible = ship.Here;
         MoveCamera(dt);
         MoveDust();
+        Stream(dt * pace);
+    }
+
+    /// <summary>The current streaming past, from where our bow points.</summary>
+    private void Stream(float dt)
+    {
+        var us = world.FindShip(Cast.Player)!;
+        var wanted = us.Crossing is { } crossing ? (crossing.Done > 0.85 ? 0.35f : 1) : (float)us.Charge * 0.22f;
+        carried = Mathf.MoveToward(carried, us.Destroyed ? 0 : wanted, dt * (wanted > carried ? 2.5f : 1.8f));
+        streamed += dt * (0.25f + carried * 2.6f);
+        var size = GetViewport().GetVisibleRect().Size;
+        var bow = camera.Position + us.Bow.ToUnits().Normalized() * 1000;
+        if (!camera.IsPositionBehind(bow)) stream.SetShaderParameter("ahead", camera.UnprojectPosition(bow) / size);
+        stream.SetShaderParameter("shape", size.X / size.Y);
+        stream.SetShaderParameter("strength", Portrait is null ? carried : 0);
+        stream.SetShaderParameter("run", streamed);
     }
 
     private void Show(SimEvent e)
@@ -136,6 +160,10 @@ public partial class SpaceView : Node3D
             case EventKind.HullHit: ship.AttackedFrom(PlaceOf(e.Other) ?? Vector3.Zero); break;
             case EventKind.SectionLost: ship.BreakOff(e.Detail!, this); break;
             case EventKind.ShipDestroyed: ship.Finish(); break;
+            case EventKind.Departed or EventKind.Arrived:
+                // Departures are seen where the ship was, arrivals where it now is.
+                Effects.Flash(this, (e.Kind == EventKind.Departed ? world.FindShip(e.Ship)!.Crossing?.From.ToUnits() : null) ?? world.FindShip(e.Ship)!.Position.ToUnits(), 9, 1.3f, 0.9f, "#8fe8ff");
+                break;
             case EventKind.Collided:
                 ship.AttackedFrom(PlaceOf(e.Other) ?? Vector3.Zero);
                 ship.Crash(PlaceOf(e.Other) ?? Vector3.Zero, Mathf.Clamp((float)e.Amount / 700, 0.1f, 1.5f));

@@ -18,6 +18,12 @@ internal static class Pilot
             (ship.Order, ship.OrderDone) = (new Order(OrderKind.Attack, attacker.Id), false);
     }
 
+    /// <summary>Beyond this a captain rides a current to the target rather than fly.</summary>
+    private const double WorthRiding = 60000;
+
+    /// <summary>How far a fleeing ship rides: well out of anyone's sight.</summary>
+    private const double Flight = 400000;
+
     public static void Think(World w, Ship ship)
     {
         if (ship.Order is not { } order || w.Time % Pause != 0) return;
@@ -32,17 +38,21 @@ internal static class Pilot
             var lost = ship.contacts.Find(c => c.Id == order.Target);
             // A hunter goes to look where the enemy was last seen.
             if (order.Kind == OrderKind.Attack && lost is not null && w.Find(order.Target) is not null && ship.Position.DistanceTo(lost.LastSeen) > 3000)
+            {
+                if (RideNear(lost.LastSeen, 15000)) return;
                 Fly(new(ManeuverKind.Course, (lost.LastSeen - ship.Position).Direction(), 1));
+            }
             else Fly(new(ManeuverKind.FullStop));
             return;
         }
         switch (order.Kind)
         {
+            case OrderKind.Approach when RideNear(target.Position, Math.Max(order.Distance, 12000 + target.Radius)): break;
             case OrderKind.Approach: Fly(new(ManeuverKind.Intercept, Target: target.Id, Distance: order.Distance)); break;
             case OrderKind.Orbit: Fly(new(ManeuverKind.Orbit, Target: target.Id, Distance: order.Distance)); break;
             case OrderKind.Flee:
                 Raise();
-                Fly(new(ManeuverKind.Evade, Target: target.Id));
+                if (!RideAway(target)) Fly(new(ManeuverKind.Evade, Target: target.Id));
                 break;
             case OrderKind.Leave: Fly(new(ManeuverKind.Course, (ship.Position - target.Position).Direction(Vec3.Ahead), 0.7)); break;
             case OrderKind.Hail:
@@ -85,6 +95,7 @@ internal static class Pilot
                 return;
             }
             ship.Retreating = false;
+            if (RideNear(enemy.Position, 20000)) return;
             if (ship.Target != enemy.Id) Give(new SetTarget(ship.Id, enemy.Id));
             double guns = 0, tubes = 0;
             foreach (var weapon in ship.weapons)
@@ -129,7 +140,7 @@ internal static class Pilot
         void Retreat(Ship enemy)
         {
             Stop();
-            Fly(new(ManeuverKind.Evade, Target: enemy.Id));
+            if (!RideAway(enemy)) Fly(new(ManeuverKind.Evade, Target: enemy.Id));
             if (ship.Retreating) return;
             ship.Retreating = true;
             w.Report(EventKind.BrokeOff, ship.Id, enemy.Id);
@@ -139,6 +150,31 @@ internal static class Pilot
         {
             w.Report(EventKind.Escaped, ship.Id, order.Target);
             (ship.Retreating, ship.Order) = (false, new Order(OrderKind.Hold));
+        }
+
+        // True while the ship is on its way to a current, so that nothing else is ordered.
+        bool RideNear(Vec3 place, double shortOf)
+        {
+            var toward = place - ship.Position;
+            return toward.Length > WorthRiding && Ride(place - toward.Direction() * shortOf);
+        }
+
+        // Straight away from the enemy, or to one side if something is in the way.
+        bool RideAway(ISpaceObject from)
+        {
+            if (ship.Maneuver.Kind == ManeuverKind.Ride) return true;
+            var away = (ship.Position - from.Position).Direction(ship.Bow);
+            var side = Vec3.Up.Cross(away).Direction(Vec3.Starboard);
+            foreach (var way in new[] { away, away + side, away - side, away + Vec3.Up }) if (Ride(ship.Position + way.Direction(away) * Flight)) return true;
+            return false;
+        }
+
+        bool Ride(Vec3 place)
+        {
+            if (ship.Maneuver.Kind == ManeuverKind.Ride) return true;
+            if (w.Time < ship.NextRide || Currents.WhyNot(w, ship, place) is not null) return false;
+            Give(new RideCurrent(ship.Id, place));
+            return true;
         }
 
         void Give(ICommand command) => Reducer.Apply(w, command);

@@ -71,6 +71,7 @@ Copy this, save it as `watch-the-wreck.json`, and it can be played.
 | `objectives` | | What the player is trying to do |
 | `topics` | | Things the player can say, or order their crew to do |
 | `conversations` | | What captains and officers say to the player, and what the player can say back |
+| `currents` | | `false` if ships cannot [ride currents](#currents) here |
 | `counsel` | | What officers say when they are asked for advice |
 | `holds` | | Officers who object to an attack |
 | `triggers` | yes | When this is true, do that |
@@ -101,7 +102,9 @@ thing again has half the effect each time.
 `id`, `name`, `position`, `radius`, `near`, and `findings`: what a scan reveals. With
 `"later": true` it is not there until a trigger has it `spawn`: use it for something the
 player discovers. `scanWithin` is how close, in meters, a ship must be to scan it. A
-radius over 2,000 m is drawn as a moon, a smaller one as a wreck.
+radius over 2,000 m is drawn as a moon, a smaller one as a wreck. With `"charted": true`
+it is on everyone's map from the start, however far away it is: use it for a place the
+player should ride a current to.
 
 ### Ships
 
@@ -257,7 +260,17 @@ happen in order.
 | `"shields": { "ship": "oath", "raised": true }` | Raises or lowers shields |
 | `"tow": { "ship": "oath", "by": "player" }` | Lets a ship be towed: a tractor beam is then no attack |
 | `"talk": "customs"` | Starts a conversation, once any other is over |
+| `"currents": false` | Stills the currents, or with `true` lets them run again |
 | `"end": "good"` | Ends the mission, once whoever is speaking has finished |
+
+### Currents
+
+Ships cross 15 to 2,000 km in seconds by riding a current: they face the place, charge
+for about ten seconds from the battery, and are carried there. Other captains do it
+too: with `approach` or `attack` when the target is more than 60 km away, and with
+`flee` or when they break off a fight. So a ship that arrives far away with an
+`approach` order comes out of a current near its target. A mission in which distance
+or being unable to leave matters should set `"currents": false`.
 
 ### Orders
 

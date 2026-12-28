@@ -12,7 +12,7 @@ public class RouteTests
     private static readonly Vec3 Away = new(0, 60000, 90000);
 
     private static Session Follow(Session game, params Vec3[] points) =>
-        game.Do(new SetRoute("us", points), new SetManeuver("us", ManeuverKind.Route));
+        game.Do(new SetRoute("us", [.. points.Select(p => new Trackpoint(p))]), new SetManeuver("us", ManeuverKind.Route));
 
     private static int Count(Session game, EventKind kind) => game.World.Events.Count(e => e.Kind == kind && e.Ship == "us");
 
@@ -62,7 +62,7 @@ public class RouteTests
     {
         var game = Follow(Setup.TwoShips(Away), new Vec3(0, 0, -40000)).Run(20);
         Assert.InRange(game.Us().Velocity.Length, 850, 910);
-        game.Do(new SetRoute("us", [new(0, 0, -40000), new(5000, 0, -40000)], 0.3)).Run(15);
+        game.Do(new SetRoute("us", [new Vec3(0, 0, -40000), new Vec3(5000, 0, -40000)], 0.3)).Run(15);
         Assert.Equal(ManeuverKind.Route, game.Us().Maneuver.Kind);
         Assert.InRange(game.Us().Velocity.Length, 200, 290);
         game.Do(new SetRoute("us", game.Us().Route, 0.5)); // the ship's own course, given back
@@ -77,7 +77,7 @@ public class RouteTests
         var game = Setup.TwoShips(Away).Do(new AddBody("moon", "Moon", new(0, 0, -60000), 20000), new Tick());
         game.Do(new SetManeuver("us", ManeuverKind.Route));
         Assert.Contains(game.World.Events, e => e.Kind == EventKind.Refused && e.Detail == "no course has been plotted");
-        game.Do(new SetRoute("us", [new(0, 0, -45000)]));
+        game.Do(new SetRoute("us", [new Vec3(0, 0, -45000)]));
         Assert.Contains(game.World.Events, e => e.Kind == EventKind.Refused && e.Detail == "that trackpoint is too close to Moon");
         Assert.Empty(game.Us().Route);
     }

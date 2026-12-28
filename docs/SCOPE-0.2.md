@@ -150,6 +150,20 @@ Steering or another maneuver leaves the course to be taken up again. Later work 
 time to impact for the fragment, and traces for the raider. It is separate from the
 sector map, which is for choosing patrols between missions. Added by Miguel.
 
+### Riding a current
+
+The way to cross long distances, chosen on the map. Added by Miguel, with these rules:
+
+- The ship faces the place, charges for about ten seconds, and crosses in a few more.
+  The map shows the time, the battery it takes and how precisely the ship will arrive.
+- A leg of a plotted course can be flown or ridden.
+- It cannot begin or end close to a moon, or pass through one. It needs working engines
+  and enough battery, and a tractor beam prevents it.
+- It is a way out of a fight, but a hit on the engines during the charge stops it.
+- Other captains use it under the same rules, and can be stopped the same way.
+- A better crew charges faster and arrives nearer the mark.
+- A mission can switch it off. First Light and The Long Tow do.
+
 ## What must be built
 
 | Capability | Today | Needed for |

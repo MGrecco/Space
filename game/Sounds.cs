@@ -138,6 +138,9 @@ public partial class Sounds : Node
             case EventKind.Said or EventKind.HoldRaised or EventKind.Reported: Play("message", 0.8f, 1, 900); break;
             case EventKind.ScanStarted when ours: Play("scan"); break;
             case EventKind.ScanCompleted when ours: Play("done", 1, 1, 600); break;
+            case EventKind.Charging when ours: Play("engines-surge", 0.8f, 0.7f); break;
+            case EventKind.Departed: Play("shield-down", near * 0.9f, 0.55f); Play("engines-surge", near, 0.5f, 0); break;
+            case EventKind.Arrived: Play("shield-down", near * 0.7f, 0.8f); break;
             case EventKind.DrillDone when ours: Play("engines-surge"); break;
             case EventKind.Refused when ours: Play("refused", 1, 1, 400); break;
         }

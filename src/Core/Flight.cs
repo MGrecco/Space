@@ -17,6 +17,7 @@ internal static class Flight
     {
         if (ship.Maneuver.Kind != ManeuverKind.Skirmish) ship.Extending = false;
         if (ship.Spec.Engines is not { } engines) return;
+        if (Currents.Carry(w, ship)) return;
         var effect = ship.Effect(PowerSystem.Engines);
         var topSpeed = engines.MaxSpeed * effect;
         var (heading, speed) = Plan(w, ship, engines, topSpeed);
@@ -41,6 +42,7 @@ internal static class Flight
             case ManeuverKind.FullStop: return (ship.Bow, 0);
             case ManeuverKind.Course: return (m.Heading, m.Speed * topSpeed);
             case ManeuverKind.Helm: return (ship.Bow, m.Speed * topSpeed);
+            case ManeuverKind.Ride: return ((m.Place - ship.Position).Direction(ship.Bow), topSpeed * WhileCharging);
             case ManeuverKind.Route: return Along(w, ship, engines, topSpeed);
         }
 
@@ -142,6 +144,9 @@ internal static class Flight
         }
     }
 
+    /// <summary>The share of full speed a ship keeps up while it charges.</summary>
+    private const double WhileCharging = 0.5;
+
     /// <summary>How far trackpoints must be from the surface of a moon or wreck.</summary>
     internal static double Clearance(Ship ship) => 500 + ship.Radius;
 
@@ -149,7 +154,7 @@ internal static class Flight
     private static (Vec3 Heading, double Speed) Along(World w, Ship ship, EngineSpec engines, double topSpeed)
     {
         var near = 200 + ship.Radius;
-        while (ship.Route.Count > 0 && ship.Position.DistanceTo(ship.Route[0]) < near)
+        while (ship.Route.Count > 0 && ship.Position.DistanceTo(ship.Route[0].At) < near)
         {
             ship.Route = [.. ship.Route.Skip(1)];
             w.Report(ship.Route.Count > 0 ? EventKind.TrackpointReached : EventKind.CourseDone, ship.Id, amount: ship.Route.Count);
@@ -159,9 +164,10 @@ internal static class Flight
             ship.Maneuver = new(ManeuverKind.FullStop);
             return (ship.Bow, 0);
         }
-        var toward = ship.Route[0] - ship.Position;
+        if (ship.Route[0].Ride) return ((ship.Route[0].At - ship.Position).Direction(ship.Bow), topSpeed * WhileCharging);
+        var toward = ship.Route[0].At - ship.Position;
         var away = toward.Length;
-        var heading = Past(w, ship, ship.Route[0]);
+        var heading = Past(w, ship, ship.Route[0].At);
         var speed = topSpeed * ship.RouteSpeed;
         // Too fast, a ship circles a point it cannot turn tightly enough to reach.
         var ahead = ship.Bow.Dot(heading);

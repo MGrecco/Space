@@ -139,7 +139,7 @@ public static class MissionFile
             for (var i = 0; i < (actions?.Count ?? 0); i++)
             {
                 var (a, here) = (actions![i], $"{at}[{i}]");
-                var what = new object?[] { a.Say, a.Report, a.Objectives, a.Set, a.Add, a.Spawn, a.Order, a.Stance, a.Shields, a.Tow, a.Talk, a.End }.Count(x => x is not null);
+                var what = new object?[] { a.Say, a.Report, a.Objectives, a.Set, a.Add, a.Spawn, a.Order, a.Stance, a.Shields, a.Tow, a.Talk, a.End, a.Currents }.Count(x => x is not null);
                 Require(what == 1, here, what == 0 ? "says nothing to do" : "has more than one thing to do; give each its own { }");
                 Require(a.After >= 0, $"{here}.after", "cannot be negative");
                 foreach (var id in a.Objectives?.Keys ?? []) Known(objectives.Select(o => o.Id), id, $"{here}.objectives", "objective");
