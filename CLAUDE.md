@@ -1,14 +1,15 @@
 # Project brief for Claude
 
 This repository is a **modern starship command engine in the spirit of Bridge
-Commander**, with **First Light** as its first mission set. Players command a ship
-in real time in 3D. Creators bring their own ships, including models converted
+Commander**. Players command a ship in real time in 3D, on patrols they choose from a
+sector map: self-contained problems with several ways through, joined by a career. Creators bring their own ships, including models converted
 from Bridge Commander, and write their own missions as files the engine runs. The
 project lead is Miguel Grecco. He decides on design, playtests every milestone,
 and reviews every pull request.
 
-Read `docs/SCOPE-0.1.md` before any work. It is the contract for the current
+Read `docs/SCOPE-0.2.md` before any work. It is the contract for the current
 version. Anything not in it is out of scope until Miguel says otherwise.
+`docs/SCOPE-0.1.md` describes the version being closed and holds the pinned tools.
 
 ## What the game is
 
@@ -21,6 +22,9 @@ version. Anything not in it is out of scope until Miguel says otherwise.
 - **Creators first:** ships come from content packages and missions from mission
   files. Nothing mission-specific is hard-coded; if a mission needs a capability,
   add it to the engine or the mission format so every creator gets it.
+- **Solutions come from the simulation:** officers propose plans, the player carries
+  them out in real time, and anything that works by the rules works, whether or not
+  the mission's author thought of it.
 - First Light's setting (the Concord of Worlds) and pillars still shape the
   default content: restraint is the power fantasy; force works but closes doors;
   consequences persist. The engine itself supports any kind of mission, combat
