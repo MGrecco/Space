@@ -364,7 +364,7 @@ public partial class Deck : Control
                     + (thing is not Ship them ? "" : them.Faction == Us.Faction ? "\nOurs" : them.Surrendered ? "\nSurrendered" : Scanned(them.Id) ? $"\nHull {them.Hull / them.Spec.Hull * 100:0}%\nCrew {them.Crew:0}{OurPeople(them)}" : "\nNot scanned");
             picture.Show(Scanned(Us.Target) ? thing as Ship : null);
         });
-        var next = new Tile("NEXT", SensorColor, nextTarget, "Tab", 34);
+        var next = new Tile("NEXT", SensorColor, nextTarget, "⇧⇥", 34) { TooltipText = "Shift+Tab" };
         var scan = new Tile("SCAN", SensorColor, () => send(new Scan(Us.Id, Us.Target ?? "")), "T", 34);
         var hail = new Tile("HAIL", SensorColor, () => drawers.Toggle("HAIL"), "Y", 34);
         updates.Add(() =>

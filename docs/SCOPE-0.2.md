@@ -140,6 +140,14 @@ heavier center. Miguel chose this direction from three concepts, as "the closest
 An escort between scout and survey vessel can follow once these three are proven.
 All designs are original or free to use. Players can fly their own converted ships.
 
+## The tactical map
+
+Tab opens a map of what the sensors know, seen from above: contacts, courses, heights,
+and the reach of weapons and scans. The game goes on behind it. Click to target,
+right-click to steer. Later work adds to it as it needs: an object's predicted path and
+time to impact for the fragment, and traces for the raider. It is separate from the
+sector map, which is for choosing patrols between missions. Added by Miguel.
+
 ## What must be built
 
 | Capability | Today | Needed for |

@@ -84,6 +84,11 @@ public partial class Tour : Node
             "press:NEXT", "press:INTERCEPT", "run:12", "see:chase", "portrait:player 0.45,0.35,0.95", "see:stern", "portrait:player 0.9,0.2,0.4", "see:side", "portrait:player 0,0.05,1.1", "see:astern",
         ],
         ["ships"] = ["portrait:player -0.62,0.42,-0.75", "see:player-bow", "portrait:player 0.6,0.4,0.8", "see:player-stern", "portrait:other -0.62,0.42,-0.75", "see:other-bow", "portrait:other 0.6,0.4,0.8", "see:other-stern"],
+        ["map"] =
+        [
+            "key:Tab", "check:map open", "see:map", "map:orr", "check:moon chosen", "map:other", "check:has target", "see:chosen", "map-steer:90", "run:14", "check:eastward", "check:level", "see:under-way",
+            "map-steer:other", "run:10", "check:toward them", "key:Tab", "check:map closed", "key:Shift+Tab", "check:other target", "press:MAP", "check:map open", "key:Escape", "check:map closed", "see:closed",
+        ],
         ["speed"] = ["press:NEXT", "press:NEXT", "press:ORBIT", "run:20", "watch:8", "see:moon"],
         ["torpedo"] =
         [
@@ -114,6 +119,7 @@ public partial class Tour : Node
     private readonly string? shots;
     private int pictures, timeBefore;
     private double inView;
+    private string? targetBefore;
 
     private Tour(Main main, string name, string? shots) => (this.main, this.name, this.shots) = (main, name, shots);
 
@@ -169,7 +175,18 @@ public partial class Tour : Node
                         main.Space.Portrait = (sitter, new Vector3(way[0], way[1], way[2]));
                         break;
                     case "target": main.Send(new SetTarget(Us.Id, what)); break;
-                    case "key": SendKey(Enum.Parse<Key>(what), true); SendKey(Enum.Parse<Key>(what), false); break;
+                    case "key":
+                        var shift = what.StartsWith("Shift+");
+                        var pressed = Enum.Parse<Key>(shift ? what[6..] : what);
+                        targetBefore = Us.Target;
+                        SendKey(pressed, true, shift);
+                        SendKey(pressed, false, shift);
+                        break;
+                    case "map" or "map-steer":
+                        // Clicks a contact on the map, or empty space at a bearing.
+                        var spot = float.TryParse(what, out var way2) ? main.Map.PlaceOf(Us.Position) + Vector2.Up.Rotated(Mathf.DegToRad(way2)) * 150 : main.Map.PlaceOf(World.Find(what)!.Position);
+                        Click(main.Map.GetGlobalTransformWithCanvas() * spot, verb == "map" ? MouseButton.Left : MouseButton.Right);
+                        break;
                     case "hold": SendKey(Enum.Parse<Key>(what), true); await Seconds(1); SendKey(Enum.Parse<Key>(what), false); break;
                     case "run": Run(double.Parse(what), () => false); break;
                     case "until": if (!Run(1200, () => Reached(what))) throw new InvalidOperationException($"it never happened. {State()}"); break;
@@ -198,6 +215,13 @@ public partial class Tour : Node
         "paused" => World.Time == timeBefore,
         "at speed" => Us.Velocity.Length > 850,
         "turned" => Compass.Bearing(Us.Bow) is > 50 and < 70,
+        "map open" => main.Map.Visible,
+        "map closed" => !main.Map.Visible,
+        "moon chosen" => Us.Target == "orr",
+        "other target" => Us.Target != targetBefore,
+        "eastward" => Compass.Bearing(Us.Bow) is > 80 and < 100,
+        "level" => Math.Abs(Us.Bow.Y) < 0.05,
+        "toward them" => Us.Bow.Dot((Them.Position - Us.Position).Direction(Vec3.Ahead)) > 0.95,
         "climbing" => Us.Bow.Y > 0.3,
         "has target" => Us.Target is not null,
         "intercepting" => Us.Maneuver.Kind == ManeuverKind.Intercept,
@@ -298,13 +322,13 @@ public partial class Tour : Node
         if (!pressed) throw new InvalidOperationException("the click did nothing; something may be covering the button");
     }
 
-    private void Click(Vector2 at)
+    private void Click(Vector2 at, MouseButton button = MouseButton.Left)
     {
         GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at }, true);
         foreach (var down in new[] { true, false })
             GetViewport().PushInput(new InputEventMouseButton
             {
-                Position = at, GlobalPosition = at, ButtonIndex = MouseButton.Left, Pressed = down, ButtonMask = down ? MouseButtonMask.Left : 0
+                Position = at, GlobalPosition = at, ButtonIndex = button, Pressed = down, ButtonMask = !down ? 0 : button == MouseButton.Left ? MouseButtonMask.Left : MouseButtonMask.Right
             }, true);
     }
 
@@ -320,8 +344,8 @@ public partial class Tour : Node
         Click(compass.GetGlobalTransformWithCanvas() * (compass.Size / 2 + Vector2.Up.Rotated(Mathf.DegToRad(bearing)) * 45));
     }
 
-    private void SendKey(Key key, bool down) =>
-        GetViewport().PushInput(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down }, true);
+    private void SendKey(Key key, bool down, bool shift = false) =>
+        GetViewport().PushInput(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down, ShiftPressed = shift }, true);
 
     private async Task See(string what)
     {

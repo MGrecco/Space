@@ -41,7 +41,8 @@ are their keys.
 
 | Control | What it does |
 | --- | --- |
-| Click a contact, or Tab | Choose a target; the camera then keeps it in view |
+| Tab | Open or close the tactical map: click to target, right-click to steer, scroll to zoom |
+| Click a contact, or Shift+Tab | Choose a target; the camera then keeps it in view |
 | Drag, scroll | Look around, zoom |
 | C | Change the camera |
 | Right-click | Turn toward that point |

@@ -22,9 +22,10 @@ public partial class Main : Node
     private Drawers drawers = null!;
     private VBoxContainer alerts = null!;
     private Markers markers = null!;
+    private TacticalMap map = null!;
     private VBoxContainer callouts = null!;
     private Label state = null!, ending = null!;
-    private Tile pause = null!, camera = null!, sound = null!;
+    private Tile pause = null!, camera = null!, sound = null!, mapTile = null!;
     private readonly Sounds sounds = new();
     private PanelContainer danger = null!;
     private readonly List<(string Time, string Who, string Text, Color Color)> said = [];
@@ -35,6 +36,7 @@ public partial class Main : Node
     public Session Session { get; private set; } = new();
     public bool Paused { get; private set; }
     public SpaceView Space => space;
+    public TacticalMap Map => map;
 
     /// <summary>For pictures: the view without the deck.</summary>
     public bool DeckHidden { set => root.Visible = !value; }
@@ -108,6 +110,12 @@ public partial class Main : Node
         root.AddChild(markers);
         markers.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
 
+        // Under the warnings and the conversation, which matter just as much with it open.
+        map = new TacticalMap(Session.World);
+        map.Chosen += id => Send(new SetTarget(Us.Id, id));
+        map.Steered += direction => deck.Course(direction, Math.Max(deck.SpeedOrdered, 0.25));
+        Place(map, 0, 0, 1, 1, 0, 0, 0, -Deck.Height - 14);
+
         callouts = Ui.Column(6);
         callouts.MouseFilter = Control.MouseFilterEnum.Ignore;
         Place(callouts, 0, 0, 0, 0, 10, 10, 390, 400);
@@ -130,7 +138,7 @@ public partial class Main : Node
 
         said.Clear();
         AddStations();
-        Place(TimeBar(), 1, 0, 1, 0, -780, 10, -10, 52);
+        Place(TimeBar(), 1, 0, 1, 0, -870, 10, -10, 52);
         Step(); // so that sensors have looked around once
         if (chosen is null && Sandbox.Problem is { } problem) Alert(problem);
     }
@@ -265,6 +273,8 @@ public partial class Main : Node
         row.AddChild(pause);
         row.AddChild(new Tile("SLOWER", color, () => ChangePace(-1), "-", 34));
         row.AddChild(new Tile("FASTER", color, () => ChangePace(1), "=", 34));
+        mapTile = new Tile("MAP", color, ToggleMap, "Tab", 34);
+        row.AddChild(mapTile);
         camera = new Tile("", color, NextCamera, "C", 34) { AccessibilityName = "CAMERA" };
         row.AddChild(camera);
         sound = new Tile("SOUND", color, () => { Sounds.NextLevel(); Refresh(); }, "/", 34);
@@ -319,6 +329,7 @@ public partial class Main : Node
         state.Text = $"{(int)w.Seconds / 60:00}:{(int)w.Seconds % 60:00}  {(Paused ? "paused" : $"×{Paces[pace]}")}";
         pause.Show(Paused, true, Paused ? "RESUME" : "PAUSE");
         camera.Show(space.Tracking, true, space.Tracking ? "LOCKED ON" : space.Mode == CameraMode.Tactical ? "TACTICAL" : "CHASE");
+        mapTile.Show(map.Visible);
         sound.Show(Sounds.Level == "SOUND", true, Sounds.Level);
         var ahead = Us.Destroyed ? null : Collisions.Ahead(w, Us);
         danger.Visible = ahead is not null;
@@ -401,7 +412,7 @@ public partial class Main : Node
     public override void _Input(InputEvent e)
     {
         if (screen is not null || e is not InputEventKey { Echo: false } key) return;
-        if (key.Pressed && Shortcut(key.PhysicalKeycode))
+        if (key.Pressed && Shortcut(key.PhysicalKeycode, key.ShiftPressed))
         {
             GetViewport().SetInputAsHandled(); // or it would also press the focused button
             return;
@@ -409,7 +420,7 @@ public partial class Main : Node
         FlyByHand(key);
     }
 
-    private bool Shortcut(Key key)
+    private bool Shortcut(Key key, bool shift)
     {
         // While the captain has something to say, the number keys say it.
         if (key is >= Key.Key1 and <= Key.Key9 && speech is not null && hold is null && Session.World.Mission is { SomeoneSpeaks: false, Replies: { Count: > 0 } replies })
@@ -424,7 +435,9 @@ public partial class Main : Node
             case Key.Equal: ChangePace(1); return true;
             case Key.Minus: ChangePace(-1); return true;
             case Key.Enter or Key.KpEnter when Session.World.Mission?.Speaking is not null: Send(new Continue(Us.Id)); return true;
-            case Key.Tab: NextTarget(); return true;
+            case Key.Tab when shift: NextTarget(); return true;
+            case Key.Tab: ToggleMap(); return true;
+            case Key.Escape when map.Visible: ToggleMap(); return true;
             case Key.C: NextCamera(); return true;
             case Key.G: deck.ToggleShields(); return true;
             case Key.B: deck.ToggleFire(WeaponType.Beam); return true;
@@ -487,6 +500,13 @@ public partial class Main : Node
     private void NextCamera()
     {
         space.SetMode((CameraMode)(((int)space.Mode + 1) % 3));
+        untilRefresh = 0;
+    }
+
+    private void ToggleMap()
+    {
+        map.Toggle();
+        markers.Visible = !map.Visible;
         untilRefresh = 0;
     }
 
