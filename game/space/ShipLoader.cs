@@ -31,7 +31,12 @@ public static class ShipLoader
             folders.Add(Path.GetFullPath(project.PathJoin($"content/{kind}")));
             if (kind == "packages") folders.Add(Path.GetFullPath(project.PathJoin("local-test-models")));
         }
-        else folders.Add(OS.GetExecutablePath().GetBaseDir().PathJoin($"content/{kind}"));
+        else
+        {
+            // Beside the program; in a Mac app, among its resources.
+            var program = OS.GetExecutablePath().GetBaseDir();
+            folders.Add(Path.GetFullPath(program.PathJoin(OS.HasFeature("macos") ? $"../Resources/content/{kind}" : $"content/{kind}")));
+        }
         return folders;
     }
 

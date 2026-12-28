@@ -4,7 +4,8 @@ A modern starship command engine in the spirit of Bridge Commander. You command 
 ship in real time in 3D; creators bring their own ships and missions. First Light,
 set in the original Concord of Worlds universe, is its first mission set.
 
-**Status:** version 0.1 in development. See `docs/SCOPE-0.1.md`.
+**Status:** version 0.1 is being closed (`docs/SCOPE-0.1.md`); next is 0.2, patrols
+chosen from a sector map (`docs/SCOPE-0.2.md`).
 
 - Engine: Godot 4 (.NET / C#)
 - Platforms: macOS (Apple Silicon) and Windows
@@ -22,7 +23,13 @@ dotnet build FirstLight.sln
 dotnet test --project tests/Core.Tests/Core.Tests.csproj
 ```
 
-To run the game, open `game/project.godot` in Godot and press Play. You command
+Playable builds for Mac and Windows are attached to every run of the checks on
+GitHub, under Actions. They are not signed with a paid developer certificate, so the
+system warns the first time. On a Mac, try to open the app once, then allow it in
+System Settings, Privacy & Security. On Windows, choose More info, then Run anyway.
+`scripts/export.sh` makes the same builds on a Mac.
+
+To run the game from the source, open `game/project.godot` in Godot and press Play. You command
 the *Meridian*. Choose a mission, or the practice range, on the opening screen.
 `docs/MISSION-FORMAT.md` explains how to write a mission of your own.
 
@@ -63,4 +70,4 @@ godot --path game -- --tour=battle --shots=/a/folder/for/screenshots
 | `content/packages` | The ships; see `docs/SHIP-FORMAT.md` |
 | `game` | The Godot project: what the player sees |
 | `tools/bc-convert` | Converts Bridge Commander ships for your own use; see `docs/BC-CONVERTER.md` |
-| `scripts` | Checks used by CI (the automatic checks on GitHub) |
+| `scripts` | Checks and builds used by CI (the automatic checks on GitHub) |
