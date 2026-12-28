@@ -74,6 +74,15 @@ public static class Sandbox
         yield return new TakeCommand(Own);
     }
 
+    /// <summary>Something to move: a fragment that will just strike Orr in under six
+    /// minutes, and a smaller rock that travels beside it.</summary>
+    public static IEnumerable<ICommand> Rocks()
+    {
+        var way = new Vec3(0, 0, -200);
+        yield return new AddRock("fragment", "Fragment", new(-13700, -7100, 23000), way, 400, Flaw: new(0.9, 0.4, 0.2), Findings: "Rock and frozen metal, still hot at the heart. One side is cracked deep.");
+        yield return new AddRock("stray", "Stray", new(-9000, -4000, 17000), way, 120, Findings: "Solid rock. Light enough to throw.");
+    }
+
     /// <summary>For checking boarding: --their-crew= sets how many they are.</summary>
     private static ShipSpec TheirShip() =>
         int.TryParse(Chosen("--their-crew=", ""), out var few) ? packages[Other].Ship with { Crew = new(few, 0) } : packages[Other].Ship;

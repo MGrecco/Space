@@ -106,6 +106,21 @@ radius over 2,000 m is drawn as a moon, a smaller one as a wreck. With `"charted
 it is on everyone's map from the start, however far away it is: use it for a place the
 player should ride a current to.
 
+A body stays where it is, unless it is given any of these. Then it is a rock adrift, which
+ships can tow, shoulder aside with their shields, strike with another rock and break up:
+
+| Setting | Usual value | Meaning |
+| --- | --- | --- |
+| `velocity` | at rest | Its speed in each direction, in meters a second, such as `[0, 0, -200]` |
+| `mass` | that of solid rock | In tonnes. A rock of radius 400 m has 800 million; a *Meridian* 2.4 million |
+| `strength` | from its size | The damage it takes to break it into three pieces. A rock of radius 400 m has 12,000 |
+| `flaw` | none | The side on which it is cracked, as a direction, such as `[0, 1, 0]` for the top. Damage from there counts three times |
+
+The pieces of `rock` are called `rock-1`, `rock-2` and `rock-3`, the largest first, and go
+on much as it did. One smaller than 120 m turns to dust. Triggers can wait for what
+happens to a rock with `event`: `struck` (it hit the body in `other`), `broken`, or
+`deflected` (thrown off by the shield of the ship in `other`).
+
 ### Ships
 
 | Setting | Meaning |

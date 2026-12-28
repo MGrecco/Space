@@ -290,11 +290,17 @@ public partial class TacticalMap : Control
         {
             var chosen = us.Target == thing.Id;
             var ship = thing as Ship;
-            var color = chosen ? Ui.Alarm : ship is null ? Ui.Dim : ship.Faction == us.Faction ? Ui.Current : Ui.Twilight;
+            var color = chosen ? Ui.Alarm : thing is Rock ? Markers.RockColor : ship is null ? Ui.Dim : ship.Faction == us.Faction ? Ui.Current : Ui.Twilight;
             if (!seen || ship is { Destroyed: true }) color = color with { A = 0.5f };
             var place = PlaceOf(at);
             var size = 10f;
-            if (ship is null) size = Ball(at, thing.Radius, color);
+            if (thing is Rock rock)
+            {
+                size = Ball(at, thing.Radius, color);
+                Stem(at, color);
+                if (seen) Drift(rock, chosen ? color : Markers.RockColor);
+            }
+            else if (ship is null) size = Ball(at, thing.Radius, color);
             else
             {
                 Stem(at, color);
@@ -304,8 +310,8 @@ public partial class TacticalMap : Control
             if (chosen) DrawArc(place, size + 6, 0, Mathf.Tau, 48, color, 1.6f, true);
 
             var gap = Markers.Kilometers(us.Position.DistanceTo(at) - thing.Radius);
-            var note = !seen ? $"{(thing is Body { Charted: true } ? "on the chart" : "last seen here")}, {gap}" : gap + Height(at, ", ");
-            labels.Add((place, size, Callouts.Name(world, thing.Id), note, color, chosen ? 0 : ship is null ? 3 : 1));
+            var note = !seen ? $"{(thing is Body { Charted: true } ? "on the chart" : "last seen here")}, {gap}" : gap + (thing is Rock moving && Markers.Fate(world, moving) is { } fate ? $", {fate}" : Height(at, ", "));
+            labels.Add((place, size, Callouts.Name(world, thing.Id), note, color, chosen ? 0 : ship is null && thing is not Rock ? 3 : 1));
             if (ship is not null) written.Add(new(place - Vector2.One * 14, Vector2.One * 28));
         }
         labels.AddRange(Plot(us));
@@ -320,6 +326,17 @@ public partial class TacticalMap : Control
         Scales(us);
         Write(new(18, Size.Y - 34), Riding ? "Click a place to ride a current there" : Plotting ? "Click: add a trackpoint   Click one: fly there or ride a current   Drag one: move it" : "Click: target   Right-click: steer   Shift-click: add a trackpoint", Riding ? RideColor.Lightened(0.3f) : Plotting ? CourseColor : Ui.Dim, 13);
         Write(new(18, Size.Y - 14), Riding ? "Scroll: zoom out for places further away   Esc: never mind" : Plotting ? "Shift and drag one: raise or lower it   Right-click one: remove it   Esc: done" : "Drag: turn   Right-drag: move   Scroll: zoom   Tab: close", Riding ? RideColor.Lightened(0.3f) : Plotting ? CourseColor : Ui.Dim, 13);
+    }
+
+    /// <summary>Where a rock will go if no one stops it, and a cross where it strikes.</summary>
+    private void Drift(Rock rock, Color color)
+    {
+        var fate = Rocks.FateOf(world, rock);
+        var end = PlaceOf(rock.Position + rock.Velocity * (fate?.Seconds ?? 300));
+        if (end.DistanceTo(PlaceOf(rock.Position)) < 4) return;
+        DrawDashedLine(PlaceOf(rock.Position), end, color with { A = 0.8f }, 1.5f, 6);
+        if (fate is not { Strikes: true }) return;
+        foreach (var arm in new[] { new Vector2(6, 6), new Vector2(6, -6) }) DrawLine(end - arm, end + arm, Ui.Alarm, 2, true);
     }
 
     private string Height(Vec3 at, string before = "")

@@ -58,6 +58,11 @@ public static class Callouts
             EventKind.Shaken when ours => Say("Vance", "The crew is shaken, Captain. We need something to go right.", Ui.Alarm),
             EventKind.Shaken => Say("Ilsk", $"The crew of {ship} is losing heart."),
             EventKind.Ramming when ours && w.FindShip(e.Other) is { } target => Say("Vance", $"Ramming course, Captain. {Deck.Odds(w.FindShip(e.Ship)!, target)}"),
+            EventKind.Ramming when ours => Say("Vance", w.FindShip(e.Ship)!.ShieldsRaised ? "Putting our shoulder to it, Captain. The forward shield will take the blow." : "Easing up to it, Captain. With the shields down all we can do is lean on it."),
+            EventKind.Deflected when e.Other == Cast.Player => Say("Calder", $"It's turning! We've changed its course by {e.Amount:0.0} meters a second."),
+            EventKind.Broken when e.Other == Cast.Player => Say("Calder", $"{e.Detail} is breaking up!"),
+            EventKind.Broken => Say("Calder", $"{e.Detail} has broken up."),
+            EventKind.Struck => Say("Calder", $"{e.Detail} has struck {Name(w, e.Other)}.", Ui.Alarm),
             EventKind.Ramming => Say("Vance", $"{ship} is turning straight for us. They mean to ram!", Ui.Alarm),
             EventKind.TrackpointReached when ours => Say("Vance", $"Trackpoint reached. {e.Amount:0} to go."),
             EventKind.Charging when ours => Say("Oduya", $"Charging the drive. About {Math.Ceiling(e.Amount):0} seconds, once we're facing it."),
@@ -120,7 +125,7 @@ public static class Callouts
         _ => "Hold your fire! We surrender."
     };
 
-    public static string Name(World w, string? id) => w.FindShip(id)?.Spec.Name ?? w.BodyById(id)?.Name ?? id ?? "";
+    public static string Name(World w, string? id) => w.FindShip(id)?.Spec.Name ?? w.BodyById(id)?.Name ?? w.Rocks.FirstOrDefault(r => r.Id == id)?.Name ?? id ?? "";
 
     public static string PartName(World w, string? ship, string? part) =>
         w.FindShip(ship)?.Parts.FirstOrDefault(p => p.Id == part)?.Name ?? part ?? "";

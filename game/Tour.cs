@@ -107,6 +107,12 @@ public partial class Tour : Node
             "until:departed", "real:1", "see:crossing", "until:arrived", "real:0.1", "see:arrived", "run:30", "check:at the derelict", "see:derelict",
             "key:Tab", "press:PLOT COURSE", "map-at:6,-6", "map-zoom:-14", "map-at:60,-30", "see:mixed", "map-toggle:2", "check:a leg to ride", "see:mixed",
         ],
+        ["rocks"] =
+        [
+            "press:PRACTICE", "press:HOLD STILL", "press:SEND A FRAGMENT", "press:PRACTICE", "run:1", "target:fragment", "check:on course", "key:Tab", "real:0.3", "see:map", "key:Tab", "press:INTERCEPT", "until:beside it", "press:SCAN", "until:rock scanned", "real:0.5", "see:scanned",
+            "press:TRACTOR", "real:1", "run:20", "real:0.3", "see:towing", "key:C", "real:0.6", "see:beam", "key:C", "key:C", "press:TRACTOR", "press:SHIELDS", "run:2", "press:RAM", "until:deflected", "real:0.15", "see:deflected", "check:pushed aside",
+            "press:INTERCEPT", "press:BEAMS", "press:TORPEDOES", "until:broken", "real:0.25", "see:breaking", "real:3", "see:pieces",
+        ],
         ["speed"] = ["press:NEXT", "press:NEXT", "press:ORBIT", "run:20", "watch:8", "see:moon"],
         ["torpedo"] =
         [
@@ -277,6 +283,8 @@ public partial class Tour : Node
         "riding" => Us.Maneuver.Kind == ManeuverKind.Ride,
         "at the derelict" => Us.Sees("derelict") && Us.Position.DistanceTo(World.Find("derelict")!.Position) < 15000,
         "a leg to ride" => Us.Route.Count == 2 && !Us.Route[0].Ride && Us.Route[1].Ride,
+        "on course" => World.Rocks.First(r => r.Id == "fragment") is var threat && Rocks.FateOf(World, threat) is { Strikes: true, Meets.Id: "orr" },
+        "pushed aside" => World.Rocks.First(r => r.Id == "fragment").Velocity.DistanceTo(new(0, 0, -200)) > 5,
         "map open" => main.Map.Visible,
         "map closed" => !main.Map.Visible,
         "moon chosen" => Us.Target == "orr",
@@ -308,6 +316,10 @@ public partial class Tour : Node
         "replies" => World.Mission!.Replies.Count > 0,
         "quiet" => !World.Mission!.Talking,
         _ when what.StartsWith("near ") => World.Find(what[5..]) is { } thing && Sensors.Gap(Us, thing) < Sensors.ScanReach(Us, thing),
+        "beside it" => World.Find("fragment") is { } it && Us.Position.DistanceTo(it.Position) < 5000,
+        "rock scanned" => Us.Contacts.Any(c => c.Id == "fragment" && c.Scanned),
+        "deflected" => World.Events.Any(e => e.Kind == EventKind.Deflected),
+        "broken" => World.Events.Any(e => e.Kind == EventKind.Broken && e.Ship == "fragment"),
         "charging" => Us.Charge > 0.6,
         "departed" => Us.Crossing is not null,
         "arrived" => World.Events.Any(e => e.Kind == EventKind.Arrived && e.Ship == Us.Id),

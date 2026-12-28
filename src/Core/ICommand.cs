@@ -15,6 +15,7 @@ namespace FirstLight.Core;
 [JsonDerivedType(typeof(AddFaction), "addFaction")]
 [JsonDerivedType(typeof(AddShip), "addShip")]
 [JsonDerivedType(typeof(AddBody), "addBody")]
+[JsonDerivedType(typeof(AddRock), "addRock")]
 [JsonDerivedType(typeof(AddTopic), "addTopic")]
 [JsonDerivedType(typeof(RemoveTopic), "removeTopic")]
 [JsonDerivedType(typeof(StartMission), "startMission")]
@@ -59,6 +60,10 @@ public sealed record AddShip(
 /// <summary>Adds a moon, planet, wreck or other object. Findings is what a scan reveals.
 /// Everyone knows where a charted one is, though not what is there now.</summary>
 public sealed record AddBody(string Id, string Name, Vec3 Position, double Radius, string Findings = "", bool Charted = false) : ICommand;
+
+/// <summary>Adds something adrift. Without a mass (in tonnes) or a strength it has
+/// those of solid rock. Flaw is the side on which it is cracked.</summary>
+public sealed record AddRock(string Id, string Name, Vec3 Position, Vec3 Velocity, double Radius, double Mass = 0, double Strength = 0, Vec3? Flaw = null, string Findings = "") : ICommand;
 
 /// <summary>Gives the player something particular to say to a ship.</summary>
 public sealed record AddTopic(Topic Topic) : ICommand;

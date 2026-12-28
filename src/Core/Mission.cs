@@ -28,7 +28,12 @@ public sealed record ShipPlace(
     string Id, string Package, string Faction, Vec3 Position, Vec3? Heading = null, string? Near = null, string? Name = null,
     Captain? Captain = null, Order? Order = null, bool Later = false, double Hull = 1, IReadOnlyList<string>? Out = null);
 
-public sealed record BodyPlace(string Id, string Name, Vec3 Position, double Radius, string Findings = "", string? Near = null, bool Later = false, double? ScanWithin = null, bool Charted = false);
+public sealed record BodyPlace(string Id, string Name, Vec3 Position, double Radius, string Findings = "", string? Near = null, bool Later = false, double? ScanWithin = null, bool Charted = false,
+    Vec3? Velocity = null, double? Mass = null, double? Strength = null, Vec3? Flaw = null)
+{
+    /// <summary>True if it moves and can be moved, rather than staying where it is.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool Adrift => Velocity is not null || Mass is not null || Strength is not null || Flaw is not null;
+}
 
 public enum ObjectiveState { Hidden, Open, Done, Failed }
 public sealed record Objective(string Id, string Text, bool Hidden = false);

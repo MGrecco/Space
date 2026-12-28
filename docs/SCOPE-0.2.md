@@ -168,9 +168,9 @@ The way to cross long distances, chosen on the map. Added by Miguel, with these 
 
 | Capability | Today | Needed for |
 | --- | --- | --- |
-| Moving objects with mass that can be pushed, towed, struck and broken | Missing: bodies are fixed in place | 1, 4 |
-| Tractor beams on objects, not only ships | Ships only | 1 |
-| Shields that deflect objects | Missing | 1 |
+| Moving objects with mass that can be pushed, towed, struck and broken | Built | 1, 4 |
+| Tractor beams on objects, not only ships | Built | 1 |
+| Shields that deflect objects | Built | 1 |
 | Officer plans with estimates taken from the simulation | Officers give written advice only | All |
 | Moving people between ships and colonies | Strike teams only | 1, 2 |
 | Lending shields, power, torpedoes and repair teams to another ship | Missing | 2 |

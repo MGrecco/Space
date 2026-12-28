@@ -16,7 +16,7 @@ public static class Collisions
     private const double Ruinous = 400;
 
     /// <summary>Touching this gently does no harm.</summary>
-    private const double Gentle = 15;
+    internal const double Gentle = 15;
 
     /// <summary>What is left of the speed at which two hulls met.</summary>
     private const double Bounce = 0.2;
@@ -42,6 +42,14 @@ public static class Collisions
         return (energy * hardB / a, energy * hardA / b);
     }
 
+    /// <summary>What running into a rock costs a ship, as a share of its whole hull.</summary>
+    internal static double CostOfRock(Ship ship, Rock rock, double speed)
+    {
+        var force = Math.Max(0, speed - Gentle) / Ruinous;
+        double hard = Math.Sqrt(Density(ship)), rocky = Math.Sqrt(Rocks.Density), met = rock.Mass / (ship.Spec.Mass + rock.Mass);
+        return 2 * met * force * force * rocky / (hard + rocky);
+    }
+
     /// <summary>The speed a ship can expect to ram another at.</summary>
     public static double RammingSpeed(Ship ship, Ship target)
     {
@@ -59,6 +67,7 @@ public static class Collisions
         foreach (var other in w.ships)
             if (other != ship && other.Here && Meets(ship, other, other.Velocity, 0) is { } time) Note(other, time);
         foreach (var body in w.bodies) if (Meets(ship, body, Vec3.Zero, 0) is { } time) Note(body, time);
+        foreach (var rock in w.rocks) if (Meets(ship, rock, rock.Velocity, 0) is { } time) Note(rock, time);
         return first;
 
         void Note(ISpaceObject what, double time) { if (time <= within && !(first?.Item2 <= time)) first = (what, time); }
@@ -79,7 +88,7 @@ public static class Collisions
     }
 
     /// <summary>How far apart two middles are when the hulls touch.</summary>
-    private static double Reach(Ship ship, ISpaceObject other, Vec3 way) =>
+    internal static double Reach(Ship ship, ISpaceObject other, Vec3 way) =>
         ship.ReachToward(-way) + (other is Ship hull ? hull.ReachToward(way) : other.Radius);
 
     /// <summary>Turns a heading away from anything that would be hit. People at the
@@ -100,6 +109,8 @@ public static class Collisions
         // A plotted course goes around moons by itself, and may pass low over one.
         foreach (var body in w.bodies) if (ship.Maneuver.Kind != ManeuverKind.Route && !StopsShortOf(w, ship, body)) heading = Around(body, Vec3.Zero, heading);
         foreach (var other in w.ships) if (other != ship && other.Here) heading = Around(other, other.Velocity, heading);
+        // One that we have in tow comes along behind.
+        foreach (var rock in w.rocks) if (!rock.Held) heading = Around(rock, rock.Velocity, heading);
         return heading;
 
         Vec3 Around(ISpaceObject other, Vec3 velocity, Vec3 heading)
@@ -109,12 +120,12 @@ public static class Collisions
             if (closing.Dot(closing) < 1 || apart.Dot(closing) >= 0) return heading;
             // Pass on the side we are already on. Two ships that meet head on
             // each choose their own right.
-            var side = other is Ship ? apart + closing * (-apart.Dot(closing) / closing.Dot(closing)) : apart;
+            var side = other is not Body ? apart + closing * (-apart.Dot(closing) / closing.Dot(closing)) : apart;
             var away = side.Length > 1 ? side.Direction() : closing.Cross(Vec3.Up).Direction(Vec3.Starboard);
             // Turn no earlier than it takes to get out of the way.
             var wide = Reach(ship, other, away) + ship.Radius * 0.4;
-            var toGo = wide - (other is Ship ? side.Length : 0);
-            var time = other is Ship ? -apart.Dot(closing) / closing.Dot(closing) : (apart.Length - wide) / Math.Max(1, -closing.Dot(away));
+            var toGo = wide - (other is not Body ? side.Length : 0);
+            var time = other is not Body ? -apart.Dot(closing) / closing.Dot(closing) : (apart.Length - wide) / Math.Max(1, -closing.Dot(away));
             if (toGo <= 0 || time > TurnsFor + Math.Sqrt(2 * toGo / ship.Spec.Engines!.Acceleration) * 1.2) return heading;
             var into = Math.Min(0, heading.Dot(away));
             return (heading - away * into + away * 1.5).Direction(away);
@@ -149,6 +160,7 @@ public static class Collisions
             var ship = w.ships[i];
             if (!ship.Here) continue;
             foreach (var body in w.bodies) Land(w, ship, body);
+            foreach (var rock in w.rocks.ToList()) if (!ship.Destroyed) Rocks.Meet(w, ship, rock);
             for (var j = i + 1; j < w.ships.Count && !ship.Destroyed; j++)
                 if (w.ships[j].Here) Meet(w, ship, w.ships[j]);
         }

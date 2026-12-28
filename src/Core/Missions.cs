@@ -51,8 +51,9 @@ public static class Missions
 
     private static void Bring(World w, BodyPlace b)
     {
-        if (w.bodies.Exists(x => x.Id == b.Id)) return;
-        w.bodies.Add(new Body(b.Id, b.Name, Place(w, b.Near, b.Position), b.Radius, b.Findings, b.ScanWithin, b.Charted));
+        if (w.Find(b.Id) is not null) return;
+        if (b.Adrift) w.rocks.Add(new(b.Id, b.Name, Place(w, b.Near, b.Position), b.Velocity ?? Vec3.Zero, b.Radius, b.Mass ?? 0, b.Strength ?? 0, b.Flaw, b.Findings, b.ScanWithin));
+        else w.bodies.Add(new Body(b.Id, b.Name, Place(w, b.Near, b.Position), b.Radius, b.Findings, b.ScanWithin, b.Charted));
         w.Report(EventKind.BodyFound, b.Id);
     }
 
@@ -315,7 +316,7 @@ public static class Missions
         if (c.Distance is { } d)
         {
             if (w.Find(Id(w, d.From)) is not { } one || w.Find(Id(w, d.To)) is not { } two) return false;
-            var gap = Math.Max(0, one.Position.DistanceTo(two.Position) - (one is Body ? one.Radius : 0) - (two is Body ? two.Radius : 0));
+            var gap = Math.Max(0, one.Position.DistanceTo(two.Position) - (one is Ship ? 0 : one.Radius) - (two is Ship ? 0 : two.Radius));
             if (d.Under is { } under && gap >= under || d.Over is { } over && gap <= over) return false;
         }
         var us = w.FindShip(w.Player);

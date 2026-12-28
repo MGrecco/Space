@@ -103,7 +103,7 @@ public partial class SpaceView : Node3D
     }
 
     public Vector3? PlaceOf(string? id) =>
-        id is null ? null : ships.TryGetValue(id, out var ship) ? ship.Position : world.BodyById(id)?.Position.ToUnits();
+        id is null ? null : ships.TryGetValue(id, out var ship) ? ship.Position : rocks.TryGetValue(id, out var rock) ? rock.Position : world.BodyById(id)?.Position.ToUnits();
 
     public void SetMode(CameraMode mode)
     {
@@ -118,6 +118,11 @@ public partial class SpaceView : Node3D
         // What happened comes first, so that damage knows where it came from.
         for (; eventsShown < world.Events.Count; eventsShown++) Show(world.Events[eventsShown]);
         foreach (var ship in ships.Values) ship.Capture();
+        foreach (var rock in world.Rocks)
+        {
+            if (!rocks.TryGetValue(rock.Id, out var shown)) AddChild(rocks[rock.Id] = shown = new RockView(rock));
+            shown.Capture();
+        }
     }
 
     /// <summary>Draws the moment a part of the way from the last step to the next.</summary>
@@ -125,8 +130,9 @@ public partial class SpaceView : Node3D
     {
         part = partOfStep;
         foreach (var ship in ships.Values) ship.Place(part);
+        foreach (var rock in rocks.Values) rock.Place(part);
         Adrift.Pace = pace;
-        foreach (var ship in ships.Values) ship.Animate(dt * pace, (id, shooter) => ships.TryGetValue(id, out var target) ? target.Surface(shooter) : PlaceOf(id));
+        foreach (var ship in ships.Values) ship.Animate(dt * pace, (id, shooter) => ships.TryGetValue(id, out var target) ? (target.Surface(shooter), 1) : rocks.TryGetValue(id, out var rock) ? (rock.Surface(shooter), Math.Max(1, rock.Radius * 0.8f)) : PlaceOf(id) is { } place ? (place, 1) : null);
         DrawShots();
         foreach (var ship in world.Ships) if (ship.Id != Cast.Player && !ship.Destroyed) ships[ship.Id].Visible = ship.Here;
         MoveCamera(dt);
@@ -153,6 +159,7 @@ public partial class SpaceView : Node3D
     {
         if (e.Kind == EventKind.BodyFound && !placed.Contains(e.Ship)) AddBody(world.BodyById(e.Ship)!);
         if (e.Kind == EventKind.ShipArrived && !ships.ContainsKey(e.Ship)) Add(world.FindShip(e.Ship)!);
+        if (e.Kind is EventKind.Broken or EventKind.Struck && rocks.Remove(e.Ship, out var gone)) gone.Finish(this);
         if (!ships.TryGetValue(e.Ship, out var ship)) return;
         switch (e.Kind)
         {
@@ -176,6 +183,7 @@ public partial class SpaceView : Node3D
     /// <summary>What ships fire in when a weapon has no color of its own: that of
     /// the people who built them, even after they are taken.</summary>
     private readonly Dictionary<string, string> colors = [];
+    private readonly Dictionary<string, RockView> rocks = [];
     private float shake;
 
     private void DrawShots()
@@ -186,6 +194,8 @@ public partial class SpaceView : Node3D
             var (shot, torpedo) = shots[gone];
             foreach (var ship in ships.Values)
                 if (ship.Position.DistanceTo(shot.Position) < ship.Reach) ship.Strike(shot.Position, torpedo ? 1.5f : 0.7f, torpedo ? 2.2f : 0.9f);
+            foreach (var rock in rocks.Values)
+                if (rock.Position.DistanceTo(shot.Position) < rock.Radius + 1.5f) { Effects.Fireball(this, rock.Surface(shot.Position), torpedo ? 1.6f : 0.5f, 1.2f); Effects.Flash(this, rock.Surface(shot.Position), torpedo ? 1.6f : 0.5f, 0.5f); }
             shot.QueueFree();
             shots.Remove(gone);
         }

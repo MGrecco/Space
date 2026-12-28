@@ -131,6 +131,8 @@ public partial class Sounds : Node
             case EventKind.HullHit: Play("hull", near * 0.3f, 0.8f, 2200); break;
             case EventKind.ShieldDown: Play("shield-down", ours ? 1 : near * 0.5f, 1, 500); break;
             case EventKind.PartDestroyed or EventKind.SectionLost: Play("break", ours ? 1 : near * 0.6f, 1, 700); break;
+            case EventKind.Broken or EventKind.Struck: Play("explosion", 0.7f, 0.7f); break;
+            case EventKind.Deflected when e.Other == us.Id: Play("crash", 1, 0.7f, 800); break;
             case EventKind.ShipDestroyed: Play("explosion", Mathf.Max(near, 0.6f)); break;
             case EventKind.Collided: Play("crash", near, 1, 800); break;
             case EventKind.Boarded: Play("strike-team", 1); break;

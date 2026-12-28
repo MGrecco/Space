@@ -17,14 +17,14 @@ public static class Combat
     {
         var effect = ship.Effect(PowerSystem.Weapons);
         var pace = effect * Crews.Skill(ship); // a good crew reloads faster
-        var target = ship.Sees(ship.Target) ? w.FindShip(ship.Target) : null;
-        if (target is null or { Destroyed: true }) (target, ship.Target, ship.TargetPart) = (null, KeepBody(w, ship), null);
+        var target = ship.Sees(ship.Target) ? Victim(w, ship.Target) : null;
+        if (target is null) (target, ship.Target, ship.TargetPart) = (null, KeepBody(w, ship), null);
         foreach (var weapon in ship.weapons)
         {
             var wasFiring = weapon.FiringAt is not null;
             weapon.FiringAt = null;
             if (!weapon.Works) continue;
-            var fire = target is { Destroyed: false } && ship.firing.Contains(weapon.Spec.Type) && CanHit(w, ship, weapon, target);
+            var fire = target is not null && ship.firing.Contains(weapon.Spec.Type) && CanHit(w, ship, weapon, target);
             switch (weapon.Spec.Type)
             {
                 case WeaponType.Beam: RunBeam(w, ship, weapon, fire ? target : null, wasFiring, effect, pace); break;
@@ -47,13 +47,16 @@ public static class Combat
     // A target can also be a moon or wreck, which weapons ignore.
     private static string? KeepBody(World w, Ship ship) => w.bodies.Exists(b => b.Id == ship.Target) ? ship.Target : null;
 
+    /// <summary>What weapons can be used on: a whole ship, or a rock.</summary>
+    private static ISpaceObject? Victim(World w, string? id) => w.Find(id) is var found and not Body ? found : null;
+
     /// <summary>Emitters take turns, this many steps apart, so that a ship with
     /// several keeps up a steady fire.</summary>
     private const int BetweenBeams = 7;
 
     /// <summary>A beam waits for a full charge, then fires until it is spent or
     /// the target leaves its arc.</summary>
-    private static void RunBeam(World w, Ship ship, Weapon weapon, Ship? target, bool wasFiring, double effect, double pace)
+    private static void RunBeam(World w, Ship ship, Weapon weapon, ISpaceObject? target, bool wasFiring, double effect, double pace)
     {
         var spec = weapon.Spec;
         if (target is null || !(wasFiring ? weapon.Charge > 0 : weapon.Charge >= 1 && w.Time - ship.LastBeam >= BetweenBeams))
@@ -70,35 +73,48 @@ public static class Combat
         weapon.Charge = Math.Max(0, weapon.Charge - World.Step / spec.Duration);
         var muzzle = Muzzle(ship, weapon, target);
         var force = Crews.Doing(w, ship, Drill.Overload) ? Overloaded : 1;
-        Hit(w, target, ship.Id, muzzle, force * spec.Damage * Fade(spec, muzzle.DistanceTo(target.Position)) * Math.Min(effect, 1) * World.Step, ship.TargetPart, spec.Blast, ship.Beams);
+        Land(w, target, ship.Id, muzzle, force * spec.Damage * Fade(spec, muzzle.DistanceTo(target.Position) - Bulk(target)) * Math.Min(effect, 1) * World.Step, ship.TargetPart, spec.Blast, ship.Beams);
     }
 
     /// <summary>How close a tractor beam draws a ship, beyond the two hulls.</summary>
     private const double TowDistance = 900;
 
-    /// <summary>Draws a ship in and carries it along. The pull works on both: a
-    /// light ship that grips a heavy one is dragged after it.</summary>
-    private static void Hold(World w, Ship ship, Weapon tractor, Ship target, bool wasHolding)
+    /// <summary>Draws a ship or a rock in and carries it along. The pull works on both:
+    /// a light ship that grips a heavy one is dragged after it, unless its engines
+    /// hold it back. What the beam can move is then what the engines can.</summary>
+    private static void Hold(World w, Ship ship, Weapon tractor, ISpaceObject target, bool wasHolding)
     {
         if (!wasHolding)
         {
             w.Report(EventKind.WeaponFired, ship.Id, target.Id, tractor.Id);
             // Seizing a ship is an attack. Towing a friend, a ship that has given
             // up, or one that a mission says will take a tow is not.
-            if (target.Faction != ship.Faction && !target.Surrendered && target.TowedBy != ship.Id)
+            if (target is Ship seized && seized.Faction != ship.Faction && !seized.Surrendered && seized.TowedBy != ship.Id)
             {
-                Comms.React(w, target, ship, Gesture.Attack);
-                Pilot.Provoke(target, ship);
+                Comms.React(w, seized, ship, Gesture.Attack);
+                Pilot.Provoke(seized, ship);
             }
         }
         tractor.FiringAt = target.Id;
-        target.Held = true;
         var line = ship.Position - target.Position;
         var gap = line.Length - (ship.Radius + target.Radius + TowDistance);
         var wanted = line.Direction() * Math.Clamp(gap * 0.12, -80, 220);
-        var push = (wanted - (target.Velocity - ship.Velocity)).AtMost(tractor.Spec.Pull / target.Spec.Mass * World.Step);
-        target.Velocity += push;
-        ship.Velocity -= push * (target.Spec.Mass / ship.Spec.Mass);
+        var change = wanted - (target.Velocity - ship.Velocity);
+        if (target is Rock rock)
+        {
+            // Each gives way by its weight.
+            var push = (change * (ship.Spec.Mass / (ship.Spec.Mass + rock.Mass))).AtMost(tractor.Spec.Pull / rock.Mass * World.Step);
+            rock.Held = true;
+            rock.Velocity += push;
+            ship.Velocity -= push * (rock.Mass / ship.Spec.Mass);
+        }
+        else if (target is Ship other)
+        {
+            var push = change.AtMost(tractor.Spec.Pull / other.Spec.Mass * World.Step);
+            other.Held = true;
+            other.Velocity += push;
+            ship.Velocity -= push * (other.Spec.Mass / ship.Spec.Mass);
+        }
     }
 
     internal static bool ShieldBetween(Ship ship, Vec3 from)
@@ -132,7 +148,7 @@ public static class Combat
 
     internal static bool LaunchSalvo(World w, Ship ship)
     {
-        if (w.FindShip(ship.Target) is not { Destroyed: false } target || !ship.Sees(target.Id)) return false;
+        if (Victim(w, ship.Target) is not { } target || !ship.Sees(target.Id)) return false;
         var any = false;
         foreach (var weapon in ship.weapons)
         {
@@ -143,13 +159,13 @@ public static class Combat
         return any;
     }
 
-    private static void LaunchFrom(World w, Ship ship, Weapon tube, Ship target)
+    private static void LaunchFrom(World w, Ship ship, Weapon tube, ISpaceObject target)
     {
         tube.Ready--;
         Shoot(w, ship, tube, target);
     }
 
-    private static void Shoot(World w, Ship ship, Weapon weapon, Ship target)
+    private static void Shoot(World w, Ship ship, Weapon weapon, ISpaceObject target)
     {
         var spec = weapon.Spec;
         var muzzle = Muzzle(ship, weapon, target);
@@ -167,27 +183,27 @@ public static class Combat
         Fired(w, ship, weapon, target);
     }
 
-    private static void Fired(World w, Ship ship, Weapon weapon, Ship target)
+    private static void Fired(World w, Ship ship, Weapon weapon, ISpaceObject target)
     {
         w.Report(EventKind.WeaponFired, ship.Id, target.Id, weapon.Id);
         // Only the first shot is news to the other captain.
-        if (!(target.stances.TryGetValue(ship.Id, out var stance) && stance.seen.ContainsKey(Gesture.Attack)))
+        if (target is Ship them && !(them.stances.TryGetValue(ship.Id, out var stance) && stance.seen.ContainsKey(Gesture.Attack)))
         {
-            Comms.React(w, target, ship, Gesture.Attack);
-            Pilot.Provoke(target, ship);
+            Comms.React(w, them, ship, Gesture.Attack);
+            Pilot.Provoke(them, ship);
         }
     }
 
     /// <summary>In range, inside the firing arc, and with no moon in the way.</summary>
-    internal static bool CanHit(World w, Ship ship, Weapon weapon, Ship target) => Aim(w, ship, weapon, target) == WeaponState.Ready;
+    internal static bool CanHit(World w, Ship ship, Weapon weapon, ISpaceObject target) => Aim(w, ship, weapon, target) == WeaponState.Ready;
 
     /// <summary>Why a weapon can or cannot reach a target from here.</summary>
-    private static WeaponState Aim(World w, Ship ship, Weapon weapon, Ship target)
+    private static WeaponState Aim(World w, Ship ship, Weapon weapon, ISpaceObject target)
     {
         var spec = weapon.Spec;
         var muzzle = Muzzle(ship, weapon, target);
         var line = target.Position - muzzle;
-        if (line.Length > spec.Range) return WeaponState.OutOfRange;
+        if (line.Length - Bulk(target) > spec.Range) return WeaponState.OutOfRange;
 
         var d = ship.Attitude.ToLocal(line);
         var forward = spec.Forward.Direction();
@@ -198,10 +214,14 @@ public static class Combat
         var upward = Exact.Degrees(Exact.Atan2(above, Math.Sqrt(ahead * ahead + across * across)));
         if (sideways < -spec.Arc.Left || sideways > spec.Arc.Right || upward < -spec.Arc.Down || upward > spec.Arc.Up) return WeaponState.OutOfArc;
 
-        if (spec.Type == WeaponType.Tractor && target.TowedBy != ship.Id && ShieldBetween(target, ship.Position)) return WeaponState.Shielded;
+        if (spec.Type == WeaponType.Tractor && target is Ship held && held.TowedBy != ship.Id && ShieldBetween(held, ship.Position)) return WeaponState.Shielded;
         foreach (var body in w.bodies) if (Passes(muzzle, target.Position, body.Position, body.Radius)) return WeaponState.Blocked;
+        foreach (var rock in w.rocks) if (rock != target && Passes(muzzle, target.Position, rock.Position, rock.Radius)) return WeaponState.Blocked;
         return WeaponState.Ready;
     }
+
+    /// <summary>Weapons reach the surface of a rock, which can be far from its middle.</summary>
+    private static double Bulk(ISpaceObject target) => target is Rock ? target.Radius : 0;
 
     /// <summary>What a weapon is doing now, or what is stopping it.</summary>
     internal static WeaponState StateOf(World w, Ship ship, Weapon weapon)
@@ -214,7 +234,7 @@ public static class Combat
         if (ship.power[PowerSystem.Weapons] * ship.Supply <= 0) return WeaponState.NoPower;
         var torpedo = weapon.Spec.Type == WeaponType.Torpedo;
         if (torpedo && weapon.Ready + weapon.Aboard == 0) return WeaponState.Empty;
-        if (w.FindShip(ship.Target) is not { Destroyed: false } target || !ship.Sees(target.Id)) return WeaponState.NoTarget;
+        if (Victim(w, ship.Target) is not { } target || !ship.Sees(target.Id)) return WeaponState.NoTarget;
         var aim = Aim(w, ship, weapon, target);
         if (aim != WeaponState.Ready) return aim;
         if (weapon.Spec.Type == WeaponType.Tractor) return WeaponState.Ready;
@@ -223,7 +243,7 @@ public static class Combat
 
     /// <summary>The point a weapon fires from: its place on the hull, or the point
     /// of its strip that is nearest the target.</summary>
-    private static Vec3 Muzzle(Ship ship, Weapon weapon, Ship target)
+    private static Vec3 Muzzle(Ship ship, Weapon weapon, ISpaceObject target)
     {
         weapon.FiresFrom = weapon.Place;
         if (weapon.Strip.Count > 1)
@@ -255,7 +275,7 @@ public static class Combat
         {
             var p = w.projectiles[i];
             p.SteersFor -= World.Step;
-            if (p.TurnRate > 0 && p.SteersFor > 0 && w.FindShip(p.Target) is { Here: true } target)
+            if (p.TurnRate > 0 && p.SteersFor > 0 && Victim(w, p.Target) is { } target && target is not Ship { Here: false })
             {
                 var course = p.Velocity.Direction();
                 var wanted = (target.Position - p.Position).Direction(course);
@@ -269,6 +289,11 @@ public static class Combat
             {
                 if (stopped || !ship.Here || ship.Id == p.From || !Passes(p.Position, next, ship.Position, ship.Radius)) continue;
                 Hit(w, ship, p.From, p.Position, p.Damage, ship.Id == p.Target ? p.TargetPart : null, p.Blast);
+                stopped = true;
+            }
+            if (!stopped && w.rocks.Find(r => Passes(p.Position, next, r.Position, r.Radius)) is { } struck)
+            {
+                Rocks.Hit(w, struck, p.From, p.Position, p.Damage);
                 stopped = true;
             }
             p.Position = next;
@@ -287,6 +312,12 @@ public static class Combat
     }
 
     // ---- Damage ----
+
+    private static void Land(World w, ISpaceObject target, string by, Vec3 from, double damage, string? aimedAt, double blast, BeamSetting setting)
+    {
+        if (target is Ship ship) Hit(w, ship, by, from, damage, aimedAt, blast, setting);
+        else if (target is Rock rock) Rocks.Hit(w, rock, by, from, setting == BeamSetting.Full ? damage : damage * DisablingOnHull);
+    }
 
     /// <summary>The shield facing the shot takes the damage first. What gets
     /// through hurts the hull and one part: the one aimed at, or the nearest.
@@ -325,11 +356,11 @@ public static class Combat
 
     /// <summary>The damage of a collision. A shield between the hulls takes at most
     /// half of it, and collapses.</summary>
-    internal static void Crash(World w, Ship ship, string by, Vec3 toward, double damage)
+    internal static void Crash(World w, Ship ship, string by, Vec3 toward, double damage, bool throughShields = false)
     {
         var direction = ship.Attitude.ToLocal(toward).Direction(Vec3.Ahead);
         var side = (int)FacingOf(direction);
-        if (ship.ShieldsRaised && ship.Effect(PowerSystem.Shields) > 0 && !ship.shieldsDown[side] && ship.shields[side] > 0)
+        if (!throughShields && ship.ShieldsRaised && ship.Effect(PowerSystem.Shields) > 0 && !ship.shieldsDown[side] && ship.shields[side] > 0)
         {
             damage -= Math.Min(damage / 2, ship.shields[side]);
             (ship.shields[side], ship.shieldsDown[side]) = (0, true);

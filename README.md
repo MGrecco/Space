@@ -55,9 +55,10 @@ are their keys.
 | G, B, M, X, T | Shields, beams, torpedoes, one salvo, scan |
 | Z, 4, 5 | Tractor beam, send a strike team, set beams to full power, to disable or against the crew |
 | 1, 2, 3 | Hard turn, reinforce the shield facing the target, overload the beams |
-| 6 | Ram the target; press again to turn away |
+| 6 | Ram the target; press again to turn away. On a rock: shoulder it aside with the shield at the bow, or lean on it gently with shields down |
 | / | Sound: full, low, off |
 | Y, U, J, P | Hail, repairs, findings, log |
+| 0 | Practice orders. "Send a fragment" puts a great rock on its way to the moon: tow it, shoulder it aside, break it up from its weak side, or throw the smaller one at it |
 | Space, = and - | Pause, speed time up, slow it down |
 
 The game can also play itself to check that everything works. The routes are in

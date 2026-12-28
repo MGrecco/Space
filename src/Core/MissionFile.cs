@@ -63,6 +63,10 @@ public static class MissionFile
         {
             var (b, at) = (bodies[i], $"bodies[{i}] \"{bodies[i].Id}\"");
             Require(b.Radius > 0, $"{at}.radius", "must be more than 0");
+            Require(b.Mass is null or > 0, $"{at}.mass", "must be more than 0 tonnes");
+            Require(b.Strength is null or > 0, $"{at}.strength", "must be more than 0");
+            Require(b.Flaw is null or { Length: > 0 }, $"{at}.flaw", "must point somewhere, such as [0, 1, 0]");
+            Require(!b.Adrift || !b.Charted, $"{at}.charted", "only something that stays in place can be charted");
             Require(b.ScanWithin is null or > 0, $"{at}.scanWithin", "must be more than 0 meters");
             Require(b.Near is null || bodies.Take(i).Any(o => o.Id == b.Near), $"{at}.near", $"there is no body \"{b.Near}\" listed before this one");
         }
@@ -181,7 +185,7 @@ public static class MissionFile
             if (c.Hailed is { } h) Ship(h.To, $"{at}.hailed.to");
             if (c.Answered is { } a) Ship(a.From, $"{at}.answered.from");
             if (c.Attacked is { } k) { Ship(k.Ship, $"{at}.attacked.ship"); if (k.By is not null) Ship(k.By, $"{at}.attacked.by"); }
-            if (c.Event?.Ship is { } es) Ship(es, $"{at}.event.ship");
+            if (c.Event?.Ship is { } es) Object(es, $"{at}.event.ship");
             if (c.Ship is { } s) Ship(s.Id, $"{at}.ship.id");
             if (c.Part is { } p) HasPart(p.Ship, p.Id, $"{at}.part");
             if (c.Power is { } q) Ship(q.Ship, $"{at}.power.ship");
@@ -196,7 +200,13 @@ public static class MissionFile
         }
 
         void Ship(string id, string at) { if (id != PlayerShip) Known(shipIds, id, at, "ship"); }
-        void Object(string id, string at) { if (id != PlayerShip) Known(places, id, at, "ship or body"); }
+        void Object(string id, string at)
+        {
+            // The pieces of a rock are not there yet, but can be waited for.
+            var whole = id;
+            while (whole.Length > 2 && whole[^2] == '-' && whole[^1] is >= '1' and <= '3' && !places.Contains(whole)) whole = whole[..^2];
+            if (id != PlayerShip && !(whole != id && bodies.Any(b => b.Id == whole && b.Adrift))) Known(places, id, at, "ship or body");
+        }
         void Variable(string name, string at) => Known(m.Variables?.Keys ?? [], name, at, "variable");
         void HasPart(string ship, string part, string at)
         {

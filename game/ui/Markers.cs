@@ -11,6 +11,7 @@ namespace FirstLight.Game;
 /// arrows at the edge for what is out of view.</summary>
 public partial class Markers(SpaceView space, World world) : Control
 {
+    public static readonly Color RockColor = new("#d9a066");
     private const float Reach = 34; // how near a click must be
 
     public override void _Process(double delta) => QueueRedraw();
@@ -39,6 +40,8 @@ public partial class Markers(SpaceView space, World world) : Control
             var chosen = us.Target == thing.Id;
             var color = thing is Ship ? Ui.Twilight : Ui.Dim;
             if (chosen) color = Ui.Alarm;
+            var rock = thing as Rock;
+            if (rock is not null && !chosen) color = RockColor;
             var label = $"{Callouts.Name(world, thing.Id)}  {Kilometers(us.Position.DistanceTo(thing.Position) - thing.Radius)}";
             var frame = GetRect().Grow(-46);
             frame.End = frame.End with { Y = frame.End.Y - Deck.Height };
@@ -48,10 +51,33 @@ public partial class Markers(SpaceView space, World world) : Control
                 var half = Mathf.Clamp((float)thing.Radius / SpaceView.MetersPerUnit / distance * Size.Y, 12, 90);
                 if (chosen || thing.Radius < 1000) Bracket(at, half, color, chosen ? 2 : 1);
                 DrawString(font, at + new Vector2(half + 8, 4), label, fontSize: 14, modulate: color);
+                if (rock is not null && Fate(world, rock) is { } fate) DrawString(font, at + new Vector2(half + 8, 21), fate, fontSize: 13, modulate: color);
+                if (rock is { Flaw: { } flaw } && Known(us, rock.Id))
+                {
+                    var open = rock.ShowsFlawTo(us.Position);
+                    DrawString(font, at + new Vector2(half + 8, 38), open ? "weak side faces us" : "weak side faces away", fontSize: 13, modulate: open ? Ui.Current : Ui.Dim);
+                    Flaw(rock, flaw, open ? Ui.Current : Ui.Dim);
+                }
             }
-            else if (chosen || thing is Ship) Arrow(thing, frame, color, label, font);
+            else if (chosen || thing is Ship or Rock) Arrow(thing, frame, color, label, font);
         }
     }
+
+    private static bool Known(Ship us, string id) => us.Contacts.Any(c => c.Id == id && c.Scanned);
+
+    /// <summary>Points at the cracked side.</summary>
+    private void Flaw(Rock rock, Vec3 flaw, Color color)
+    {
+        var middle = space.PlaceOf(rock.Id)!.Value;
+        var spot = middle + new Vector3((float)flaw.X, (float)flaw.Y, (float)flaw.Z) * (float)rock.Radius / SpaceView.MetersPerUnit * 0.95f;
+        if (space.Camera.IsPositionBehind(spot)) return;
+        var at = space.Camera.UnprojectPosition(spot);
+        DrawPolyline([at + new Vector2(0, -7), at + new Vector2(7, 0), at + new Vector2(0, 7), at + new Vector2(-7, 0), at + new Vector2(0, -7)], color, 1.6f, true);
+    }
+
+    /// <summary>Where a rock is going, in a few words.</summary>
+    public static string? Fate(World world, Rock rock) => Rocks.FateOf(world, rock) is not { } fate ? null
+        : fate.Strikes ? $"strikes {Callouts.Name(world, fate.Meets.Id)} in {(int)fate.Seconds / 60}:{(int)fate.Seconds % 60:00}" : $"misses {Callouts.Name(world, fate.Meets.Id)} by {Kilometers(fate.Miss)}";
 
     private void Bracket(Vector2 c, float r, Color color, float width)
     {

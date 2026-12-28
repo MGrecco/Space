@@ -14,7 +14,8 @@ public enum EventKind
     Wavering, Mutiny, Boarded, BoardersLost, Captured, DrillDone, Shaken,
     CollisionAhead, Collided, Ramming,
     Said, Reported, CrewOrdered, ObjectiveChanged, HoldRaised, HoldAnswered, MissionEnded, BodyFound, Replied,
-    TrackpointReached, CourseDone, Charging, Departed, Arrived, RideBroken
+    TrackpointReached, CourseDone, Charging, Departed, Arrived, RideBroken,
+    Struck, Deflected, Broken
 }
 
 /// <summary>Something that happened, for callouts, logs and mission triggers.
@@ -32,6 +33,7 @@ public sealed class World
     internal readonly SortedDictionary<string, Faction> factions = new(StringComparer.Ordinal);
     internal readonly List<Ship> ships = [];
     internal readonly List<Body> bodies = [];
+    internal readonly List<Rock> rocks = [];
     internal readonly List<Projectile> projectiles = [];
     internal readonly List<PendingAnswer> answers = [];
     internal readonly List<Topic> topics = [];
@@ -51,6 +53,7 @@ public sealed class World
     public IReadOnlyDictionary<string, Faction> Factions => factions;
     public IReadOnlyList<Ship> Ships => ships;
     public IReadOnlyList<Body> Bodies => bodies;
+    public IReadOnlyList<Rock> Rocks => rocks;
     public IReadOnlyList<Projectile> Projectiles => projectiles;
     public IReadOnlyList<PendingAnswer> Answers => answers;
     public IReadOnlyList<Topic> Topics => topics;
@@ -59,9 +62,9 @@ public sealed class World
 
     public Ship? FindShip(string? id) => ships.Find(s => s.Id == id);
 
-    /// <summary>A ship still in one piece, or a body.</summary>
+    /// <summary>A ship still in one piece, a body, or a rock.</summary>
     public ISpaceObject? Find(string? id) =>
-        (ISpaceObject?)ships.Find(s => s.Id == id && !s.Destroyed) ?? bodies.Find(b => b.Id == id);
+        (ISpaceObject?)ships.Find(s => s.Id == id && !s.Destroyed) ?? bodies.Find(b => b.Id == id) ?? (ISpaceObject?)rocks.Find(r => r.Id == id);
 
     /// <summary>What a ship's weapon is doing now, or what is stopping it.</summary>
     public WeaponState StateOf(Ship ship, Weapon weapon) => Combat.StateOf(this, ship, weapon);
@@ -92,6 +95,7 @@ public interface ISpaceObject
     double Radius { get; }
 }
 
+/// <summary>A moon, a wreck or a station: something that stays where it is.</summary>
 public sealed record Body(string Id, string Name, Vec3 Position, double Radius, string Findings, double? ScanWithin = null, bool Charted = false) : ISpaceObject
 {
     [JsonIgnore] public Vec3 Velocity => Vec3.Zero;

@@ -18,6 +18,11 @@ internal static class Reducer
             case AddFaction c: w.factions[c.Faction.Id] = c.Faction; break;
             case AddShip c: Add(w, c); break;
             case AddBody c: Add(w, c); break;
+            case AddRock c:
+                if (IdProblem(w, c.Id) is { } used) w.Report(EventKind.Refused, c.Id, detail: used);
+                else if (!(c.Radius > 0) || !c.Position.IsFinite || !c.Velocity.IsFinite) w.Report(EventKind.Refused, c.Id, detail: "a rock needs a radius and a place");
+                else w.rocks.Add(new(c.Id, c.Name, c.Position, c.Velocity, c.Radius, c.Mass, c.Strength, c.Flaw, c.Findings));
+                break;
             case AddTopic c:
                 w.topics.RemoveAll(t => t.Id == c.Topic.Id);
                 w.topics.Add(c.Topic);
@@ -42,10 +47,12 @@ internal static class Reducer
         foreach (var ship in w.ships) if (ship.Here) Pilot.Think(w, ship);
         foreach (var ship in w.ships) if (!ship.Destroyed) Systems.Run(w, ship);
         foreach (var ship in w.ships) if (!ship.Destroyed) Flight.Move(w, ship);
+        Rocks.Move(w);
         Collisions.Settle(w);
         Collisions.Warn(w);
         foreach (var ship in w.ships) if (ship.Here) Sensors.Look(w, ship);
         foreach (var ship in w.ships) ship.Held = false;
+        foreach (var rock in w.rocks) rock.Held = false;
         foreach (var ship in w.ships) if (ship.Here) Combat.FireWeapons(w, ship);
         Combat.MoveProjectiles(w);
         foreach (var ship in w.ships) if (!ship.Destroyed) Crews.FightAboard(w, ship);
@@ -98,10 +105,10 @@ internal static class Reducer
                 if (c.Kind != ManeuverKind.FullStop && Unseen(w, ship, c.Target) is { } hidden) return hidden;
                 if (c.Kind == ManeuverKind.Ram)
                 {
-                    if (w.FindShip(c.Target) is not { Destroyed: false } victim) return "only a ship can be rammed";
-                    if (victim.Faction == ship.Faction) return "that ship is on our side";
+                    if (w.Find(c.Target) is not (Ship or Rock)) return "only a ship can be rammed, or a rock shouldered aside";
+                    if (w.FindShip(c.Target)?.Faction == ship.Faction) return "that ship is on our side";
                     if (ship.Effect(PowerSystem.Engines) <= 0) return "the engines are out";
-                    if (ship.Maneuver.Kind != ManeuverKind.Ram) w.Report(EventKind.Ramming, ship.Id, victim.Id);
+                    if (ship.Maneuver.Kind != ManeuverKind.Ram) w.Report(EventKind.Ramming, ship.Id, c.Target);
                 }
                 ship.Maneuver = new(c.Kind, Target: c.Target, Distance: Math.Max(0, c.Distance));
                 return null;

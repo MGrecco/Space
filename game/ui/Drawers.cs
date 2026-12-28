@@ -233,6 +233,9 @@ public partial class Drawers : Control
         var tow = new Tile("LET US TOW THEM", Color, () => send(new AcceptTow(Sandbox.Other, World.FindShip(Sandbox.Other)?.TowedBy is null ? Us.Id : null)), height: 30) { TooltipText = "As a mission can: our tractor beam is welcome and is no attack" };
         updates.Add(() => tow.Show(World.FindShip(Sandbox.Other)?.TowedBy is not null, Us.Id != Sandbox.Other));
         column.AddChild(tow);
+        var rocks = new Tile("SEND A FRAGMENT", Color, () => { foreach (var command in Sandbox.Rocks()) send(command); }, height: 30) { TooltipText = "A great rock on its way to Orr, and a small one beside it. Tow, shoulder, throw or break them" };
+        updates.Add(() => rocks.Show(World.Rocks.Count > 0, World.Rocks.Count == 0));
+        column.AddChild(rocks);
         column.AddChild(Ui.Text("Their captain (starts again):", Ui.Dim, 13));
         column.AddChild(Ui.Grid(2, Sandbox.Captains.Select(c => (Id: c.Key, Title: c.Value.Captain.Name.ToUpperInvariant(), c.Value.Is)).Append(("any", "WHOEVER COMES", "a surprise")).Select(option =>
         {

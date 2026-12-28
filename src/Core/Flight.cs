@@ -26,15 +26,16 @@ internal static class Flight
         if (ship.Maneuver.Kind is not (ManeuverKind.Helm or ManeuverKind.Ram or ManeuverKind.FullStop) && (ship.Maneuver.Kind != ManeuverKind.Course || ship.Order is not null))
             heading = Collisions.Clear(w, ship, heading);
         Turn(w, ship, engines, effect, heading);
-        var wanted = ship.Bow * Math.Min(speed, topSpeed);
+        var wanted = speed is { } pace ? ship.Bow * Math.Min(pace, topSpeed) : ship.Velocity;
         ship.Velocity += (wanted - ship.Velocity).AtMost(engines.Acceleration * effect * World.Step);
         // A ship whose engines are out slowly loses way, or it would drift off for good.
         if (effect <= 0) ship.Velocity *= 1 - LosingWay * World.Step;
         ship.Position += ship.Velocity * World.Step;
     }
 
-    /// <summary>The heading and speed the current maneuver calls for.</summary>
-    private static (Vec3 Heading, double Speed) Plan(World w, Ship ship, EngineSpec engines, double topSpeed)
+    /// <summary>The heading and speed the current maneuver calls for. No speed means
+    /// to coast.</summary>
+    private static (Vec3 Heading, double? Speed) Plan(World w, Ship ship, EngineSpec engines, double topSpeed)
     {
         var m = ship.Maneuver;
         switch (m.Kind)
@@ -58,6 +59,24 @@ internal static class Flight
 
         switch (m.Kind)
         {
+            case ManeuverKind.Intercept when target is Rock && target.Velocity.Length > Collisions.Gentle:
+            {
+                // Never stop in the way of a rock: come up beside it and keep pace, on
+                // the side we are already on. Until our speeds match, stay further out:
+                // turning around takes room.
+                var course = target.Velocity.Direction();
+                var beside = (toward * -1 + course * toward.Dot(course)).Direction(course.Cross(Vec3.Up).Direction(Vec3.Starboard));
+                var place = target.Position + beside * (distance + (ship.Velocity - target.Velocity).Length * 5) - ship.Position;
+                if (place.Length < distance * 0.1) return (course, target.Velocity.Length);
+                var way = place.Direction() * Approaching(place.Length, engines) + target.Velocity;
+                // The engines push only the way the bow points, so until it has come
+                // around, go no faster than helps, and never into the rock. A blow can
+                // leave us drifting backward ahead of it: then coast, not stop.
+                var along = way.Dot(ship.Bow);
+                var inward = ship.Bow.Dot(direction);
+                if (inward > 0) along = Math.Min(along, (target.Velocity.Dot(direction) + Approaching(Math.Max(0, away - distance), engines)) / inward);
+                return (way.Direction(course), along > 0 ? along : ship.Velocity.Dot(ship.Bow) < 0 ? null : 0);
+            }
             case ManeuverKind.Intercept:
             {
                 // Aim where the target will be, and slow down in time to match it.
@@ -92,6 +111,15 @@ internal static class Flight
                 // A tight orbit has to be flown slowly enough to keep turning.
                 var speed = Math.Min(topSpeed * 0.75, Exact.Radians(engines.TurnRate) * 0.6 * distance);
                 return ((side + direction * lean).Direction(side), speed);
+            }
+            case ManeuverKind.Ram when target is Rock:
+            {
+                // Close on it only as fast as the shield that meets it can stand. If
+                // it comes at us faster than that already, turn the bow to it and wait.
+                var meet = Rocks.ShoulderSpeed(ship, Combat.FacingOf(ship.Attitude.ToLocal(direction)));
+                var room = Math.Max(0, away - target.Radius - ship.Radius * 2);
+                var way = target.Velocity + direction * Math.Sqrt(meet * meet + 2 * engines.Acceleration * 0.3 * room);
+                return way.Dot(direction) <= 0 ? (direction, 0) : (way.Direction(direction), Math.Max(0, way.Dot(ship.Bow)));
             }
             case ManeuverKind.Ram:
             {
@@ -243,7 +271,7 @@ internal static class Flight
     {
         ManeuverKind.Follow => 1500, ManeuverKind.KeepDistance => 8000,
         ManeuverKind.Skirmish => 7000,
-        ManeuverKind.Orbit => target is Ship ? 4000 : 3000 + target.Radius * 0.2, _ => 2000
+        ManeuverKind.Orbit => target is not Body ? 4000 : 3000 + target.Radius * 0.2, _ => 2000
     };
 
     /// <summary>The fastest speed from which the ship can still stop in a distance.</summary>

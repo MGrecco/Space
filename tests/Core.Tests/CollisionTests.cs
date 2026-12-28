@@ -87,7 +87,7 @@ public class CollisionTests
     {
         var game = Setup.TwoShips(new(0, 0, -9000)).Do(new AddShip("friend", Setup.Meridian, "concord", new(5000, 0, 0), Vec3.Ahead), new AddBody("moon", "Moon", new(0, 40000, 0), 5000, "")).Run(1)
             .Do(new SetManeuver("us", ManeuverKind.Ram, "friend"), new SetManeuver("us", ManeuverKind.Ram, "moon"));
-        Assert.True(game.Happened(EventKind.Refused, "us", "that ship is on our side") && game.Happened(EventKind.Refused, "us", "only a ship can be rammed"));
+        Assert.True(game.Happened(EventKind.Refused, "us", "that ship is on our side") && game.Happened(EventKind.Refused, "us", "only a ship can be rammed, or a rock shouldered aside"));
     }
 
     [Theory]

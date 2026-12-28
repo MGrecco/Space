@@ -122,7 +122,7 @@ public partial class Deck : Control
             var (name, key) = type switch { WeaponType.Beam => ("BEAMS", "B"), WeaponType.Pulse => ("PULSE GUNS", "N"), WeaponType.Tractor => ("TRACTOR", "Z"), _ => ("TORPEDOES", "M") };
             var tile = new Tile(name, GunColor, () => ToggleFire(type), key, 30);
             var (on, off) = type == WeaponType.Tractor ? ("PULLING", "TRACTOR") : ($"{name} ON", name);
-            updates.Add(() => tile.Show(Us.Firing.Contains(type), TargetShip is not null, Us.Firing.Contains(type) ? on : off));
+            updates.Add(() => tile.Show(Us.Firing.Contains(type), World.Find(Us.Target) is Ship or Rock, Us.Firing.Contains(type) ? on : off));
             tile.AccessibilityName = name;
             var pair = Ui.Column(4, tile);
             if (type == WeaponType.Beam) pair.AddChild(setting);
@@ -292,12 +292,19 @@ public partial class Deck : Control
             });
             drills.AddChild(tile);
         }
-        var ram = new Tile("RAM", ShipColor, Ram, "6", 40);
+        var ram = new Tile("RAM", ShipColor, Ram, "6", 40) { AccessibilityName = "RAM" };
         updates.Add(() =>
         {
+            var ready = !Us.Surrendered && Us.Effect(PowerSystem.Engines) > 0;
+            if (World.Find(Us.Target) is Rock rock)
+            {
+                ram.TooltipText = Us.ShieldsRaised ? $"Shoulder it aside with the forward shield. It would change course by {Rocks.ShoulderPush(Us, rock):0.0} m/s, away from where we stand." : "Lean on it with the engines. With shields up we could throw it aside.";
+                ram.Show(Us.Maneuver.Kind == ManeuverKind.Ram, ready, "SHOULDER");
+                return;
+            }
             var target = World.FindShip(Us.Target) is { Destroyed: false } enemy && enemy.Faction != Us.Faction ? enemy : null;
             ram.TooltipText = target is null ? "Run into an enemy ship. Choose a target first." : Odds(Us, target) + " Press again to turn away.";
-            ram.Show(Us.Maneuver.Kind == ManeuverKind.Ram, target is not null && !Us.Surrendered && Us.Effect(PowerSystem.Engines) > 0);
+            ram.Show(Us.Maneuver.Kind == ManeuverKind.Ram, target is not null && ready, "RAM");
         });
         drills.AddChild(ram);
         return Ui.Column(6, Ui.Row(8, left, lamps), drills);
@@ -312,6 +319,14 @@ public partial class Deck : Control
         var cost = Collisions.Cost(us, target, Collisions.RammingSpeed(us, target));
         return $"Ramming them would take {Share(cost.Ours, us)}, and {Share(cost.Theirs, target).Replace("our", "their")}.";
         static string Share(double cost, Ship ship) => cost >= ship.Hull / ship.Spec.Hull ? "all of our hull" : $"about {cost * 100:0}% of our hull";
+    }
+
+    /// <summary>What matters about a rock. Its weight and weak side take a scan.</summary>
+    private string About(Rock rock)
+    {
+        var known = !Scanned(rock.Id) ? "Not scanned" : $"{(rock.Mass >= 1e6 ? $"{rock.Mass / 1e6:0}m" : $"{rock.Mass:0}")} tonnes · {rock.Condition / rock.Strength * 100:0}%"
+            + (rock.Flaw is null ? "" : rock.ShowsFlawTo(Us.Position) ? "\nWeak side faces us" : "\nWeak side faces away");
+        return $"\n{Markers.Fate(World, rock) ?? "Drifting free"}\n{known}";
     }
 
     /// <summary>Morale in a word.</summary>
@@ -361,7 +376,8 @@ public partial class Deck : Control
             name.Text = thing is null ? "NO TARGET" : Callouts.Name(World, thing.Id).ToUpperInvariant();
             facts.Text = thing is null ? "Press NEXT"
                 : $"{Markers.Kilometers(Us.Position.DistanceTo(thing.Position) - thing.Radius)}   {thing.Velocity.Length:0} m/s"
-                    + (thing is not Ship them ? "" : them.Faction == Us.Faction ? "\nOurs" : them.Surrendered ? "\nSurrendered" : Scanned(them.Id) ? $"\nHull {them.Hull / them.Spec.Hull * 100:0}%\nCrew {them.Crew:0}{OurPeople(them)}" : "\nNot scanned");
+                    + (thing is not Ship them ? "" : them.Faction == Us.Faction ? "\nOurs" : them.Surrendered ? "\nSurrendered" : Scanned(them.Id) ? $"\nHull {them.Hull / them.Spec.Hull * 100:0}%\nCrew {them.Crew:0}{OurPeople(them)}" : "\nNot scanned") + (thing is Rock rock ? About(rock) : "");
+            picture.Visible = thing is not Rock;
             picture.Show(Scanned(Us.Target) ? thing as Ship : null);
         });
         var next = new Tile("NEXT", SensorColor, nextTarget, "⇧⇥", 34) { TooltipText = "Shift+Tab" };

@@ -369,7 +369,7 @@ public partial class ShipView : Node3D
         shield.SetShaderParameter("sweep", up ? sweep : 2f);
     }
 
-    public void Animate(float dt, Func<string, Vector3, Vector3?> aim)
+    public void Animate(float dt, Func<string, Vector3, (Vector3 At, float Width)?> aim)
     {
         clock += dt;
         foreach (var light in lights) light.EmissionEnergyMultiplier = !ship.Destroyed && clock % 2.4f < 0.35f ? 12 : 0.4f;
@@ -393,9 +393,13 @@ public partial class ShipView : Node3D
             var target = weapon.FiringAt is { } id ? aim(id, start) : null;
             beam.Visible = target is not null;
             if (flare is not null) (flare.Visible, flare.Position) = (beam.Visible, weapon.FiresFrom.ToUnits());
-            if (target is not { } end) continue;
+            if (target is not var (end, width)) continue;
             var wide = 1f;
-            if (beam.MaterialOverride is ShaderMaterial force) force.SetShaderParameter("reach", start.DistanceTo(end));
+            if (beam.MaterialOverride is ShaderMaterial force)
+            {
+                force.SetShaderParameter("reach", start.DistanceTo(end));
+                wide = width;
+            }
             else
             {
                 // Disabling beams are thinner and flutter. Beams against the crew
