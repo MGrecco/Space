@@ -114,6 +114,8 @@ public partial class Main : Node
         map = new TacticalMap(Session.World);
         map.Chosen += id => Send(new SetTarget(Us.Id, id));
         map.Steered += direction => deck.Course(direction, Math.Max(deck.SpeedOrdered, 0.25));
+        map.Plotted += points => Send(new SetRoute(Us.Id, points, Us.RouteSpeed));
+        map.Followed += FollowCourse;
         Place(map, 0, 0, 1, 1, 0, 0, 0, -Deck.Height - 14);
 
         callouts = Ui.Column(6);
@@ -437,7 +439,8 @@ public partial class Main : Node
             case Key.Enter or Key.KpEnter when Session.World.Mission?.Speaking is not null: Send(new Continue(Us.Id)); return true;
             case Key.Tab when shift: NextTarget(); return true;
             case Key.Tab: ToggleMap(); return true;
-            case Key.Escape when map.Visible: ToggleMap(); return true;
+            case Key.Escape when map.Visible: if (!map.StopPlotting()) ToggleMap(); return true;
+            case Key.Key7: FollowCourse(); return true;
             case Key.C: NextCamera(); return true;
             case Key.G: deck.ToggleShields(); return true;
             case Key.B: deck.ToggleFire(WeaponType.Beam); return true;
@@ -488,7 +491,8 @@ public partial class Main : Node
     {
         var speed = Math.Clamp(Math.Round(deck.SpeedOrdered + change, 1), 0, 1);
         var m = Us.Maneuver;
-        Send(m.Kind == ManeuverKind.Course ? new SetCourse(Us.Id, m.Heading, speed) : new TakeHelm(Us.Id, handTurn.X, handTurn.Y, handTurn.Z, speed));
+        if (m.Kind == ManeuverKind.Route) Send(new SetRoute(Us.Id, Us.Route, speed));
+        else Send(m.Kind == ManeuverKind.Course ? new SetCourse(Us.Id, m.Heading, speed) : new TakeHelm(Us.Id, handTurn.X, handTurn.Y, handTurn.Z, speed));
     }
 
     private void NextTarget()
@@ -502,6 +506,10 @@ public partial class Main : Node
         space.SetMode((CameraMode)(((int)space.Mode + 1) % 3));
         untilRefresh = 0;
     }
+
+    /// <summary>Takes up the plotted course, or stops if the ship is on it.</summary>
+    private void FollowCourse() =>
+        Send(new SetManeuver(Us.Id, Us.Maneuver.Kind == ManeuverKind.Route ? ManeuverKind.FullStop : ManeuverKind.Route));
 
     private void ToggleMap()
     {

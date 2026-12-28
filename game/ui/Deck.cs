@@ -55,7 +55,7 @@ public partial class Deck : Control
 
     // ---- Helm ----
 
-    public double SpeedOrdered => Us.Maneuver.Kind is ManeuverKind.Course or ManeuverKind.Helm ? Us.Maneuver.Speed
+    public double SpeedOrdered => Us.Maneuver.Kind is ManeuverKind.Course or ManeuverKind.Helm ? Us.Maneuver.Speed : Us.Maneuver.Kind == ManeuverKind.Route ? Us.RouteSpeed
         : Us.Spec.Engines is { } e ? Math.Clamp(Us.Velocity.Length / e.MaxSpeed, 0, 1) : 0;
 
     private Vec3 CurrentHeading => Us.Maneuver.Kind == ManeuverKind.Course ? heading : Us.Bow;
@@ -79,7 +79,7 @@ public partial class Deck : Control
     private Control Helm()
     {
         var speed = new Scale("SPEED", HelmColor, 0, 100, 10);
-        speed.Chosen += v => Course(CurrentHeading, v / 100);
+        speed.Chosen += v => { if (Us.Maneuver.Kind == ManeuverKind.Route) send(new SetRoute(Us.Id, Us.Route, v / 100)); else Course(CurrentHeading, v / 100); };
         var climb = new Scale("CLIMB", HelmColor, -60, 60, 10, "°");
         climb.Chosen += v => Course(Toward(Compass.Bearing(CurrentHeading), v), Math.Max(SpeedOrdered, 0.25));
         var compass = new Compass { SizeFlagsVertical = SizeFlags.ExpandFill };

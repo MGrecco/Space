@@ -86,8 +86,15 @@ public partial class Tour : Node
         ["ships"] = ["portrait:player -0.62,0.42,-0.75", "see:player-bow", "portrait:player 0.6,0.4,0.8", "see:player-stern", "portrait:other -0.62,0.42,-0.75", "see:other-bow", "portrait:other 0.6,0.4,0.8", "see:other-stern"],
         ["map"] =
         [
-            "key:Tab", "check:map open", "see:map", "map:orr", "check:moon chosen", "map:other", "check:has target", "see:chosen", "map-steer:90", "run:14", "check:eastward", "check:level", "see:under-way",
+            "key:Tab", "check:map open", "see:map", "map-turn:120,-40", "see:turned", "press:MAP VIEW", "see:above", "map:orr", "check:moon chosen", "map:other", "check:has target", "see:chosen", "map-steer:90", "run:14", "check:eastward", "check:level", "see:under-way",
             "map-steer:other", "run:10", "check:toward them", "key:Tab", "check:map closed", "key:Shift+Tab", "check:other target", "press:MAP", "check:map open", "key:Escape", "check:map closed", "see:closed",
+        ],
+        ["course"] =
+        [
+            "press:PRACTICE", "press:HOLD STILL", "press:PRACTICE", "run:1", "key:Tab", "press:PLOT COURSE", "map-at:12,-6", "map-at:22,-16", "map-at:8,-24", "check:three points", "see:plotted",
+            "map-drag:2 40,10", "check:moved level", "map-drag:Shift+2 0,-60", "check:raised", "map-remove:3", "check:two points", "key:Escape", "check:map open", "map-turn:-150,-60", "see:raised",
+            "press:FOLLOW COURSE", "check:following", "run:12", "set:SPEED=50", "check:half speed", "check:following", "see:following", "key:Key7", "check:stopped", "key:Key7", "check:following", "set:SPEED=100",
+            "until:course done", "run:8", "check:stopped", "see:done", "map-at:Shift+5,5", "check:one point", "press:CLEAR", "check:no points", "map-zoom:3", "map-move:80,20", "see:moved", "key:Tab", "check:map closed",
         ],
         ["speed"] = ["press:NEXT", "press:NEXT", "press:ORBIT", "run:20", "watch:8", "see:moon"],
         ["torpedo"] =
@@ -120,6 +127,8 @@ public partial class Tour : Node
     private int pictures, timeBefore;
     private double inView;
     private string? targetBefore;
+    private Vec3 pointBefore;
+    private int pointsMoved;
 
     private Tour(Main main, string name, string? shots) => (this.main, this.name, this.shots) = (main, name, shots);
 
@@ -163,6 +172,28 @@ public partial class Tour : Node
                         await Press(World.Topics.First(t => t.Id == what).Words.ToUpperInvariant());
                         break;
                     case "set": Set(what.Split('=')[0], double.Parse(what.Split('=')[1])); break;
+                    case "map-at":
+                    {
+                        // Clicks the map at a place so many kilometers east and south of us.
+                        var firm = what.StartsWith("Shift+");
+                        var km = Numbers(firm ? what[6..] : what);
+                        Click(OnMap(main.Map.PlaceOf(Us.Position + new Vec3(km[0], 0, km[1]) * 1000)), shift: firm);
+                        break;
+                    }
+                    case "map-drag":
+                    {
+                        var firm = what.StartsWith("Shift+");
+                        var words = (firm ? what[6..] : what).Split(' ');
+                        (pointBefore, pointsMoved) = (Us.Route[int.Parse(words[0]) - 1], int.Parse(words[0]) - 1);
+                        await Drag(main.Map.PlaceOf(pointBefore), Numbers(words[1]), MouseButton.Left, firm);
+                        break;
+                    }
+                    case "map-turn": await Drag(new Vector2(500, 420), Numbers(what), MouseButton.Left); break;
+                    case "map-move": await Drag(new Vector2(500, 420), Numbers(what), MouseButton.Right); break;
+                    case "map-zoom":
+                        for (var i = 0; i < int.Parse(what); i++) GetViewport().PushInput(new InputEventMouseButton { Position = OnMap(main.Map.Size / 2), GlobalPosition = OnMap(main.Map.Size / 2), ButtonIndex = MouseButton.WheelUp, Pressed = true }, true);
+                        break;
+                    case "map-remove": Click(OnMap(main.Map.PlaceOf(Us.Route[int.Parse(what) - 1])), MouseButton.Right); break;
                     case "steer": Steer(float.Parse(what)); break;
                     case "watch": await Watch(double.Parse(what)); break;
                     case "portrait":
@@ -215,6 +246,15 @@ public partial class Tour : Node
         "paused" => World.Time == timeBefore,
         "at speed" => Us.Velocity.Length > 850,
         "turned" => Compass.Bearing(Us.Bow) is > 50 and < 70,
+        "three points" => Us.Route.Count == 3 && Us.Route[0].DistanceTo(Us.Position + new Vec3(12000, 0, -6000)) < 200,
+        "two points" => Us.Route.Count == 2,
+        "one point" => Us.Route.Count == 1,
+        "no points" => Us.Route.Count == 0,
+        "moved level" => Us.Route[pointsMoved] is var p && Math.Abs(p.Y - pointBefore.Y) < 1 && p.DistanceTo(pointBefore) > 1000,
+        "raised" => Us.Route[pointsMoved] is var p && p.Y > pointBefore.Y + 2000 && p.DistanceTo(pointBefore with { Y = p.Y }) < 1,
+        "following" => Us.Maneuver.Kind == ManeuverKind.Route,
+        "half speed" => Us.RouteSpeed == 0.5,
+        "stopped" => Us.Maneuver.Kind == ManeuverKind.FullStop,
         "map open" => main.Map.Visible,
         "map closed" => !main.Map.Visible,
         "moon chosen" => Us.Target == "orr",
@@ -246,6 +286,7 @@ public partial class Tour : Node
         "replies" => World.Mission!.Replies.Count > 0,
         "quiet" => !World.Mission!.Talking,
         _ when what.StartsWith("near ") => World.Find(what[5..]) is { } thing && Sensors.Gap(Us, thing) < Sensors.ScanReach(Us, thing),
+        "course done" => World.Events.Any(e => e.Kind == EventKind.CourseDone),
         "mission over" => World.Mission!.Ending is not null,
         "fight" => Us.Weapons.Any(w => w.FiringAt is not null),
         "struck" => Them.Weapons.Any(w => w.FiringAt is not null),
@@ -322,13 +363,33 @@ public partial class Tour : Node
         if (!pressed) throw new InvalidOperationException("the click did nothing; something may be covering the button");
     }
 
-    private void Click(Vector2 at, MouseButton button = MouseButton.Left)
+    private static float[] Numbers(string text) => [.. text.Split(',').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture))];
+
+    private Vector2 OnMap(Vector2 at) => main.Map.GetGlobalTransformWithCanvas() * at;
+
+    /// <summary>Drags on the map, in steps, as a hand does.</summary>
+    private async Task Drag(Vector2 from, float[] by, MouseButton button, bool shift = false)
+    {
+        var (at, step, mask) = (OnMap(from), new Vector2(by[0], by[1]) / 10, button == MouseButton.Left ? MouseButtonMask.Left : MouseButtonMask.Right);
+        Press(true);
+        for (var i = 0; i < 10; i++)
+        {
+            at += step;
+            GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at, Relative = step, ButtonMask = mask, ShiftPressed = shift }, true);
+            await Frames(1);
+        }
+        Press(false);
+
+        void Press(bool down) => GetViewport().PushInput(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = button, Pressed = down, ShiftPressed = shift, ButtonMask = down ? mask : 0 }, true);
+    }
+
+    private void Click(Vector2 at, MouseButton button = MouseButton.Left, bool shift = false)
     {
         GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at }, true);
         foreach (var down in new[] { true, false })
             GetViewport().PushInput(new InputEventMouseButton
             {
-                Position = at, GlobalPosition = at, ButtonIndex = button, Pressed = down, ButtonMask = !down ? 0 : button == MouseButton.Left ? MouseButtonMask.Left : MouseButtonMask.Right
+                Position = at, GlobalPosition = at, ButtonIndex = button, Pressed = down, ShiftPressed = shift, ButtonMask = !down ? 0 : button == MouseButton.Left ? MouseButtonMask.Left : MouseButtonMask.Right
             }, true);
     }
 

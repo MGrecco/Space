@@ -41,7 +41,9 @@ are their keys.
 
 | Control | What it does |
 | --- | --- |
-| Tab | Open or close the tactical map: click to target, right-click to steer, scroll to zoom |
+| Tab | Open or close the tactical map: click to target, right-click to steer, drag to turn it, right-drag to move it, scroll to zoom |
+| On the map: Plot course | Each click adds a trackpoint. Drag one to move it, Shift and drag to raise or lower it, right-click to remove it |
+| 7 | Follow the plotted course, or stop |
 | Click a contact, or Shift+Tab | Choose a target; the camera then keeps it in view |
 | Drag, scroll | Look around, zoom |
 | C | Change the camera |

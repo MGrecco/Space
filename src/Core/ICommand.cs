@@ -27,6 +27,7 @@ namespace FirstLight.Core;
 [JsonDerivedType(typeof(Tick), "tick")]
 [JsonDerivedType(typeof(SetCourse), "setCourse")]
 [JsonDerivedType(typeof(SetManeuver), "setManeuver")]
+[JsonDerivedType(typeof(SetRoute), "setRoute")]
 [JsonDerivedType(typeof(TakeHelm), "takeHelm")]
 [JsonDerivedType(typeof(SetPower), "setPower")]
 [JsonDerivedType(typeof(SetRepairs), "setRepairs")]
@@ -82,6 +83,11 @@ public sealed record SetCourse(string Ship, Vec3 Heading, double Speed) : IShipC
 
 /// <summary>Fly a maneuver around a target. A distance of 0 uses a sensible one.</summary>
 public sealed record SetManeuver(string Ship, ManeuverKind Kind, string? Target = null, double Distance = 0) : IShipCommand;
+
+/// <summary>Plots a course through trackpoints, in place of any before it, and how
+/// fast to fly it. The ship follows it once given the Route maneuver; a ship already
+/// following one goes on with the new one. No points clears it.</summary>
+public sealed record SetRoute(string Ship, IReadOnlyList<Vec3> Points, double Speed = 1) : IShipCommand;
 
 /// <summary>Direct control. Each turn is from -1 to 1: pitch up, yaw to port and
 /// roll to port are positive. Speed is a share of full speed.</summary>
@@ -152,7 +158,7 @@ public sealed record SetOrder(string Ship, Order? Order) : IShipCommand;
 
 public enum PowerSystem { Engines, Shields, Sensors, Weapons }
 
-public enum ManeuverKind { FullStop, Course, Helm, Intercept, Follow, KeepDistance, Orbit, Skirmish, Evade, Ram }
+public enum ManeuverKind { FullStop, Course, Helm, Intercept, Follow, KeepDistance, Orbit, Skirmish, Evade, Ram, Route }
 
 public enum OrderKind { Hold, Approach, Orbit, Attack, Flee, Hail, Leave }
 

@@ -96,7 +96,8 @@ public static class Collisions
 
     internal static Vec3 Clear(World w, Ship ship, Vec3 heading)
     {
-        foreach (var body in w.bodies) if (!StopsShortOf(w, ship, body)) heading = Around(body, Vec3.Zero, heading);
+        // A plotted course goes around moons by itself, and may pass low over one.
+        foreach (var body in w.bodies) if (ship.Maneuver.Kind != ManeuverKind.Route && !StopsShortOf(w, ship, body)) heading = Around(body, Vec3.Zero, heading);
         foreach (var other in w.ships) if (other != ship && !other.Destroyed) heading = Around(other, other.Velocity, heading);
         return heading;
 

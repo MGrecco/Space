@@ -59,6 +59,8 @@ public static class Callouts
             EventKind.Shaken => Say("Ilsk", $"The crew of {ship} is losing heart."),
             EventKind.Ramming when ours && w.FindShip(e.Other) is { } target => Say("Vance", $"Ramming course, Captain. {Deck.Odds(w.FindShip(e.Ship)!, target)}"),
             EventKind.Ramming => Say("Vance", $"{ship} is turning straight for us. They mean to ram!", Ui.Alarm),
+            EventKind.TrackpointReached when ours => Say("Vance", $"Trackpoint reached. {e.Amount:0} to go."),
+            EventKind.CourseDone when ours => Say("Vance", "End of the plotted course, Captain. All stop."),
             EventKind.CollisionAhead when ours && e.Detail == "Ram" => Say("Vance", "All hands, brace for impact!", Ui.Alarm),
             EventKind.CollisionAhead when ours && e.Detail == "Ramming" => Say("Vance", $"{other} is ramming us! Turn away!", Ui.Alarm),
             EventKind.CollisionAhead when ours => Say("Vance", $"We're going to hit {other}! Turn away!", Ui.Alarm),

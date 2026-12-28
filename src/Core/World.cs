@@ -13,7 +13,8 @@ public enum EventKind
     PowerShort, SectionLost, ShipDestroyed, Surrendered, BrokeOff, Escaped,
     Wavering, Mutiny, Boarded, BoardersLost, Captured, DrillDone, Shaken,
     CollisionAhead, Collided, Ramming,
-    Said, Reported, CrewOrdered, ObjectiveChanged, HoldRaised, HoldAnswered, MissionEnded, BodyFound, Replied
+    Said, Reported, CrewOrdered, ObjectiveChanged, HoldRaised, HoldAnswered, MissionEnded, BodyFound, Replied,
+    TrackpointReached, CourseDone
 }
 
 /// <summary>Something that happened, for callouts, logs and mission triggers.
@@ -256,6 +257,14 @@ public sealed class Ship : ISpaceObject
     /// <summary>Radians a second about the ship's own axes.</summary>
     public Vec3 Turning { get; internal set; }
     public Maneuver Maneuver { get; internal set; } = new(ManeuverKind.FullStop);
+    /// <summary>The trackpoints still ahead, in order. They stay when the ship does
+    /// something else, so that the course can be taken up again.
+    /// The list itself never changes, only which list it is: orders and saved games
+    /// may hold on to it.</summary>
+    public IReadOnlyList<Vec3> Route { get; internal set; } = [];
+
+    /// <summary>How fast to fly it, as a share of full speed.</summary>
+    public double RouteSpeed { get; internal set; } = 1;
     /// <summary>In a skirmish: true while drawing away for another pass.</summary>
     public bool Extending { get; internal set; }
     public int PassStarted { get; internal set; } = -1000;

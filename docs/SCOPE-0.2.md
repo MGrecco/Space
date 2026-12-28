@@ -142,9 +142,11 @@ All designs are original or free to use. Players can fly their own converted shi
 
 ## The tactical map
 
-Tab opens a map of what the sensors know, seen from above: contacts, courses, heights,
-and the reach of weapons and scans. The game goes on behind it. Click to target,
-right-click to steer. Later work adds to it as it needs: an object's predicted path and
+Tab opens a map of what the sensors know, in three dimensions or from above: contacts,
+courses, heights, and the reach of weapons and scans. The game goes on behind it. Click
+to target, right-click to steer. The captain can plot a course through trackpoints at
+any height, and the ship follows it, going around moons and stopping at the last.
+Steering or another maneuver leaves the course to be taken up again. Later work adds to it as it needs: an object's predicted path and
 time to impact for the fragment, and traces for the raider. It is separate from the
 sector map, which is for choosing patrols between missions. Added by Miguel.
 

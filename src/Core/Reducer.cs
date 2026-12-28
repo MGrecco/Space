@@ -88,6 +88,12 @@ internal static class Reducer
 
             case SetManeuver c:
                 if (c.Kind is ManeuverKind.Course or ManeuverKind.Helm) return "use a course or the helm for that";
+                if (c.Kind == ManeuverKind.Route)
+                {
+                    if (ship.Route.Count == 0) return "no course has been plotted";
+                    ship.Maneuver = new(ManeuverKind.Route);
+                    return null;
+                }
                 if (c.Kind != ManeuverKind.FullStop && Unseen(w, ship, c.Target) is { } hidden) return hidden;
                 if (c.Kind == ManeuverKind.Ram)
                 {
@@ -97,6 +103,16 @@ internal static class Reducer
                     if (ship.Maneuver.Kind != ManeuverKind.Ram) w.Report(EventKind.Ramming, ship.Id, victim.Id);
                 }
                 ship.Maneuver = new(c.Kind, Target: c.Target, Distance: Math.Max(0, c.Distance));
+                return null;
+
+            case SetRoute c:
+                if (c.Points.Any(p => !p.IsFinite)) return "a trackpoint has no place";
+                foreach (var body in w.bodies)
+                    if (ship.contacts.Any(k => k.Id == body.Id) && c.Points.Any(p => p.DistanceTo(body.Position) < body.Radius + Flight.Clearance(ship)))
+                        return $"that trackpoint is too close to {body.Name}";
+                ship.Route = [.. c.Points];
+                ship.RouteSpeed = Limit(c.Speed, 0, 1);
+                if (ship.Route.Count == 0 && ship.Maneuver.Kind == ManeuverKind.Route) ship.Maneuver = new(ManeuverKind.FullStop);
                 return null;
 
             case TakeHelm c:

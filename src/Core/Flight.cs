@@ -41,6 +41,7 @@ internal static class Flight
             case ManeuverKind.FullStop: return (ship.Bow, 0);
             case ManeuverKind.Course: return (m.Heading, m.Speed * topSpeed);
             case ManeuverKind.Helm: return (ship.Bow, m.Speed * topSpeed);
+            case ManeuverKind.Route: return Along(w, ship, engines, topSpeed);
         }
 
         if (w.Find(m.Target) is not { } target || !ship.Sees(m.Target))
@@ -139,6 +140,81 @@ internal static class Flight
                 return ((-direction + across * (weave * 0.8) + Vec3.Up * (climb * 0.5)).Direction(-direction), topSpeed);
             }
         }
+    }
+
+    /// <summary>How far trackpoints must be from the surface of a moon or wreck.</summary>
+    internal static double Clearance(Ship ship) => 500 + ship.Radius;
+
+    /// <summary>Flies from trackpoint to trackpoint, and stops at the last.</summary>
+    private static (Vec3 Heading, double Speed) Along(World w, Ship ship, EngineSpec engines, double topSpeed)
+    {
+        var near = 200 + ship.Radius;
+        while (ship.Route.Count > 0 && ship.Position.DistanceTo(ship.Route[0]) < near)
+        {
+            ship.Route = [.. ship.Route.Skip(1)];
+            w.Report(ship.Route.Count > 0 ? EventKind.TrackpointReached : EventKind.CourseDone, ship.Id, amount: ship.Route.Count);
+        }
+        if (ship.Route.Count == 0)
+        {
+            ship.Maneuver = new(ManeuverKind.FullStop);
+            return (ship.Bow, 0);
+        }
+        var toward = ship.Route[0] - ship.Position;
+        var away = toward.Length;
+        var heading = Past(w, ship, ship.Route[0]);
+        var speed = topSpeed * ship.RouteSpeed;
+        // Too fast, a ship circles a point it cannot turn tightly enough to reach.
+        var ahead = ship.Bow.Dot(heading);
+        var bend = ahead <= 0 ? 1 : Math.Sqrt(Math.Max(0, 1 - ahead * ahead));
+        speed = Math.Min(speed, Exact.Radians(engines.TurnRate) * 0.6 * away / (2 * Math.Max(bend, 0.01)));
+        if (ship.Route.Count == 1) speed = Math.Min(speed, Approaching(Math.Max(away - near * 0.6, 1), engines));
+        // Low over a moon, sink no faster than can be checked before the surface,
+        // wherever the bow points in the middle of a turn.
+        foreach (var body in w.bodies)
+        {
+            var up = (ship.Position - body.Position).Direction(Vec3.Up);
+            var above = Math.Max(ship.Position.DistanceTo(body.Position) - body.Radius - ship.Radius * 1.2, 1);
+            var most = Math.Sqrt(2 * engines.Acceleration * 0.3 * above);
+            var down = -Math.Min(ship.Bow.Dot(up), heading.Dot(up));
+            if (down > 0.02) speed = Math.Min(speed, Math.Max(30, most / down));
+            if (-ship.Velocity.Dot(up) < most * 1.3) continue;
+            // Sinking too fast already: pull up, and push only once the bow is clear.
+            var level = heading - up * heading.Dot(up);
+            heading = (level.Direction(ship.Bow) * 0.5 + up).Direction(up);
+            speed = ship.Bow.Dot(up) > 0 ? topSpeed : 0;
+        }
+        return (heading, speed);
+    }
+
+    /// <summary>The way to a point, or along the edge of the first moon or wreck
+    /// that lies across it.</summary>
+    private static Vec3 Past(World w, Ship ship, Vec3 point)
+    {
+        var toward = point - ship.Position;
+        var way = toward.Direction(ship.Bow);
+        var first = double.MaxValue;
+        var result = way;
+        foreach (var body in w.bodies)
+        {
+            var to = body.Position - ship.Position;
+            var along = to.Dot(way);
+            if (along <= 0 || along - body.Radius > toward.Length || along >= first) continue;
+            // Wide of it, but no wider than the point itself is, or it could not be reached.
+            var wide = Math.Min(body.Radius * 1.05 + 1500 + ship.Radius, Math.Max(point.DistanceTo(body.Position) * 0.98, body.Radius + ship.Radius * 1.5));
+            var across = way * along - to; // from its middle to the nearest place on our way
+            if (across.Length >= wide) continue;
+            if (toward.Length < along && point.DistanceTo(body.Position) >= wide) continue; // we stop short of it
+            var side = across.Direction(to.Cross(Vec3.Up).Direction(Vec3.Starboard));
+            var distance = to.Length;
+            // Along the edge as seen from here; if already inside it, outward as well.
+            var outward = side - to.Direction() * side.Dot(to.Direction());
+            var edge = outward.Direction(side);
+            var sine = Math.Min(1, wide / distance);
+            var aim = to.Direction() * Math.Sqrt(1 - sine * sine) + edge * sine;
+            if (distance < wide) aim -= to.Direction() * ((wide - distance) / wide * 4);
+            (first, result) = (along, aim.Direction(edge));
+        }
+        return result;
     }
 
     /// <summary>With a strong bow shield, facing the enemy is the safest place to be.</summary>
