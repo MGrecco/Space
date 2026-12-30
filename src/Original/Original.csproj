@@ -1,0 +1,13 @@
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Reads the files of the original game. Like the core, it must never reference Godot. -->
+  <PropertyGroup>
+    <AssemblyName>FirstLight.Original</AssemblyName>
+    <RootNamespace>FirstLight.Original</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Core/Core.csproj" />
+  </ItemGroup>
+</Project>

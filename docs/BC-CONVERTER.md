@@ -16,6 +16,19 @@ dotnet run --project tools/bc-convert -- check   <mod folder>
 dotnet run --project tools/bc-convert -- convert <mod folder> local-test-models <ship> <ship>...
 ```
 
+Three more commands are about ships as the engine reads them, with their true numbers:
+
+```
+dotnet run --project tools/bc-convert -- true    <mod folder>
+dotnet run --project tools/bc-convert -- report  <mod folder> <ship>
+dotnet run --project tools/bc-convert -- duel    <mod folder> <ship> <ship>...
+```
+
+`true` reads them all and says which fail, `report` lists every setting of a ship and
+whether it is used, and `duel` lets pairs of ships fight and says how it went. The
+engine no longer needs converted ships: it reads the originals itself. Converted ships
+follow our own rules, with their numbers scaled to match.
+
 `list` shows the ships in a mod, `check` tries to read them all without writing
 anything, and `convert` writes a package for each ship you name. Each package comes
 with a `REPORT.md` that says what converted, what to check and what was left out.

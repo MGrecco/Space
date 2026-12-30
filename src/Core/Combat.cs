@@ -17,6 +17,7 @@ public static class Combat
     {
         var effect = ship.Effect(PowerSystem.Weapons);
         var pace = effect * Crews.Skill(ship); // a good crew reloads faster
+        var original = ship.Spec.Original;
         var target = ship.Sees(ship.Target) ? Victim(w, ship.Target) : null;
         if (target is null) (target, ship.Target, ship.TargetPart) = (null, KeepBody(w, ship), null);
         foreach (var weapon in ship.weapons)
@@ -31,17 +32,28 @@ public static class Combat
                 case WeaponType.Tractor: if (fire && effect > 0) Hold(w, ship, weapon, target!, wasFiring); break;
                 case WeaponType.Pulse:
                     weapon.Charge = Math.Min(1, weapon.Charge + World.Step * pace / weapon.Spec.Recharge);
-                    if (!fire || weapon.Charge < 1) break;
-                    weapon.Charge = 0;
+                    if (!fire || weapon.Charge < weapon.Spec.FiresAt || !Turn(w, ship, weapon)) break;
+                    weapon.Charge = Math.Max(0, weapon.Charge - weapon.Spec.ShotCost);
                     Shoot(w, ship, weapon, target!);
                     break;
                 default:
-                    Reload(weapon, pace);
+                    if (original is null) Reload(weapon, pace); else Torpedoes.Reload(ship, weapon, pace);
                     // While firing at will, a tube spaces its shots a second apart.
-                    if (fire && weapon.Ready > 0 && w.Time % World.TicksPerSecond == 0) LaunchFrom(w, ship, weapon, target!);
+                    if (fire && weapon.Ready > 0 && (original is null ? w.Time % World.TicksPerSecond == 0 : Turn(w, ship, weapon))) LaunchFrom(w, ship, weapon, target!);
                     break;
             }
         }
+    }
+
+    /// <summary>True if a weapon may fire now: it has rested since its last shot, and
+    /// if weapons of its type take turns, no other fired just before it.</summary>
+    private static bool Turn(World w, Ship ship, Weapon weapon)
+    {
+        if (w.Time < weapon.NextShot) return false;
+        var rest = (int)Math.Ceiling(weapon.Spec.Cooldown * World.TicksPerSecond);
+        if (ship.Spec.Original?.OneAtATime.Contains(weapon.Spec.Type) != true) weapon.NextShot = w.Time + rest;
+        else foreach (var other in ship.weapons) if (other.Spec.Type == weapon.Spec.Type) other.NextShot = Math.Max(other.NextShot, w.Time + rest);
+        return true;
     }
 
     // A target can also be a moon or wreck, which weapons ignore.
@@ -59,7 +71,11 @@ public static class Combat
     private static void RunBeam(World w, Ship ship, Weapon weapon, ISpaceObject? target, bool wasFiring, double effect, double pace)
     {
         var spec = weapon.Spec;
-        if (target is null || !(wasFiring ? weapon.Charge > 0 : weapon.Charge >= 1 && w.Time - ship.LastBeam >= BetweenBeams))
+        var original = ship.Spec.Original;
+        // In the original, beams all fire at once, or strictly one after the other.
+        bool OurTurn() => original is null ? w.Time - ship.LastBeam >= BetweenBeams
+            : !original.OneAtATime.Contains(WeaponType.Beam) || !ship.weapons.Exists(g => g != weapon && g.Spec.Type == WeaponType.Beam && g.FiringAt is not null);
+        if (target is null || !(wasFiring ? weapon.Charge > 0 : weapon.Charge >= spec.FiresAt && OurTurn()))
         {
             weapon.Charge = Math.Min(1, weapon.Charge + World.Step * pace / spec.Recharge);
             return;
@@ -73,7 +89,7 @@ public static class Combat
         weapon.Charge = Math.Max(0, weapon.Charge - World.Step / spec.Duration);
         var muzzle = Muzzle(ship, weapon, target);
         var force = Crews.Doing(w, ship, Drill.Overload) ? Overloaded : 1;
-        Land(w, target, ship.Id, muzzle, force * spec.Damage * Fade(spec, muzzle.DistanceTo(target.Position) - Bulk(target)) * Math.Min(effect, 1) * World.Step, ship.TargetPart, spec.Blast, ship.Beams);
+        Land(w, target, ship.Id, muzzle, force * spec.Damage * Fade(spec, muzzle.DistanceTo(target.Position) - Bulk(target)) * (original is null ? Math.Min(effect, 1) : 1) * World.Step, ship.TargetPart, spec.Blast, ship.Beams);
     }
 
     /// <summary>How close a tractor beam draws a ship, beyond the two hulls.</summary>
@@ -98,19 +114,21 @@ public static class Combat
         tractor.FiringAt = target.Id;
         var line = ship.Position - target.Position;
         var gap = line.Length - (ship.Radius + target.Radius + TowDistance);
-        var wanted = line.Direction() * Math.Clamp(gap * 0.12, -80, 220);
+        // A few of the original's beams have a strength below zero: they push.
+        var wanted = tractor.Spec.Pull < 0 ? line.Direction() * -220 : line.Direction() * Math.Clamp(gap * 0.12, -80, 220);
+        var strength = Math.Abs(tractor.Spec.Pull);
         var change = wanted - (target.Velocity - ship.Velocity);
         if (target is Rock rock)
         {
             // Each gives way by its weight.
-            var push = (change * (ship.Spec.Mass / (ship.Spec.Mass + rock.Mass))).AtMost(tractor.Spec.Pull / rock.Mass * World.Step);
+            var push = (change * (ship.Spec.Mass / (ship.Spec.Mass + rock.Mass))).AtMost(strength / rock.Mass * World.Step);
             rock.Held = true;
             rock.Velocity += push;
             ship.Velocity -= push * (rock.Mass / ship.Spec.Mass);
         }
         else if (target is Ship other)
         {
-            var push = change.AtMost(tractor.Spec.Pull / other.Spec.Mass * World.Step);
+            var push = change.AtMost(strength / other.Spec.Mass * World.Step);
             other.Held = true;
             other.Velocity += push;
             ship.Velocity -= push * (other.Spec.Mass / ship.Spec.Mass);
@@ -126,14 +144,11 @@ public static class Combat
     /// <summary>What an overload adds to beams.</summary>
     private const double Overloaded = 1.4;
 
-    /// <summary>What is left of a beam at the very end of its range.</summary>
-    private const double Faintest = 0.35;
-
     /// <summary>A beam keeps its full strength up to a distance, then fades.</summary>
     internal static double Fade(WeaponSpec spec, double distance)
     {
         var full = spec.FullRange > 0 ? spec.FullRange : spec.Range / 2;
-        return distance <= full ? 1 : 1 - (1 - Faintest) * Math.Min(1, (distance - full) / Math.Max(spec.Range - full, 1));
+        return distance <= full ? 1 : 1 - (1 - spec.Faintest) * Math.Min(1, (distance - full) / Math.Max(spec.Range - full, 1));
     }
 
     private static void Reload(Weapon weapon, double pace)
@@ -152,7 +167,7 @@ public static class Combat
         var any = false;
         foreach (var weapon in ship.weapons)
         {
-            if (weapon.Spec.Type != WeaponType.Torpedo || !weapon.Works || weapon.Ready == 0 || !CanHit(w, ship, weapon, target)) continue;
+            if (weapon.Spec.Type != WeaponType.Torpedo || !weapon.Works || weapon.Ready == 0 || w.Time < weapon.NextShot || !CanHit(w, ship, weapon, target)) continue;
             LaunchFrom(w, ship, weapon, target);
             any = true;
         }
@@ -162,12 +177,15 @@ public static class Combat
     private static void LaunchFrom(World w, Ship ship, Weapon tube, ISpaceObject target)
     {
         tube.Ready--;
+        tube.NextShot = Math.Max(tube.NextShot, w.Time + (int)Math.Ceiling(tube.Spec.Cooldown * World.TicksPerSecond));
         Shoot(w, ship, tube, target);
     }
 
     private static void Shoot(World w, Ship ship, Weapon weapon, ISpaceObject target)
     {
         var spec = weapon.Spec;
+        if (spec.Type == WeaponType.Torpedo && ship.Torpedo is { } kind)
+            spec = spec with { Damage = kind.Damage, Speed = kind.Speed, TurnRate = kind.TurnRate, Guidance = kind.Guidance };
         var muzzle = Muzzle(ship, weapon, target);
         // Aim where the target will be when the shot arrives.
         var time = muzzle.DistanceTo(target.Position) / spec.Speed;
@@ -238,7 +256,7 @@ public static class Combat
         var aim = Aim(w, ship, weapon, target);
         if (aim != WeaponState.Ready) return aim;
         if (weapon.Spec.Type == WeaponType.Tractor) return WeaponState.Ready;
-        return (torpedo ? weapon.Ready > 0 : weapon.Charge >= 1) ? WeaponState.Ready : WeaponState.Charging;
+        return (torpedo ? weapon.Ready > 0 : weapon.Charge >= weapon.Spec.FiresAt) ? WeaponState.Ready : WeaponState.Charging;
     }
 
     /// <summary>The point a weapon fires from: its place on the hull, or the point
@@ -331,14 +349,15 @@ public static class Combat
         if (ship.Destroyed || damage <= 0) return;
         var direction = ship.Attitude.ToLocal(from - ship.Position).Direction(Vec3.Ahead);
         var side = FacingOf(direction);
-        if (ship.ShieldsRaised && ship.Effect(PowerSystem.Shields) > 0 && ship.shields[(int)side] > 0 && !ship.shieldsDown[(int)side])
+        if (ship.ShieldsRaised && ship.Effect(PowerSystem.Shields) > 0 && ship.shields[(int)side] > 0 && (ship.Spec.Original is not null || !ship.shieldsDown[(int)side]))
         {
             if (disabling) damage *= DisablingOnShields;
-            var taken = Math.Min(damage, ship.shields[(int)side]);
+            var held = ship.Spec.Original is null ? damage : damage * OriginalSystems.Stops(ship, side);
+            var taken = Math.Min(held, ship.shields[(int)side]);
             ship.shields[(int)side] -= taken;
             damage -= taken;
             w.ReportHit(EventKind.ShieldHit, ship.Id, by, side.ToString(), taken);
-            if (ship.shields[(int)side] <= 0)
+            if (ship.shields[(int)side] <= 0 && !ship.shieldsDown[(int)side])
             {
                 ship.shieldsDown[(int)side] = true;
                 Crews.Learn(w.FindShip(by), 0.2);
@@ -376,7 +395,7 @@ public static class Combat
         var disabling = setting != BeamSetting.Full;
         var toHull = !disabling ? damage : Math.Min(damage * DisablingOnHull, Math.Max(0, ship.Hull - ship.Spec.Hull * 0.05));
         ship.Hull = Math.Max(0, ship.Hull - toHull);
-        Wound(w, ship, by, toHull, setting == BeamSetting.Crew ? damage * AtCrew : toHull * Casualties);
+        if (ship.Spec.Original is null) Wound(w, ship, by, toHull, setting == BeamSetting.Crew ? damage * AtCrew : toHull * Casualties);
         if (setting == BeamSetting.Crew) damage *= AtCrewOnParts;
         var place = direction * ship.Radius;
         var part = ship.Parts.FirstOrDefault(p => p.Id == aimedAt && !p.Destroyed && (p.Works || !disabling))

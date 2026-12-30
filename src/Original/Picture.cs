@@ -5,10 +5,10 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 
-namespace FirstLight.BcConvert;
+namespace FirstLight.Original;
 
 /// <summary>A picture: four bytes a pixel, red green blue alpha, from the top left.</summary>
-internal sealed record Picture(int Width, int Height, byte[] Pixels)
+public sealed record Picture(int Width, int Height, byte[] Pixels)
 {
     public bool UsesAlpha => Enumerable.Range(0, Width * Height).Any(i => Pixels[i * 4 + 3] != 255);
 

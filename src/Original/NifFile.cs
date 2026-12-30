@@ -5,17 +5,17 @@
 using System.Numerics;
 using System.Text;
 
-namespace FirstLight.BcConvert;
+namespace FirstLight.Original;
 
 /// <summary>One textured piece of a model, already moved to its place on the ship.</summary>
-internal sealed record Piece(string Name, Vector3[] Points, Vector3[] Normals, Vector2[] Uvs, int[] Corners, string? Texture, string? Detail, Vector3 Color);
+public sealed record Piece(string Name, Vector3[] Points, Vector3[] Normals, Vector2[] Uvs, int[] Corners, string? Texture, string? Detail, Vector3 Color);
 
 /// <summary>
 /// Reads the NIF files Bridge Commander uses, format version 3.1. A file is a list
 /// of records, each with its type, a number other records refer to it by, and its
 /// fields. Records that do not matter for the shape are skipped and reported.
 /// </summary>
-internal sealed class NifFile
+public sealed class NifFile
 {
     private readonly byte[] data;
     private int at;

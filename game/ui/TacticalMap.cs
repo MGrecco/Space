@@ -124,6 +124,7 @@ public partial class TacticalMap : Control
         if (!Visible) return;
         var following = Us.Maneuver.Kind == ManeuverKind.Route;
         viewTile.Show(false, true, tilt < FromAbove ? "FROM ABOVE" : "3D VIEW");
+        rideTile.Visible = !world.Off.Contains(Addition.Currents);
         rideTile.Show(Riding || Us.Maneuver.Kind == ManeuverKind.Ride, Us.Here, Riding ? "CHOOSE A PLACE" : Us.Charge > 0 ? $"CHARGING {Us.Charge * 100:0}%" : "RIDE A CURRENT");
         plotTile.Show(Plotting, true, Plotting ? "DONE" : "PLOT COURSE");
         undoTile.Show(false, Us.Route.Count > 0);
@@ -192,7 +193,7 @@ public partial class TacticalMap : Control
                     // Dragging moves a point; a click changes how the ship gets there.
                     if (Riding && !dragged) Go(left.Position);
                     else if (dragged && held <= Us.Route.Count) Plotted?.Invoke(Points());
-                    else if (held is { } same && same <= Us.Route.Count) Plotted?.Invoke([.. Us.Route.Select((p, i) => i == Us.Route.Count - same ? p with { Ride = !p.Ride } : p)]);
+                    else if (!world.Off.Contains(Addition.Currents) && held is { } same && same <= Us.Route.Count) Plotted?.Invoke([.. Us.Route.Select((p, i) => i == Us.Route.Count - same ? p with { Ride = !p.Ride } : p)]);
                     held = null;
                 }
                 else if (dragged) break;
@@ -324,7 +325,7 @@ public partial class TacticalMap : Control
         if (Riding) Preview(us);
         foreach (var (at, size, name, note, color, _) in labels.OrderBy(l => l.Rank)) Label(at, size, name, note, color);
         Scales(us);
-        Write(new(18, Size.Y - 34), Riding ? "Click a place to ride a current there" : Plotting ? "Click: add a trackpoint   Click one: fly there or ride a current   Drag one: move it" : "Click: target   Right-click: steer   Shift-click: add a trackpoint", Riding ? RideColor.Lightened(0.3f) : Plotting ? CourseColor : Ui.Dim, 13);
+        Write(new(18, Size.Y - 34), Riding ? "Click a place to ride a current there" : Plotting ? $"Click: add a trackpoint   {(world.Off.Contains(Addition.Currents) ? "" : "Click one: fly there or ride a current   ")}Drag one: move it" : "Click: target   Right-click: steer   Shift-click: add a trackpoint", Riding ? RideColor.Lightened(0.3f) : Plotting ? CourseColor : Ui.Dim, 13);
         Write(new(18, Size.Y - 14), Riding ? "Scroll: zoom out for places further away   Esc: never mind" : Plotting ? "Shift and drag one: raise or lower it   Right-click one: remove it   Esc: done" : "Drag: turn   Right-drag: move   Scroll: zoom   Tab: close", Riding ? RideColor.Lightened(0.3f) : Plotting ? CourseColor : Ui.Dim, 13);
     }
 

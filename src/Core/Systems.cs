@@ -15,8 +15,16 @@ internal static class Systems
 
     public static void Run(World w, Ship ship)
     {
-        SharePower(w, ship);
-        Repair(w, ship);
+        if (ship.Spec.Original is { } original)
+        {
+            OriginalSystems.SharePower(w, ship, original);
+            OriginalSystems.Repair(w, ship, original);
+        }
+        else
+        {
+            SharePower(w, ship);
+            Repair(w, ship);
+        }
         if (ship.ShieldsRaised) RestoreShields(ship);
     }
 
@@ -72,7 +80,7 @@ internal static class Systems
         }
     }
 
-    private static int Priority(Ship ship, string part)
+    internal static int Priority(Ship ship, string part)
     {
         for (var i = 0; i < ship.repairsFirst.Count; i++) if (ship.repairsFirst[i] == part) return i;
         return int.MaxValue;

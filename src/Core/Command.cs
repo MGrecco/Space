@@ -62,7 +62,7 @@ public static class Command
             {
                 WeaponType.Tractor => 0,
                 WeaponType.Beam => spec.Damage * spec.Duration / (spec.Duration + spec.Recharge),
-                _ => spec.Damage / spec.Recharge
+                _ => (spec.Type == WeaponType.Torpedo && ship.Torpedo is { } torpedo ? torpedo.Damage : spec.Damage) / (spec.Recharge * spec.ShotCost)
             };
             all += rate;
             if (weapon.Works && (spec.Type != WeaponType.Torpedo || weapon.Ready + weapon.Aboard > 0)) fire += rate;
@@ -115,7 +115,7 @@ public static class Command
         ship.Doubt = yields ? ship.Doubt + passed : 0;
         ship.Unrest = secondYields && !yields ? ship.Unrest + passed : 0;
 
-        var loose = second is not null && GripOf(w, ship, enemy) < LooseGrip;
+        var loose = second is not null && !w.off.Contains(Addition.Mutiny) && GripOf(w, ship, enemy) < LooseGrip;
         if (ship.Doubt >= Hesitation) return Strikes(w, ship, enemy);
         if (loose && ship.Unrest >= Patience)
         {

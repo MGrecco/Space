@@ -45,6 +45,9 @@ scopes are history; `docs/SCOPE-0.1.md` still holds the pinned tools.
     advances only through `Tick` commands.
   - Replaying the command log from the initial state must produce identical state.
     A test enforces this.
+- **Reader** (`src/Original`): a plain C# library that reads the original game's and
+  mods' files into the core's ship descriptions. No Godot, and no game rules.
+  `docs/BC-FIDELITY.md` marks each of the original's rules read, measured or guessed.
 - **Game** (`game/`): the Godot project. Presentation only: it reads core state
   and sends commands. GDScript is allowed for presentation glue; game rules never
   live here.
@@ -53,8 +56,8 @@ scopes are history; `docs/SCOPE-0.1.md` still holds the pinned tools.
   packages: a GLB model and a `ship.json` description, loaded at runtime, also
   from a user content folder.
 - **Bridge Commander converter** (`tools/bc-convert`): a separate command-line
-  tool that turns NIF 3.1 models into ship packages. It is not part of the game; its
-  readers move into the engine in 0.3.
+  tool that turns NIF 3.1 models into ship packages, reports on ships and lets them
+  fight. It is not part of the game; it uses the readers in `src/Original`.
   Never commit Bridge Commander or other third-party model files to this
   repository; test files stay on Miguel's machine, in `local-game/` (ignored by git).
 - **Tests** (`tests/Core.Tests`): xUnit tests for the core, run in CI on every

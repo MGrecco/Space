@@ -13,7 +13,7 @@ public enum EventKind
     PowerShort, SectionLost, ShipDestroyed, Surrendered, BrokeOff, Escaped,
     Wavering, Mutiny, Boarded, BoardersLost, Captured, DrillDone, Shaken,
     CollisionAhead, Collided, Ramming,
-    BodyFound,
+    BodyFound, TorpedoChosen,
     TrackpointReached, CourseDone, Charging, Departed, Arrived, RideBroken,
     Struck, Deflected, Broken
 }
@@ -54,6 +54,10 @@ public sealed class World
     public IReadOnlyList<Projectile> Projectiles => projectiles;
     public IReadOnlyList<PendingAnswer> Answers => answers;
     public IReadOnlyList<Topic> Topics => topics;
+
+    /// <summary>Additions of ours that are switched off in this world.</summary>
+    [JsonIgnore] public IReadOnlySet<Addition> Off => off;
+    internal readonly SortedSet<Addition> off = [];
     public IReadOnlyList<SimEvent> Events => events;
     public int ProjectilesFired { get; internal set; }
 
@@ -173,6 +177,9 @@ public sealed class Weapon : Part
     /// <summary>The point on the hull it last fired from, in meters like Place.</summary>
     [JsonIgnore] public Vec3 FiresFrom { get; internal set; }
 
+    /// <summary>The first step at which it may fire again.</summary>
+    internal int NextShot;
+
     /// <summary>What a beam is hitting at this moment, for drawing it.</summary>
     public string? FiringAt { get; internal set; }
 }
@@ -217,6 +224,8 @@ public sealed class Ship : ISpaceObject
     internal readonly SortedSet<WeaponType> firing = [];
     internal IReadOnlyList<string> repairsFirst = [];
     internal readonly List<Boarding> boarders = [];
+    internal readonly int[] magazine = [];
+    internal readonly List<string> damaged = [];
     internal readonly int[] drillUntil = new int[Enum.GetValues<Drill>().Length], drillReady = new int[Enum.GetValues<Drill>().Length];
 
     internal Ship(string id, ShipSpec spec, string faction, Vec3 position, Vec3 heading)
@@ -231,6 +240,10 @@ public sealed class Ship : ISpaceObject
         subsystems = [.. spec.Subsystems.Select(p => new Subsystem(p, spec.Scale))];
         weapons = [.. spec.Weapons.Select(w => new Weapon(w, spec.Scale))];
         sections = [.. (spec.Sections ?? []).Select(s => new Section(s, spec.Scale))];
+        if (spec.Original is not { } original) return;
+        Reserve = original.Reserve;
+        magazine = [.. original.Torpedoes.Select(t => t.Aboard)];
+        Torpedoes.Fill(this);
     }
 
     public string Id { get; }
@@ -295,6 +308,15 @@ public sealed class Ship : ISpaceObject
     // Systems
     public IReadOnlyDictionary<PowerSystem, double> Power => power;
     public double Battery { get; internal set; }
+
+    /// <summary>What is left in the second battery of a ship of the original game.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public double Reserve { get; internal set; }
+
+    /// <summary>Which of its kinds of torpedo such a ship loads now.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int TorpedoKind { get; internal set; }
+
+    /// <summary>The torpedo its tubes fire now, or null if they have their own.</summary>
+    [JsonIgnore] public TorpedoType? Torpedo => Spec.Original is { Torpedoes: { Count: > 0 } kinds } ? kinds[TorpedoKind] : null;
 
     /// <summary>The share of the power asked for that is being met, 0 to 1.</summary>
     public double Supply { get; internal set; } = 1;

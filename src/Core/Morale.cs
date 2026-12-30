@@ -51,7 +51,7 @@ public static class Morale
 
     private static void Change(World w, Ship ship, double by)
     {
-        if (ship.Destroyed) return;
+        if (ship.Destroyed || ship.Spec.Original is not null || w.off.Contains(Addition.Morale)) return;
         ship.Morale = Math.Clamp(ship.Morale + by, 0, 100);
         if (ship.Morale >= ShakenAt || ship.Shaken || ship.Surrendered) return;
         ship.Shaken = true;

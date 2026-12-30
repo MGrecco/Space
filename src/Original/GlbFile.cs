@@ -6,14 +6,14 @@ using System.Numerics;
 using System.Text;
 using System.Text.Json.Nodes;
 
-namespace FirstLight.BcConvert;
+namespace FirstLight.Original;
 
 /// <summary>How a piece is painted: its color, and pictures as PNG files.</summary>
-internal sealed record Skin(string Name, Vector3 Color, byte[]? Paint, byte[]? Lights, byte[]? Finish);
+public sealed record Skin(string Name, Vector3 Color, byte[]? Paint, byte[]? Lights, byte[]? Finish);
 
 /// <summary>Writes a GLB file: a description in JSON, then all the numbers and
 /// pictures it refers to.</summary>
-internal static class GlbFile
+public static class GlbFile
 {
     public static byte[] Write(IReadOnlyList<Piece> pieces, IReadOnlyList<Skin> skins, IReadOnlyList<int> skinOf)
     {

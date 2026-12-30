@@ -5,10 +5,10 @@
 using System.Numerics;
 using System.Text.RegularExpressions;
 
-namespace FirstLight.BcConvert;
+namespace FirstLight.Original;
 
 /// <summary>The files that make up one ship in a Bridge Commander mod.</summary>
-internal sealed partial record ModShip(string Name, string ModelFile, string? HardpointFile)
+public sealed partial record ModShip(string Name, string ModelFile, string? HardpointFile)
 {
     [GeneratedRegex(@"""(FilenameHigh|HardpointFile|Name)""\s*:\s*""([^""]+)""")] private static partial Regex Stat();
 

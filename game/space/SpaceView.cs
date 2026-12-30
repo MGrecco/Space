@@ -204,11 +204,14 @@ public partial class SpaceView : Node3D
             var shot = shots.TryGetValue(p.Number, out var known) ? known.Shape : null;
             if (shot is null)
             {
-                var color = ShipModels.Bright(world.FindShip(p.From) is { } shooter ? shooter.Weapons.First(w => w.Id == p.Weapon).Spec.Color ?? colors[p.From] : "#ffffff");
-                shot = p.Type == WeaponType.Torpedo ? ShipModels.Dart(color) : ShipModels.Bolt(color);
+                var color = ShipModels.Bright(world.FindShip(p.From) is { } shooter ? (p.Type == WeaponType.Torpedo ? shooter.Torpedo?.Color : null) ?? shooter.Weapons.First(w => w.Id == p.Weapon).Spec.Color ?? colors[p.From] : "#ffffff");
+                // The original's torpedoes are points of light, without a trail.
+                var original = world.FindShip(p.From)?.Spec.Original is not null;
+                shot = p.Type != WeaponType.Torpedo ? ShipModels.Bolt(color) : original ? ShipModels.Star(color) : ShipModels.Dart(color);
                 shots[p.Number] = (shot, p.Type == WeaponType.Torpedo);
                 AddChild(shot);
-                if (p.Type == WeaponType.Torpedo) AddChild(new Thread(shot, color));
+                shot.Position = p.Position.ToUnits(); // or its trail would begin in the middle of the map
+                if (p.Type == WeaponType.Torpedo && !original) AddChild(new Thread(shot, color));
             }
             // The next step is not known yet, so shots are drawn a step ahead.
             shot.Position = (p.Position - p.Velocity * (World.Step * (1 - part))).ToUnits();

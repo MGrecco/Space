@@ -52,6 +52,7 @@ public static class Currents
 
     private static string? WhyNot(World w, Ship? ship, Vec3 from, Vec3 to, double charge)
     {
+        if (w.off.Contains(Addition.Currents)) return "riding currents is switched off";
         if (!to.IsFinite) return "there is no such place";
         var distance = from.DistanceTo(to);
         if (distance < Shortest) return "that is too near to ride a current";

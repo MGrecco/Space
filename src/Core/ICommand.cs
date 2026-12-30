@@ -18,6 +18,8 @@ namespace FirstLight.Core;
 [JsonDerivedType(typeof(AddRock), "addRock")]
 [JsonDerivedType(typeof(AddTopic), "addTopic")]
 [JsonDerivedType(typeof(RemoveTopic), "removeTopic")]
+[JsonDerivedType(typeof(TurnOff), "turnOff")]
+[JsonDerivedType(typeof(ChooseTorpedo), "chooseTorpedo")]
 [JsonDerivedType(typeof(TakeCommand), "takeCommand")]
 [JsonDerivedType(typeof(Tick), "tick")]
 [JsonDerivedType(typeof(SetCourse), "setCourse")]
@@ -63,6 +65,15 @@ public sealed record AddRock(string Id, string Name, Vec3 Position, Vec3 Velocit
 public sealed record AddTopic(Topic Topic) : ICommand;
 
 public sealed record RemoveTopic(string Id) : ICommand;
+
+/// <summary>Things that we added and the original game does not have.</summary>
+public enum Addition { Boarding, Morale, Mutiny, Currents }
+
+/// <summary>Leaves one of our additions out of this world, for good.</summary>
+public sealed record TurnOff(Addition What) : ICommand;
+
+/// <summary>Loads another kind of torpedo. Those already in the tubes go back.</summary>
+public sealed record ChooseTorpedo(string Ship, int Kind) : IShipCommand;
 
 /// <summary>Puts the player in command of a ship.</summary>
 public sealed record TakeCommand(string Ship) : IShipCommand;

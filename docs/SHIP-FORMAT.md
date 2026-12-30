@@ -131,6 +131,19 @@ that lands nearest to it.
 | `turnRate` | torpedo | How sharply it can turn to follow its target |
 | `ready`, `ammunition` | torpedo | How many are loaded at once, and how many are aboard in all, for each tube |
 
+## For ships of the original game
+
+These fields let the engine describe ships it reads from Bridge Commander. Our own
+ships leave them out.
+
+| Field | Meaning |
+| --- | --- |
+| `complexity` on a subsystem or weapon | Repairs take this many times as long. Normally 1. |
+| `firesAt`, `shotCost` on a weapon | The share of a full charge a beam or pulse gun needs to fire, and what one pulse shot uses. Normally 1. |
+| `cooldown` on a weapon | Seconds between two shots, however much is loaded |
+| `faintest` on a beam | What is left of it at the end of its range. Normally 0.35. |
+| `original` on the ship | The ship follows the original's rules; see `docs/BC-FIDELITY.md`. It holds `reserve`, `mainConduit`, `reserveConduit`, `tractorDraw`, `oneAtATime`, `torpedoes` and `hullComplexity`. |
+
 ## Numbers that make a good fight
 
 These proportions come from studying Bridge Commander ships, and both of our ships

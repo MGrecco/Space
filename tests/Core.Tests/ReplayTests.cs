@@ -39,7 +39,7 @@ public class ReplayTests
     [Fact]
     public void Every_command_can_be_saved()
     {
-        var used = Battle().Do(new Surrender("us"), new SetRoute("us", [new Vec3(0, 0, -9000)]), new RideCurrent("us", new(0, 0, -90000)), new AddRock("rock", "Rock", Vec3.Up, Vec3.Ahead, 100, Flaw: Vec3.Up), new AddTopic(new("wreck", "them", "Ask about the wreck", Gesture.Question)), new RemoveTopic("wreck"), new SetBeams("us", BeamSetting.Crew), new AcceptTow("them", "us"), new Board("us"), new DoDrill("us", Drill.HardTurn), new TakeCommand("us")).Commands.Select(c => c.GetType()).ToHashSet();
+        var used = Battle().Do(new Surrender("us"), new SetRoute("us", [new Vec3(0, 0, -9000)]), new RideCurrent("us", new(0, 0, -90000)), new AddRock("rock", "Rock", Vec3.Up, Vec3.Ahead, 100, Flaw: Vec3.Up), new AddTopic(new("wreck", "them", "Ask about the wreck", Gesture.Question)), new RemoveTopic("wreck"), new TurnOff(Addition.Mutiny), new ChooseTorpedo("us", 0), new SetBeams("us", BeamSetting.Crew), new AcceptTow("them", "us"), new Board("us"), new DoDrill("us", Drill.HardTurn), new TakeCommand("us")).Commands.Select(c => c.GetType()).ToHashSet();
         Assert.DoesNotContain(typeof(ICommand).Assembly.GetTypes(), t => !t.IsInterface && t.IsAssignableTo(typeof(ICommand)) && !used.Contains(t));
     }
 

@@ -113,7 +113,8 @@ public partial class Deck : Control
         var setting = new Tile("FULL POWER", GunColor, ToggleBeams, "5", 30) { AccessibilityName = "BEAM SETTING", TooltipText = "Full power destroys. Disabling beams knock parts out and spare the ship. Beams against the crew spare the ship and leave few to defend it." };
         updates.Add(() => setting.Show(Us.Beams != BeamSetting.Full, true, Us.Beams switch { BeamSetting.Disable => "TO DISABLE", BeamSetting.Crew => "AT CREW", _ => "FULL POWER" }));
         var board = new Tile("SEND TEAM", GunColor, () => send(new Board(Us.Id)), "4", 30) { TooltipText = "Send a strike team across: near them, where their shield is down. Aim at a part and they wreck it first." };
-        updates.Add(() => board.Show(false, Crews.WhyNotBoard(World, Us) is null));
+        var boarding = !World.Off.Contains(Addition.Boarding);
+        if (boarding) updates.Add(() => board.Show(false, Crews.WhyNotBoard(World, Us) is null));
 
         // Each kind of weapon has its trigger above and what goes with it below.
         var top = Ui.Row(6);
@@ -127,10 +128,17 @@ public partial class Deck : Control
             var pair = Ui.Column(4, tile);
             if (type == WeaponType.Beam) pair.AddChild(setting);
             if (type == WeaponType.Torpedo) pair.AddChild(salvo);
-            if (type == WeaponType.Tractor) pair.AddChild(board);
+            if (type == WeaponType.Tractor && boarding) pair.AddChild(board);
             top.AddChild(pair);
         }
-        if (board.GetParent() is null) top.AddChild(board); // a ship without a tractor beam
+        if (!boarding) board.QueueFree();
+        else if (board.GetParent() is null) top.AddChild(board); // a ship without a tractor beam
+        if (Us.Spec.Original is { Torpedoes: { Count: > 1 } kinds })
+        {
+            var type = new Tile("", GunColor, () => send(new ChooseTorpedo(Us.Id, (Us.TorpedoKind + 1) % kinds.Count)), height: 30) { AccessibilityName = "TORPEDO TYPE", TooltipText = "Load the next kind of torpedo. The tubes are emptied and load again." };
+            updates.Add(() => type.Show(false, true, Us.Torpedo!.Name.ToUpperInvariant()));
+            salvo.GetParent()?.AddChild(type);
+        }
 
         // One lamp for each weapon, or for each battery on ships with many.
         var batteries = Batteries();
@@ -221,12 +229,14 @@ public partial class Deck : Control
             WeaponState.NoPower => "NO POWER",
             WeaponState.Empty => "NONE LEFT",
             WeaponState.Gone => "LOST",
-            _ => $"OUT · {weapon.Condition / (weapon.Strength * weapon.DisabledAt) * 100:0}%",
+            _ => $"OUT · {Healed(weapon)}",
         };
     }
 
     /// <summary>How far a part that is out has come toward working again.</summary>
-    public static string Mending(Part part) => part.Gone ? "· lost" : $"· repair {part.Condition / (part.Strength * part.DisabledAt) * 100:0}%";
+    public static string Mending(Part part) => part.Gone ? "· lost" : $"· repair {Healed(part)}";
+
+    private static string Healed(Part part) => part.DisabledAt > 0 ? $"{part.Condition / (part.Strength * part.DisabledAt) * 100:0}%" : "0%";
 
     private static Color Shade(WeaponState state) => state switch
     {
@@ -248,13 +258,14 @@ public partial class Deck : Control
             (SubsystemKind.WeaponControl, "Fire control"), (SubsystemKind.Power, "Power plant"), (SubsystemKind.Repair, "Repair crews") })
         {
             var parts = Us.Subsystems.Where(p => p.Spec.Kind == kind).ToList();
+            if (parts.Count == 0) continue;
             var lamp = new Lamp(title);
             updates.Add(() =>
             {
                 var working = parts.Count(p => p.Works);
                 var worst = parts.MinBy(p => p.Condition / p.Strength)!;
                 if (parts.All(p => p.Gone)) lamp.Show("LOST", Ui.Alarm);
-                else if (working == 0) lamp.Show($"OUT · {worst.Condition / (worst.Strength * worst.DisabledAt) * 100:0}%", Ui.Alarm);
+                else if (working == 0) lamp.Show($"OUT · {Healed(worst)}", Ui.Alarm);
                 else if (working < parts.Count) lamp.Show($"{working} of {parts.Count}", Ui.Twilight);
                 else lamp.Show(worst.Condition / worst.Strength is < 0.995 and var c ? $"{c * 100:0}%" : "good", Ui.Current);
             });
@@ -262,17 +273,17 @@ public partial class Deck : Control
         }
         var (hull, crew, morale) = (new Lamp("Hull"), new Lamp("Crew"), new Lamp("Morale"));
         lamps.AddChild(hull);
-        lamps.AddChild(crew);
-        lamps.AddChild(morale);
+        if (!World.Off.Contains(Addition.Boarding)) lamps.AddChild(crew); else crew.QueueFree();
+        if (!World.Off.Contains(Addition.Morale)) lamps.AddChild(morale); else morale.QueueFree();
         updates.Add(() =>
         {
             picture.Show(Us);
             shields.Show(Us.ShieldsRaised, !Us.Surrendered, Us.ShieldsRaised ? "SHIELDS UP" : "SHIELDS DOWN");
             var left = Us.Hull / Us.Spec.Hull;
             hull.Show($"{left * 100:0}%", left > 0.6 ? Ui.Current : left > 0.3 ? Ui.Twilight : Ui.Alarm);
-            morale.Show(Spirit(Us.Morale), Us.Shaken ? Ui.Alarm : Us.Morale < 45 ? Ui.Twilight : Ui.Current);
+            if (IsInstanceValid(morale)) morale.Show(Spirit(Us.Morale), Us.Shaken ? Ui.Alarm : Us.Morale < 45 ? Ui.Twilight : Ui.Current);
             var aboard = Us.Boarders.Sum(b => b.People);
-            crew.Show(aboard > 0 ? $"{Us.Crew:0} · {aboard:0} BOARDERS" : $"{Us.Crew:0} · {Us.StrikeTeam:0} team", aboard > 0 ? Ui.Alarm : Ui.Current);
+            if (IsInstanceValid(crew)) crew.Show(aboard > 0 ? $"{Us.Crew:0} · {aboard:0} BOARDERS" : $"{Us.Crew:0} · {Us.StrikeTeam:0} team", aboard > 0 ? Ui.Alarm : Ui.Current);
         });
         shields.AccessibilityName = "SHIELDS";
         shields.SizeFlagsVertical = SizeFlags.ShrinkEnd;
@@ -288,7 +299,7 @@ public partial class Deck : Control
                 tile.TooltipText = drill switch { Drill.HardTurn => "Turn much faster for a few seconds", Drill.Overload => "Stronger beams for a few seconds", _ => "Move power from the other shields to the one facing the target" }
                     + $". Takes a {Crews.Rank(needs)} crew; ours is {Crews.Rank(Us.Experience)}.";
                 var doing = Crews.Doing(World, Us, drill);
-                tile.Show(doing, Us.Experience >= needs && rest <= 0 && !Us.Surrendered, rest > 0 && !doing ? $"{title} {rest:0}" : title);
+                tile.Show(doing, Crews.Knows(Us, drill) && rest <= 0 && !Us.Surrendered, rest > 0 && !doing ? $"{title} {rest:0}" : title);
             });
             drills.AddChild(tile);
         }
@@ -333,7 +344,7 @@ public partial class Deck : Control
     public static string Spirit(double morale) => morale switch { < 15 => "broken", < 30 => "shaken", < 45 => "low", < 75 => "steady", _ => "high" };
 
     public void Do(Drill drill) => send(new DoDrill(Us.Id, drill));
-    public void ToggleBeams() => send(new SetBeams(Us.Id, (BeamSetting)(((int)Us.Beams + 1) % 3)));
+    public void ToggleBeams() => send(new SetBeams(Us.Id, (BeamSetting)(((int)Us.Beams + 1) % (World.Off.Contains(Addition.Boarding) ? 2 : 3))));
 
     public void ToggleShields() => send(new SetShields(Us.Id, !Us.ShieldsRaised));
 
@@ -355,6 +366,11 @@ public partial class Deck : Control
         updates.Add(() =>
         {
             var left = Us.Spec.Power.Battery > 0 ? Us.Battery / Us.Spec.Power.Battery : 0;
+            if (Us.Spec.Original is { Reserve: > 0 } original)
+            {
+                battery.Show($"{left * 100:0}% · {Us.Reserve / original.Reserve * 100:0}%{(Us.Supply < 0.995 ? " SHORT" : "")}", Us.Supply < 0.995 ? Ui.Alarm : left > 0.3 ? Ui.Current : Ui.Twilight);
+                return;
+            }
             battery.Show(Us.Supply < 1 ? "EMPTY" : $"{left * 100:0}%", Us.Supply < 1 ? Ui.Alarm : left > 0.3 ? Ui.Current : Ui.Twilight);
         });
         return Ui.Column(6, scales, battery);
@@ -376,7 +392,7 @@ public partial class Deck : Control
             name.Text = thing is null ? "NO TARGET" : Callouts.Name(World, thing.Id).ToUpperInvariant();
             facts.Text = thing is null ? "Press NEXT"
                 : $"{Markers.Kilometers(Us.Position.DistanceTo(thing.Position) - thing.Radius)}   {thing.Velocity.Length:0} m/s"
-                    + (thing is not Ship them ? "" : them.Faction == Us.Faction ? "\nOurs" : them.Surrendered ? "\nSurrendered" : Scanned(them.Id) ? $"\nHull {them.Hull / them.Spec.Hull * 100:0}%\nCrew {them.Crew:0}{OurPeople(them)}" : "\nNot scanned") + (thing is Rock rock ? About(rock) : "");
+                    + (thing is not Ship them ? "" : them.Faction == Us.Faction ? "\nOurs" : them.Surrendered ? "\nSurrendered" : Scanned(them.Id) ? $"\nHull {them.Hull / them.Spec.Hull * 100:0}%" + (World.Off.Contains(Addition.Boarding) ? "" : $"\nCrew {them.Crew:0}{OurPeople(them)}") : "\nNot scanned") + (thing is Rock rock ? About(rock) : "");
             picture.Visible = thing is not Rock;
             picture.Show(Scanned(Us.Target) ? thing as Ship : null);
         });

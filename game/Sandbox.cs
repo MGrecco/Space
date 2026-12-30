@@ -51,6 +51,9 @@ public static class Sandbox
         Problem = null;
         packages[Own] = Load(PlayerShip, "meridian");
         packages[Other] = Load(OtherShip, "gilded-oath");
+        // Our own additions are off, unless they are asked for.
+        if (!OS.GetCmdlineUserArgs().Contains("--with-additions"))
+            foreach (var addition in Enum.GetValues<Addition>()) yield return new TurnOff(addition);
         yield return new AddFaction(new Faction(Side, "The Concord", new Shift(10, 40, 60), new Dictionary<Gesture, Shift>(), Shame: 35, Discipline: 75));
         // How the Throne takes what you do; the numbers are the browser demo's.
         yield return new AddFaction(new Faction("throne", "The Throne", new Shift(20, 35, 60), new Dictionary<Gesture, Shift>
@@ -92,7 +95,7 @@ public static class Sandbox
     {
         try
         {
-            return Cast.Checked(ShipPackage.Load(ShipLoader.Folders(), id));
+            return Cast.Checked(ShipLoader.Find(id));
         }
         catch (Exception e) when (e is ContentException or IOException or UnauthorizedAccessException)
         {

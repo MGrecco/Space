@@ -14,7 +14,8 @@ public static class Sensors
     internal static void Look(World w, Ship ship)
     {
         var effect = ship.Effect(PowerSystem.Sensors);
-        var range = Math.Max(SightRange, ship.Spec.Sensors.Range * effect);
+        // In the original, a ship without sensors has no targets at all.
+        var range = Math.Max(ship.Spec.Original is null ? SightRange : 0, ship.Spec.Sensors.Range * effect);
         foreach (var other in w.ships) Check(other, other.Here);
         foreach (var body in w.bodies) Check(body, true);
         foreach (var rock in w.rocks) Check(rock, true);

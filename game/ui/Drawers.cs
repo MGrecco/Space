@@ -138,7 +138,21 @@ public partial class Drawers : Control
 
     private Control Repairs()
     {
-        var column = Ui.Column(4, Ui.Text($"{Us.Spec.Repair.Teams} crews, one part each. Press a part to repair it first. A destroyed part can be patched up, slowly; the hull cannot.", Ui.Dim, 13));
+        var original = Us.Spec.Original is not null;
+        var column = Ui.Column(4, Ui.Text($"{Us.Spec.Repair.Teams} crews{(original ? ". They take parts in the order they were damaged. Press a part to repair it first. A destroyed part is beyond repair."
+            : ", one part each. Press a part to repair it first. A destroyed part can be patched up, slowly; the hull cannot.")}", Ui.Dim, 13));
+        if (original)
+        {
+            var hull = new Tile("Hull", Color, () => send(new SetRepairs(Us.Id, ["hull", .. Us.RepairsFirst.Where(id => id != "hull")])), height: 24) { AccessibilityName = "Repair Hull" };
+            var left = new Lamp("");
+            updates.Add(() =>
+            {
+                hull.Show(Us.RepairsFirst.FirstOrDefault() == "hull");
+                var share = Us.Hull / Us.Spec.Hull;
+                left.Show($"{share * 100:0}%", share > 0.6 ? Ui.Current : share > 0.3 ? Ui.Twilight : Ui.Alarm);
+            });
+            column.AddChild(Ui.Row(8, hull, left));
+        }
         foreach (var part in Us.Parts)
         {
             var tile = new Tile(part.Name, Color, () => send(new SetRepairs(Us.Id, [part.Id, .. Us.RepairsFirst.Where(id => id != part.Id)])), height: 24);
@@ -148,7 +162,7 @@ public partial class Drawers : Control
             {
                 tile.Show(Us.RepairsFirst.FirstOrDefault() == part.Id, !part.Gone, part.Name);
                 var share = part.Condition / part.Strength;
-                lamp.Show(part.Works ? $"{share * 100:0}%{(part.Wrecked ? " patched" : "")}" : part.Gone ? "LOST WITH ITS SECTION" : $"{(part.Destroyed ? "DESTROYED" : "OUT")} {Deck.Mending(part)}",
+                lamp.Show(part.Works ? $"{share * 100:0}%{(part.Wrecked ? " patched" : "")}" : part.Gone ? "LOST WITH ITS SECTION" : original && part.Destroyed ? "DESTROYED" : $"{(part.Destroyed ? "DESTROYED" : "OUT")} {Deck.Mending(part)}",
                     !part.Works ? Ui.Alarm : share > 0.8 ? Ui.Current : Ui.Twilight);
             });
             column.AddChild(Ui.Row(8, tile, lamp));
@@ -170,7 +184,7 @@ public partial class Drawers : Control
         if (!contact.Scanned) return $"{Callouts.Name(World, contact.Id)} has not been scanned. {(World.Find(contact.Id) is { } thing && Sensors.ScanReach(Us, thing) is var reach && reach < Us.Spec.Sensors.ScanRange ? "It gives nothing away from afar: a scan needs us within" : "Scans reach")} {Markers.Kilometers(World.Find(contact.Id) is { } it ? Sensors.ScanReach(Us, it) : Us.Spec.Sensors.ScanRange)}.";
         if (TargetShip is not { } ship) return contact.Findings;
         var parts = ship.Parts.Select(p => $"{p.Name}: {(p.Destroyed ? "destroyed" : !p.Works ? "out" : $"{p.Condition / p.Strength * 100:0}%")}");
-        return $"{ship.Spec.Name}, {ship.Spec.Class}. Top speed {ship.Spec.Engines?.MaxSpeed ?? 0:0} m/s.\nCrew {ship.Crew:0}, {Crews.Rank(ship.Experience)}; {Crews.Defenders(ship):0} can bear arms. Morale: {Deck.Spirit(ship.Morale)}.{(ship.Faction == Us.Faction || ship.Destroyed ? "" : $"\n{Deck.Odds(Us, ship)}")}\n\n{string.Join("\n", parts)}";
+        return $"{ship.Spec.Name}{(ship.Spec.Class == "" ? "" : $", {ship.Spec.Class}")}. Top speed {ship.Spec.Engines?.MaxSpeed ?? 0:0} m/s.{(World.Off.Contains(Addition.Boarding) ? "" : $"\nCrew {ship.Crew:0}, {Crews.Rank(ship.Experience)}; {Crews.Defenders(ship):0} can bear arms. Morale: {Deck.Spirit(ship.Morale)}.")}{(ship.Faction == Us.Faction || ship.Destroyed ? "" : $"\n{Deck.Odds(Us, ship)}")}\n\n{string.Join("\n", parts)}";
     }
 
     /// <summary>Tells the other ship what to do, for trying things out.</summary>
@@ -185,7 +199,7 @@ public partial class Drawers : Control
             updates.Add(() => tile.Show(World.FindShip(Sandbox.Other)?.Order?.Kind == kind));
             column.AddChild(tile);
         }
-        var tow = new Tile("LET US TOW THEM", Color, () => send(new AcceptTow(Sandbox.Other, World.FindShip(Sandbox.Other)?.TowedBy is null ? Us.Id : null)), height: 30) { TooltipText = "As a mission can: our tractor beam is welcome and is no attack" };
+        var tow = new Tile("LET US TOW THEM", Color, () => send(new AcceptTow(Sandbox.Other, World.FindShip(Sandbox.Other)?.TowedBy is null ? Us.Id : null)), height: 30) { TooltipText = "Our tractor beam is welcome and is no attack" };
         updates.Add(() => tow.Show(World.FindShip(Sandbox.Other)?.TowedBy is not null, Us.Id != Sandbox.Other));
         column.AddChild(tow);
         var rocks = new Tile("SEND A FRAGMENT", Color, () => { foreach (var command in Sandbox.Rocks()) send(command); }, height: 30) { TooltipText = "A great rock on its way to Orr, and a small one beside it. Tow, shoulder, throw or break them" };
@@ -214,6 +228,40 @@ public partial class Drawers : Control
                 return (Control)tile;
             })));
         }
+        if (ShipLoader.OriginalShips.Any()) column.AddChild(Originals(restart));
         return Ui.Scroll(column);
+    }
+
+    private const int MostShown = 10;
+
+    /// <summary>Ships of the original game. There can be hundreds, so they are found by
+    /// typing part of a name.</summary>
+    private static Control Originals(Action restart)
+    {
+        var ships = ShipLoader.OriginalShips.ToList();
+        var found = Ui.Column(4);
+        var search = new LineEdit { PlaceholderText = $"Find one of {ships.Count} by name", CustomMinimumSize = new(0, 32), AccessibilityName = "Find a ship" };
+        search.TextChanged += List;
+        search.TextSubmitted += _ => search.ReleaseFocus();
+        List("");
+        return Ui.Column(6, Ui.Text("Ships of the original game, with their true numbers:", Ui.Dim, 13), search, found);
+
+        void List(string words)
+        {
+            Ui.Clear(found);
+            var fits = ships.Where(id => id[(id.IndexOf(':') + 1)..].Contains(words.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+            foreach (var id in fits.Take(MostShown))
+            {
+                var fly = new Tile("FLY", Ui.Current, () => { Sandbox.PlayerShip = id; restart(); }, height: 28) { AccessibilityName = $"Fly {id}" };
+                var face = new Tile("FACE", Ui.Twilight, () => { Sandbox.OtherShip = id; restart(); }, height: 28) { AccessibilityName = $"Face {id}" };
+                fly.Show(Sandbox.PlayerShip == id);
+                face.Show(Sandbox.OtherShip == id);
+                foreach (var tile in new[] { fly, face }) (tile.SizeFlagsHorizontal, tile.CustomMinimumSize) = (SizeFlags.ShrinkEnd, new(70, 28));
+                var name = Ui.Inline(Ui.Small(id[(id.IndexOf(':') + 1)..], Ui.Ink));
+                name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                found.AddChild(Ui.Row(6, name, fly, face));
+            }
+            if (fits.Count > MostShown) found.AddChild(Ui.Small($"and {fits.Count - MostShown} more"));
+        }
     }
 }

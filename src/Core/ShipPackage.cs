@@ -10,6 +10,10 @@ public sealed record PackageInfo(string Id, string Version, string Type, IReadOn
 /// <summary>A ship read from its folder. docs/SHIP-FORMAT.md explains the files.</summary>
 public sealed record ShipPackage(PackageInfo Info, ShipSpec Ship, string ModelPath)
 {
+    /// <summary>For a ship that is read from the original game: makes its model as a
+    /// GLB file in memory. There is no file then.</summary>
+    public Func<byte[]>? Model { get; init; }
+
     /// <summary>Reads the package with an id from the first folder that has it.</summary>
     public static ShipPackage Load(IEnumerable<string> folders, string id)
     {

@@ -9,5 +9,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../src/Core/Core.csproj" />
+    <ProjectReference Include="../src/Original/Original.csproj" />
   </ItemGroup>
 </Project>

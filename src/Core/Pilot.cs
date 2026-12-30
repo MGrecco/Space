@@ -125,7 +125,7 @@ internal static class Pilot
 
             void Try(Drill drill)
             {
-                if (ship.Experience >= Crews.Of(drill).Needs && Crews.RestLeft(w, ship, drill) <= 0) Give(new DoDrill(ship.Id, drill));
+                if (Crews.Knows(ship, drill) && Crews.RestLeft(w, ship, drill) <= 0) Give(new DoDrill(ship.Id, drill));
             }
         }
 

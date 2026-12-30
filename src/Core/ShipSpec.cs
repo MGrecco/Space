@@ -9,7 +9,7 @@ namespace FirstLight.Core;
 /// <summary>The six sides a shield protects.</summary>
 public enum Facing { Front, Rear, Top, Bottom, Left, Right }
 
-public enum SubsystemKind { Power, Engines, Shields, Sensors, WeaponControl, Repair, Bridge }
+public enum SubsystemKind { Power, Engines, Shields, Sensors, WeaponControl, Repair, Bridge, Structure, Warp, Cloak }
 
 /// <summary>Beam: hits at once and drains a charge. Pulse: fast unguided shots.
 /// Torpedo: slow, guided, limited in number. Tractor: harmless; takes hold of a
@@ -27,7 +27,9 @@ public sealed record ShipSpec(
     IReadOnlyList<SubsystemSpec> Subsystems, IReadOnlyList<WeaponSpec> Weapons,
     IReadOnlyList<SectionSpec>? Sections = null, LookSpec? Look = null, CrewSpec? Crew = null,
     // Width, height and length, for collisions. Left out, it is as wide as Radius all around.
-    Vec3? Size = null)
+    Vec3? Size = null,
+    // Only for ships read from the original game, which then follow its rules.
+    OriginalSpec? Original = null)
 {
     [JsonIgnore] public double RadiusInMeters => Radius * Scale;
 }
@@ -70,7 +72,9 @@ public sealed record RepairSpec(int Teams, double Rate);
 /// <summary>A part that can be targeted and damaged. It stops working at or below
 /// DisabledAt (a share of its strength). Losing a critical part loses the ship.</summary>
 public sealed record SubsystemSpec(
-    string Id, string Name, SubsystemKind Kind, Vec3 Position, double Strength, double DisabledAt = 0.5, bool Critical = false);
+    string Id, string Name, SubsystemKind Kind, Vec3 Position, double Strength, double DisabledAt = 0.5, bool Critical = false,
+    // Repairs take this many times as long.
+    double Complexity = 1);
 
 /// <summary>A piece of the hull that breaks off when it has taken its strength in
 /// damage, and takes the listed parts with it for good. The model's node with the
@@ -99,7 +103,33 @@ public sealed record WeaponSpec(
     // Beam: points along a strip on the hull. It fires from the one nearest the target.
     IReadOnlyList<Vec3>? Strip = null,
     // Such as "#ff5a1f". Left out, the color of the ship's people.
-    string? Color = null);
+    string? Color = null,
+    // Beam and pulse: the share of a full charge it needs to fire.
+    double FiresAt = 1,
+    // Pulse: the share of a full charge a shot uses, so that some can fire in bursts.
+    double ShotCost = 1,
+    // Pulse and torpedo: the least seconds between two shots.
+    double Cooldown = 0,
+    // Beam: what is left of it at the very end of its range.
+    double Faintest = 0.35,
+    // Repairs take this many times as long.
+    double Complexity = 1);
+
+/// <summary>What only ships of the original game have. Any ship with this follows
+/// the original's rules where they differ from ours; docs/BC-FIDELITY.md lists them
+/// and says how sure each one is. Reserve is the second battery. The conduits are
+/// the most power a second that can flow from the plant and main battery together,
+/// and from the reserve. TractorDraw is per second while a tractor beam holds.</summary>
+public sealed record OriginalSpec(
+    double Reserve, double MainConduit, double ReserveConduit, double TractorDraw,
+    // Weapons of these types take turns: only one fires at a time.
+    IReadOnlyList<WeaponType> OneAtATime,
+    // The kinds of torpedo aboard. All tubes load from the same store.
+    IReadOnlyList<TorpedoType> Torpedoes,
+    double HullComplexity = 1);
+
+/// <summary>One kind of torpedo, how many are aboard, and how it flies.</summary>
+public sealed record TorpedoType(string Name, int Aboard, double Damage, double Speed, double TurnRate, double Guidance, string? Color = null);
 
 /// <summary>How far the arc opens to each side of forward, in degrees.</summary>
 public sealed record ArcSpec(double Left, double Right, double Down, double Up);

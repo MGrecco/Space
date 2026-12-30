@@ -307,6 +307,19 @@ public static class ShipModels
         return dart;
     }
 
+    /// <summary>A torpedo as the original game shows them: a ball of light.</summary>
+    public static Node3D Star(Color color)
+    {
+        var star = new Node3D();
+        star.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.05f, Height = 0.1f, RadialSegments = 12, Rings = 6 }, MaterialOverride = Glow(color.Lerp(Colors.White, 0.6f).ToHtml(false), 6) });
+        star.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.09f, Height = 0.18f, RadialSegments = 12, Rings = 6 }, MaterialOverride = new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = color with { A = 0.45f }, BlendMode = BaseMaterial3D.BlendModeEnum.Add, Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        } });
+        star.AddChild(new OmniLight3D { LightColor = color, LightEnergy = 0.7f, OmniRange = 2.2f });
+        return star;
+    }
+
     /// <summary>A pulse gun's shot: a short streak.</summary>
     public static Node3D Bolt(Color color) => new MeshInstance3D
     {

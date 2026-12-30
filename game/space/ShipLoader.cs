@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using FirstLight.Core;
+using FirstLight.Original;
 using Godot;
 
 namespace FirstLight.Game;
@@ -37,6 +38,47 @@ public static class ShipLoader
         return folders;
     }
 
+    /// <summary>How the names of ships of the original game begin.</summary>
+    private const string Mark = "bc:";
+
+    private static GameFolders? game;
+
+    /// <summary>The original game and its mods: the folders named with --game=, or what
+    /// is in local-game/. They are looked through once.</summary>
+    public static GameFolders Game => game ??= new(GameFolders());
+
+    private static IEnumerable<string> GameFolders()
+    {
+        var named = OS.GetCmdlineUserArgs().Where(a => a.StartsWith("--game=")).Select(a => a["--game=".Length..]).ToList();
+        if (named.Count > 0 || !OS.HasFeature("editor")) return named;
+        var local = Path.GetFullPath(ProjectSettings.GlobalizePath("res://").PathJoin("../local-game"));
+        if (!Directory.Exists(local)) return [];
+        // Several folders side by side: mods come first, and the game itself last.
+        var inside = Directory.GetDirectories(local);
+        return inside.Any(d => Path.GetFileName(d).Equals("scripts", StringComparison.OrdinalIgnoreCase)) ? [local]
+            : inside.OrderBy(d => Directory.EnumerateFiles(d, "*.exe").Any()).ThenBy(d => d, StringComparer.Ordinal);
+    }
+
+    /// <summary>The names of the original's ships, as they are chosen.</summary>
+    public static IEnumerable<string> OriginalShips => Game.Ships.Select(s => Mark + s.Name);
+
+    /// <summary>A ship by its id: one of the original's, or a package.</summary>
+    public static ShipPackage Find(string id)
+    {
+        if (!id.StartsWith(Mark)) return ShipPackage.Load(Folders(), id);
+        var source = Game.Ship(id[Mark.Length..]) ?? throw new ContentException(id, ["there is no such ship in the game folders. Start with --game= and the folder, or put it in local-game"]);
+        try
+        {
+            var ship = TrueShip.Read(Game, source);
+            foreach (var problem in ship.Problems) GD.Print($"{id}: {problem}");
+            return new(new(id, "", "ship", new Dictionary<string, string>()), ship.Spec, source.ModelFile) { Model = () => ship.Model.Glb };
+        }
+        catch (Exception e) when (e is InvalidDataException or IndexOutOfRangeException or ArgumentException or FormatException)
+        {
+            throw new ContentException(id, [e.Message]);
+        }
+    }
+
     /// <summary>Models come in any units, so each is resized to this reach. Burns,
     /// fires and debris are then in proportion on every ship.</summary>
     public const float Reach = 3.3f;
@@ -48,7 +90,8 @@ public static class ShipLoader
     {
         var document = new GltfDocument();
         var state = new GltfState();
-        if (document.AppendFromFile(package.ModelPath, state) != Error.Ok || document.GenerateScene(state) is not Node3D scene)
+        var read = package.Model is { } model ? document.AppendFromBuffer(model(), "", state) : document.AppendFromFile(package.ModelPath, state);
+        if (read != Error.Ok || document.GenerateScene(state) is not Node3D scene)
             throw new ContentException($"Package \"{package.Info.Id}\"", ["the model cannot be read as a GLB file"]);
 
         var sections = (package.Ship.Sections ?? []).Select(s => s.Id).ToHashSet();

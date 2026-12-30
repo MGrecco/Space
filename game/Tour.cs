@@ -58,6 +58,12 @@ public partial class Tour : Node
             "portrait:player -0.55,0.35,-0.7", "see:bow", "portrait:player 0.55,0.45,0.75", "see:stern", "portrait:player 0.05,-0.6,-0.65", "see:below", "portrait:",
             "press:NEXT", "press:SKIRMISH", "press:SHIELDS", "press:BEAMS", "press:TORPEDOES", "press:Aim: WHOLE SHIP", "until:fight", "see:fight", "until:hurt", "portrait:player -0.6,0.4,-0.6", "real:0.4", "see:hurt", "portrait:", "until:over",
         ],
+        // Run with --game= and a folder of the original game or a mod.
+        ["originals"] =
+        [
+            "press:PRACTICE", "type:a", "see:found", "press:first:Face bc:", "real:1", "check:facing an original", "press:PRACTICE", "type:a", "press:last:Fly bc:", "real:1", "check:flying an original",
+            "press:REPAIRS", "real:0.3", "see:theirs",
+        ],
         // Run with --their-crew=60, so that the ship can be taken.
         ["boarding"] =
         [
@@ -161,6 +167,21 @@ public partial class Tour : Node
                 switch (verb)
                 {
                     case "press": await Press(what); break;
+                    case "type":
+                    {
+                        // Writes in the box that finds ships. The letters must not work as shortcuts.
+                        var box = GetTree().Root.FindChildren("*", nameof(LineEdit), true, false).OfType<LineEdit>().First(l => l.IsVisibleInTree());
+                        box.GrabFocus();
+                        var raised = Us.ShieldsRaised;
+                        SendKey(Key.G, true);
+                        SendKey(Key.G, false);
+                        if (Us.ShieldsRaised != raised) throw new InvalidOperationException("typing worked as a shortcut");
+                        box.Text = what;
+                        box.EmitSignal(LineEdit.SignalName.TextChanged, what);
+                        await Frames(2);
+                        for (Node? n = box; n is not null; n = n.GetParent()) if (n is ScrollContainer scroll) scroll.ScrollVertical = 100000;
+                        break;
+                    }
                     case "set": Set(what.Split('=')[0], double.Parse(what.Split('=')[1])); break;
                     case "map-at":
                     {
@@ -258,6 +279,8 @@ public partial class Tour : Node
         "a leg to ride" => Us.Route.Count == 2 && !Us.Route[0].Ride && Us.Route[1].Ride,
         "on course" => World.Rocks.First(r => r.Id == "fragment") is var threat && Rocks.FateOf(World, threat) is { Strikes: true, Meets.Id: "orr" },
         "pushed aside" => World.Rocks.First(r => r.Id == "fragment").Velocity.DistanceTo(new(0, 0, -200)) > 5,
+        "facing an original" => Them.Spec.Original is not null,
+        "flying an original" => Us.Spec.Original is not null,
         "map open" => main.Map.Visible,
         "map closed" => !main.Map.Visible,
         "moon chosen" => Us.Target == "orr",
@@ -270,7 +293,7 @@ public partial class Tour : Node
         "intercepting" => Us.Maneuver.Kind == ManeuverKind.Intercept,
         "shields up" => Us.ShieldsRaised,
         "shield power" => Us.Power[PowerSystem.Shields] == 1.25,
-        "aiming" => Us.TargetPart?.StartsWith("drive") == true,
+        "aiming" => Them.Subsystems.Any(p => p.Id == Us.TargetPart && p.Spec.Kind == SubsystemKind.Engines),
         "scanned" => Us.Contacts.Any(c => c.Id == Us.Target && c.Scanned),
         "by hand" => Us.Maneuver.Kind == ManeuverKind.Helm && Us.Maneuver.Turn == Vec3.Zero,
         "kept in view" => inView > 0.97,
@@ -358,7 +381,10 @@ public partial class Tour : Node
 
     private async Task Press(string what)
     {
-        var button = Visible<BaseButton>().FirstOrDefault(b => b.AccessibilityName == what)
+        // "first:" and "last:" press one of several whose names begin alike.
+        var button = (what.Split(':', 2) is ["first" or "last", var start]
+            ? what.StartsWith("first") ? Visible<BaseButton>().FirstOrDefault(b => b.AccessibilityName.StartsWith(start)) : Visible<BaseButton>().LastOrDefault(b => b.AccessibilityName.StartsWith(start))
+            : Visible<BaseButton>().FirstOrDefault(b => b.AccessibilityName == what))
             ?? throw new InvalidOperationException("there is no such tile");
         if (button.Disabled) throw new InvalidOperationException("the button is disabled");
         for (Node? n = button; n is not null; n = n.GetParent()) if (n is ScrollContainer scroll) scroll.EnsureControlVisible(button);

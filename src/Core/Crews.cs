@@ -40,7 +40,7 @@ public static class Crews
     /// <summary>A crew learns from what it comes through.</summary>
     internal static void Learn(Ship? ship, double amount)
     {
-        if (ship is not null) ship.Experience = Math.Min(100, ship.Experience + amount);
+        if (ship is { Spec.Original: null }) ship.Experience = Math.Min(100, ship.Experience + amount);
     }
 
     /// <summary>For each drill: the experience it takes, how long it lasts, and
@@ -52,6 +52,9 @@ public static class Crews
         _ => (75, 8, 120)
     };
 
+    /// <summary>True if a crew has learned a drill.</summary>
+    public static bool Knows(Ship ship, Drill drill) => ship.Spec.Original is null && ship.Experience >= Of(drill).Needs;
+
     public static bool Doing(World w, Ship ship, Drill drill) => w.Time < ship.drillUntil[(int)drill];
 
     /// <summary>Seconds until a drill can be done again.</summary>
@@ -60,6 +63,7 @@ public static class Crews
     internal static string? Do(World w, Ship ship, Drill drill)
     {
         var (needs, lasts, rest) = Of(drill);
+        if (ship.Spec.Original is not null) return "ships of the original game have no such drill";
         if (ship.Experience < needs) return $"that takes a {Rank(needs)} crew";
         if (RestLeft(w, ship, drill) > 0) return "the crew needs a moment before doing that again";
         if (drill == Drill.ReinforceShield && Reinforce(w, ship) is { } reason) return reason;
@@ -113,6 +117,7 @@ public static class Crews
     /// <summary>What stops a strike team from crossing, or null.</summary>
     public static string? WhyNotBoard(World w, Ship ship)
     {
+        if (w.off.Contains(Addition.Boarding)) return "boarding is switched off";
         if (w.FindShip(ship.Target) is not { Destroyed: false } target || !ship.Sees(target.Id)) return "no ship to board";
         if (target.Faction == ship.Faction) return "that ship is on our side";
         if (ship.StrikeTeam < 1) return "no strike teams are left";

@@ -3,6 +3,8 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
+using FirstLight.Core;
+using FirstLight.Original;
 
 namespace FirstLight.BcConvert;
 
@@ -16,6 +18,13 @@ internal static class Program
             case ["list", var mod]:
                 foreach (var ship in ModShip.Find(mod)) Console.WriteLine(ship.Name);
                 return 0;
+            case ["report", var folder, var name]:
+                var game = new GameFolders([folder]);
+                if (game.Ship(name) is not { } found) { Console.Error.WriteLine($"{name}: there is no such ship. \"bc-convert list\" shows them."); return 1; }
+                Console.Write(SettingsReport.Write(TrueShip.Read(game, found)));
+                return 0;
+            case ["duel", var folder, .. { Length: > 1 } pair]: return Duel(new GameFolders([folder]), pair);
+            case ["true", var folder]: return ReadAll(new GameFolders([folder]));
             case ["convert", var mod, var output, .. { Length: > 0 } names]: return Convert(mod, output, names);
         }
         Console.Error.WriteLine("""
@@ -24,6 +33,9 @@ internal static class Program
 
               bc-convert list    <mod folder>                          the ships in a mod
               bc-convert check   <mod folder>                          try to read them all
+              bc-convert report  <mod folder> <ship>                   each setting, used or not
+              bc-convert true    <mod folder>                          read them all as the engine does
+              bc-convert duel    <mod folder> <ship> <ship> ...        let pairs fight, and say how it went
               bc-convert convert <mod folder> <output folder> <ship>... convert some
             """);
         return 2;
@@ -50,6 +62,54 @@ internal static class Program
             }
         }
         return failed == 0 ? 0 : 1;
+    }
+
+    /// <summary>Each two ships named fight by themselves, for ten minutes at most.</summary>
+    private static int Duel(GameFolders game, string[] names)
+    {
+        foreach (var pair in names.Chunk(2).Where(p => p.Length == 2))
+        {
+            if (pair.Select(game.Ship).ToList() is not [{ } a, { } b]) { Console.Error.WriteLine($"{string.Join(" or ", pair)}: there is no such ship."); return 1; }
+            var session = new Session();
+            foreach (var addition in Enum.GetValues<Addition>()) session.Send(new TurnOff(addition));
+            foreach (var side in new[] { "a", "b" })
+                session.Send(new AddFaction(new Faction(side, side, new Shift(0, 0, 0), new Dictionary<Gesture, Shift>(), Shame: 100, Discipline: 100)));
+            session.Send(new AddShip("a", TrueShip.Read(game, a).Spec, "a", Vec3.Zero, Vec3.Ahead, new Order(OrderKind.Attack, "b")));
+            session.Send(new AddShip("b", TrueShip.Read(game, b).Spec, "b", new Vec3(0, 1500, -26000), new Vec3(0, 0, 1), new Order(OrderKind.Attack, "a")));
+            var world = session.World;
+            if (world.Ships.Count < 2) { Console.WriteLine($"{a.Name} - {b.Name}: refused. {world.Events[^1].Detail}"); continue; }
+            Ship first = world.Ships[0], second = world.Ships[1];
+            while (world.Seconds < 600 && !first.Destroyed && !second.Destroyed && !first.Surrendered && !second.Surrendered) session.Send(new Tick());
+            double Dealt(EventKind kind, Ship to) => world.Events.Where(e => e.Kind == kind && e.Ship == to.Id).Sum(e => e.Amount);
+            Console.WriteLine($"{a.Name} - {b.Name}: {world.Seconds:0} s. " + string.Join("; ", new[] { first, second }.Select(s =>
+                $"{(s.Destroyed ? "LOST" : s.Surrendered ? "gave up" : "afloat")} hull {s.Hull / s.Spec.Hull * 100:0}%, took {Dealt(EventKind.ShieldHit, s):0} on shields and {Dealt(EventKind.HullHit, s):0} on the hull, battery {s.Battery / Math.Max(1, s.Spec.Power.Battery) * 100:0}%, supply {s.Supply:0.00}, parts lost {s.Parts.Count(p => p.Destroyed)}/{s.Parts.Count()}")));
+        }
+        return 0;
+    }
+
+    /// <summary>Reads every ship the way the engine does, numbers and all.</summary>
+    private static int ReadAll(GameFolders game)
+    {
+        int good = 0, bad = 0;
+        var problems = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        foreach (var source in game.Ships)
+        {
+            try
+            {
+                var ship = TrueShip.Read(game, source);
+                if (ShipFile.Check(ship.Spec) is { Count: > 0 } wrong) { bad++; Console.WriteLine($"{source.Name}: {string.Join("; ", wrong)}"); }
+                else good++;
+                foreach (var problem in ship.Problems) problems[problem] = problems.GetValueOrDefault(problem) + 1;
+            }
+            catch (Exception e) when (e is InvalidDataException or ArgumentException or IndexOutOfRangeException or FormatException)
+            {
+                bad++;
+                Console.WriteLine($"{source.Name}: {e.Message}");
+            }
+        }
+        foreach (var (problem, count) in problems.OrderByDescending(p => p.Value)) Console.WriteLine($"{count,5}  {problem}");
+        Console.WriteLine($"{good} ships can be used, {bad} cannot.");
+        return bad == 0 ? 0 : 1;
     }
 
     /// <summary>Reads every ship in a mod without writing anything, and says how it went.</summary>

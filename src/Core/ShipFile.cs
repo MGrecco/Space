@@ -57,6 +57,15 @@ public static class ShipFile
             var (part, at) = (s.Subsystems[i], $"subsystems[{i}] \"{s.Subsystems[i].Id}\"");
             Positive(part.Strength, $"{at}.strength");
             Share(part.DisabledAt, $"{at}.disabledAt");
+            Positive(part.Complexity, $"{at}.complexity");
+        }
+        if (s.Original is { } original)
+        {
+            NotNegative(original.Reserve, "original.reserve");
+            NotNegative(original.MainConduit, "original.mainConduit");
+            NotNegative(original.ReserveConduit, "original.reserveConduit");
+            Positive(original.HullComplexity, "original.hullComplexity");
+            foreach (var kind in original.Torpedoes) Positive(kind.Speed, $"original.torpedoes \"{kind.Name}\".speed");
         }
         for (var i = 0; i < s.Weapons.Count; i++) CheckWeapon(s.Weapons[i], $"weapons[{i}] \"{s.Weapons[i].Id}\"");
 
@@ -102,9 +111,14 @@ public static class ShipFile
             Share(w.DisabledAt, $"{at}.disabledAt");
             Require(w.Forward.Length > 0.001 && w.Up.Length > 0.001 && w.Forward.Direction().Cross(w.Up.Direction()).Length > 0.001,
                 at, "forward and up must be two different directions");
-            Require(w.Arc.Left is >= 0 and <= 180 && w.Arc.Right is >= 0 and <= 180, $"{at}.arc", "left and right must be from 0 to 180");
-            Require(w.Arc.Down is >= 0 and <= 90 && w.Arc.Up is >= 0 and <= 90, $"{at}.arc", "down and up must be from 0 to 90");
-            if (w.Type == WeaponType.Tractor) { Positive(w.Pull, $"{at}.pull"); return; }
+            Require(w.Arc.Left is >= -180 and <= 180 && w.Arc.Right is >= -180 and <= 180 && w.Arc.Left + w.Arc.Right > 0, $"{at}.arc", "left and right must be from -180 to 180, and leave some room between them");
+            Require(w.Arc.Down is >= -90 and <= 90 && w.Arc.Up is >= -90 and <= 90 && w.Arc.Down + w.Arc.Up > 0, $"{at}.arc", "down and up must be from -90 to 90, and leave some room between them");
+            Require(w.FiresAt is > 0 and <= 1, $"{at}.firesAt", "must be more than 0, up to 1");
+            Require(w.ShotCost is > 0 and <= 1, $"{at}.shotCost", "must be more than 0, up to 1");
+            Require(w.Faintest is >= 0 and <= 1, $"{at}.faintest", "must be from 0 to 1");
+            NotNegative(w.Cooldown, $"{at}.cooldown");
+            Positive(w.Complexity, $"{at}.complexity");
+            if (w.Type == WeaponType.Tractor) { Require(w.Pull != 0, $"{at}.pull", "cannot be 0"); return; }
             if (w.Type == WeaponType.Beam) Positive(w.Duration, $"{at}.duration");
             else Positive(w.Speed, $"{at}.speed");
             if (w.Type != WeaponType.Torpedo) return;

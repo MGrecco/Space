@@ -6,7 +6,8 @@ from your own copy of the game. None of that content is part of this repository;
 two ships that come with the engine are original.
 
 **Status:** version 0.3 is under way (`docs/SCOPE-0.3.md`). Today you can fight on the
-practice range, with our own ships or converted ones.
+practice range, with our own ships or with ships read straight from your copy of the
+game or a mod. `docs/BC-FIDELITY.md` says how close they are to the original.
 
 - Engine: Godot 4 (.NET / C#)
 - Platforms: macOS (Apple Silicon) and Windows
@@ -33,6 +34,24 @@ System Settings, Privacy & Security. On Windows, choose More info, then Run anyw
 To run the game from the source, open `game/project.godot` in Godot and press Play. You command
 the *Meridian* on the practice range; the PRACTICE drawer changes the ships and what
 the other one does.
+
+### Ships from the original game
+
+Put your copy of the game, and any mods, in `local-game/`, each in a folder of its
+own. Git ignores that folder. Or name the folders when you start, mods first:
+
+```
+godot --path game -- --game=/path/to/mod --game=/path/to/game
+```
+
+The PRACTICE drawer then finds any of their ships by name, to fly or to face. To start
+with two of them, add `--player=bc:Name --other=bc:Name`. Nothing in those folders is
+ever changed.
+
+Boarding, morale, mutiny and riding currents are our own additions and are off. Add
+`--with-additions` to have them; their controls are hidden otherwise.
+
+### Playing
 
 Everything is on the command deck at the bottom: press a tile to give an order,
 and it stays lit while the order stands. Press or drag the upright scales to set
@@ -72,6 +91,7 @@ godot --path game -- --tour=battle --shots=/a/folder/for/screenshots
 | Folder | Contents |
 | --- | --- |
 | `src/Core` | The simulation: every rule, with no engine references |
+| `src/Original` | Reads the ships of the original game |
 | `tests/Core.Tests` | Tests for the rules |
 | `content/packages` | The ships; see `docs/SHIP-FORMAT.md` |
 | `game` | The Godot project: what the player sees |

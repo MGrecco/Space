@@ -27,6 +27,7 @@ internal static class Reducer
                 w.topics.RemoveAll(t => t.Id == c.Topic.Id);
                 w.topics.Add(c.Topic);
                 break;
+            case TurnOff c: w.off.Add(c.What); break;
             case RemoveTopic c: w.topics.RemoveAll(t => t.Id == c.Id); break;
             case IShipCommand c:
                 if (w.FindShip(c.Ship) is not { Destroyed: false } ship) w.Report(EventKind.Refused, c.Ship, detail: "no such ship");
@@ -171,6 +172,7 @@ internal static class Reducer
                 ship.TowedBy = c.By;
                 return null;
 
+            case ChooseTorpedo c: return Torpedoes.Choose(w, ship, c.Kind);
             case Board _: return Crews.Board(w, ship);
             case DoDrill c: return Crews.Do(w, ship, c.Drill);
 

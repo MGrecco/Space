@@ -293,7 +293,7 @@ public partial class Main : Node
 
     public override void _Input(InputEvent e)
     {
-        if (e is not InputEventKey { Echo: false } key) return;
+        if (e is not InputEventKey { Echo: false } key || GetViewport().GuiGetFocusOwner() is LineEdit) return; // someone is typing
         if (key.Pressed && Shortcut(key.PhysicalKeycode, key.ShiftPressed))
         {
             GetViewport().SetInputAsHandled(); // or it would also press the focused button
@@ -313,6 +313,7 @@ public partial class Main : Node
             case Key.Tab: ToggleMap(); return true;
             case Key.Escape when map.Visible: if (!map.StopChoosing()) ToggleMap(); return true;
             case Key.Key7: FollowCourse(); return true;
+            case Key.Key8 when Session.World.Off.Contains(Addition.Currents): return true;
             case Key.Key8: if (!map.Visible) ToggleMap(); map.ToggleRiding(); return true;
             case Key.C: NextCamera(); return true;
             case Key.G: deck.ToggleShields(); return true;

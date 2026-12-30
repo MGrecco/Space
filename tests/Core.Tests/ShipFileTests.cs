@@ -27,7 +27,7 @@ public class ShipFileTests
     [InlineData("\"kind\": \"sensors\"", "\"kind\": \"bridge\"", "needs at least one of kind \"sensors\"")]
     [InlineData("\"parts\": [\"beam-keel\"]", "\"parts\": [\"plant\"]", "is critical, so it cannot be in a section")]
     [InlineData("\"parts\": [\"beam-keel\"]", "\"parts\": [\"rudder\"]", "there is no subsystem or weapon \"rudder\"")]
-    [InlineData("\"up\": 90", "\"up\": 95", "down and up must be from 0 to 90")]
+    [InlineData("\"up\": 90", "\"up\": 95", "down and up must be from -90 to 90")]
     public void Mistakes_are_explained(string from, string to, string problem)
     {
         var at = Text.IndexOf(from, StringComparison.Ordinal);
