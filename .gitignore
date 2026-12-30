@@ -32,3 +32,6 @@ Thumbs.db
 *.nif
 *.NIF
 /local-test-models/
+
+# The original game, from the player's own copy. Never commit it.
+/local-game/

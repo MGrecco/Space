@@ -1,5 +1,7 @@
 # Version 0.2 scope: patrols
 
+> **History.** Replaced by `SCOPE-0.3.md` on 29 December 2026. Milestones 1 and 2 were built.
+
 Approved by Miguel on 27 December 2026. This is the contract for all new work.
 `SCOPE-0.1.md` applies only to what is left to close that version (milestone 0 below).
 
