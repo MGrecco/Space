@@ -40,17 +40,6 @@ public partial class Main : Node
 
     /// <summary>For pictures: the view without the deck.</summary>
     public bool DeckHidden { set => root.Visible = !value; }
-    private MissionScreen? screen;
-    private PanelContainer? hold, outcome, speech;
-    private Line? lastSaid;
-    private string spoken = "";
-    private Label? patience;
-    private string? held;
-
-    /// <summary>The mission being played, with its ships and the captain's standing
-    /// orders; null on the practice range.</summary>
-    private (Mission Mission, IReadOnlyDictionary<string, ShipPackage> Packages, IReadOnlyDictionary<string, string> Orders)? chosen;
-
     private Ship Us => Session.World.FindShip(Cast.Player)!;
 
     public override void _Ready()
@@ -74,10 +63,7 @@ public partial class Main : Node
         FitDetail();
         Sounds.Silent = OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--tour="));
         AddChild(sounds);
-        const string mission = "--mission=";
-        if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith(mission)) is { } asked) ShowMissions(asked[mission.Length..]);
-        else if (Tour.StartsInPractice) Start();
-        else ShowMissions();
+        Start();
         Tour.StartIfAsked(this);
     }
 
@@ -87,18 +73,9 @@ public partial class Main : Node
     {
         if (stage is not null) { RemoveChild(stage); stage.QueueFree(); }
         Ui.Clear(root);
-        (screen, hold, outcome, held, speech, patience, lastSaid, spoken) = (null, null, null, null, null, null, null, "");
         Session = new Session();
-        if (chosen is var (mission, packages, orders))
-        {
-            Session.Send(new StartMission(mission, packages.ToDictionary(p => p.Key, p => p.Value.Ship), orders));
-            Cast.Begin(Session.World, mission.Ships.Select(s => KeyValuePair.Create(s.Id, packages[s.Package])));
-        }
-        else
-        {
-            foreach (var command in Sandbox.Setup()) Session.Send(command);
-            Cast.Begin(Session.World, Sandbox.Packages);
-        }
+        foreach (var command in Sandbox.Setup()) Session.Send(command);
+        Cast.Begin(Session.World, Sandbox.Packages);
         (eventsShown, untilStep, pace, Paused, handTurn) = (0, 0, 0, false, Vec3.Zero);
 
         AddChild(stage = new Node());
@@ -110,7 +87,7 @@ public partial class Main : Node
         root.AddChild(markers);
         markers.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
 
-        // Under the warnings and the conversation, which matter just as much with it open.
+        // Under the warnings, which matter just as much with it open.
         map = new TacticalMap(Session.World);
         map.Chosen += id => Send(new SetTarget(Us.Id, id));
         map.Steered += direction => deck.Course(direction, Math.Max(deck.SpeedOrdered, 0.25));
@@ -151,100 +128,7 @@ public partial class Main : Node
         AddStations();
         Place(TimeBar(), 1, 0, 1, 0, -870, 10, -10, 52);
         Step(); // so that sensors have looked around once
-        if (chosen is null && Sandbox.Problem is { } problem) Alert(problem);
-    }
-
-    /// <summary>The opening screen, over a quiet view of space. Naming a mission opens
-    /// its briefing.</summary>
-    private void ShowMissions(string? open = null)
-    {
-        chosen = null;
-        Start();
-        Ui.Clear(root);
-        space.Portrait = (Cast.Player, new Vector3(-0.9f, 0.35f, -0.95f));
-        root.AddChild(screen = new MissionScreen(open, (mission, packages, orders) =>
-        {
-            chosen = mission is null ? null : (mission, packages!, orders!);
-            Callable.From(Start).CallDeferred();
-        }));
-        screen.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-    }
-
-    /// <summary>What someone is saying, large and by itself, until it has been read;
-    /// and once they are done, what the captain can say to it. Space goes on behind.</summary>
-    private void ShowSpeech()
-    {
-        var mission = Session.World.Mission;
-        var line = mission?.Speaking;
-        var replies = line is null && mission is { Conversation: not null } ? mission.Replies : [];
-        var now = line is not null ? line.Who + line.Text + mission!.SpeakingUntil : string.Join("|", replies.Select(r => r.Id));
-        if (patience is not null && mission?.PatienceUntil is { } until) {
-            // No one is hurried before they need to be.
-            var left = (until - Session.World.Time) / World.TicksPerSecond;
-            patience.Text = left > 25 ? "" : $"They are waiting for an answer: {Math.Max(0, left)} s";
-        }
-        if (now == spoken) return;
-        spoken = now;
-        patience = null;
-        if (speech is not null) { root.RemoveChild(speech); speech.QueueFree(); speech = null; }
-        if (line is null && replies.Count == 0 || lastSaid is null) return;
-        var color = lastSaid.Alarm ? Ui.Alarm : Callouts.IsStranger(Session.World, lastSaid.Who) ? Ui.Twilight : Ui.Current;
-        var content = Ui.Column(7, Ui.Voice(lastSaid.Who, lastSaid.Text, color, line is null ? 17 : 21));
-        content.MouseFilter = Control.MouseFilterEnum.Ignore;
-        if (line is not null)
-        {
-            var next = Ui.Small("Enter: go on");
-            next.HorizontalAlignment = HorizontalAlignment.Right;
-            content.AddChild(next);
-        }
-        else
-        {
-            for (var i = 0; i < replies.Count; i++)
-            {
-                var id = replies[i].Id;
-                content.AddChild(new Tile(replies[i].Words, Ui.Ink, () => Send(new Say(Us.Id, id)), $"{i + 1}", 40));
-            }
-            if (mission!.Advisers.Count > 0)
-            {
-                var ask = Ui.Row(6, Ui.Inline(Ui.Small("Ask")));
-                foreach (var who in mission.Advisers) ask.AddChild(new Tile(who.ToUpperInvariant(), Ui.Current, () => Send(new Ask(Us.Id, who)), height: 28));
-                content.AddChild(ask);
-            }
-            if (mission.PatienceUntil is not null) content.AddChild(patience = Ui.Small("", Ui.Twilight));
-        }
-        speech = Ui.Panel(content, color, 0.86f);
-        speech.MouseFilter = Control.MouseFilterEnum.Ignore;
-        speech.GrowVertical = Control.GrowDirection.Begin;
-        Place(speech, 0, 1, 1, 1, 410, -Deck.Height - 22, -574, -Deck.Height - 22);
-    }
-
-    /// <summary>An officer's objection, and the captain's two answers to it.</summary>
-    private void ShowHold()
-    {
-        var id = Session.World.Mission?.Hold;
-        if (id == held) return;
-        held = id;
-        if (hold is not null) { root.RemoveChild(hold); hold.QueueFree(); hold = null; }
-        if (id is null) return;
-        var asked = Session.World.Mission!.Mission.Holds!.First(h => h.Id == id);
-        var answers = Ui.Row(10, new Tile(asked.Respect.ToUpperInvariant(), Ui.Current, () => Send(new AnswerHold(Us.Id, false)), height: 46), new Tile(asked.Override.ToUpperInvariant(), Ui.Alarm, () => Send(new AnswerHold(Us.Id, true)), height: 46));
-        hold = Ui.Panel(Ui.Column(12, Ui.Voice(asked.Who, asked.Text, Ui.Alarm, 18), answers), Ui.Alarm);
-        Place(hold, 0, 0, 1, 0, 410, 210, -574, 210);
-    }
-
-    /// <summary>How the mission ended, with space still going by behind it.</summary>
-    private void ShowOutcome()
-    {
-        if (outcome is not null || Session.World.Mission is not { Ending: { } id } mission) return;
-        var lines = Ui.Column(12, Ui.Heading(mission.Mission.Endings.First(e => e.Id == id).Title, 40));
-        foreach (var line in mission.Outcome) lines.AddChild(Ui.Column(2, Ui.Section(line.Who), Ui.Text(line.Text, size: 17)));
-        lines.AddChild(Ui.Row(10,
-            new Tile("STAY HERE", Ui.Twilight, () => outcome!.Visible = false, height: 44),
-            new Tile("PLAY AGAIN", Ui.Current, () => Callable.From(Start).CallDeferred(), height: 44),
-            new Tile("ALL MISSIONS", Ui.Current, () => Callable.From(() => ShowMissions()).CallDeferred(), height: 44)));
-        outcome = Ui.Panel(lines, Ui.Line, 0.88f);
-        if (drawers.Shown != "") drawers.Toggle(drawers.Shown);
-        Place(outcome, 0.5f, 0, 0.5f, 0, -340, 90, 340, 90);
+        if (Sandbox.Problem is { } problem) Alert(problem);
     }
 
     /// <summary>The deck and drawers of the ship the player commands.</summary>
@@ -290,21 +174,12 @@ public partial class Main : Node
         row.AddChild(camera);
         sound = new Tile("SOUND", color, () => { Sounds.NextLevel(); Refresh(); }, "/", 34);
         row.AddChild(sound);
-        row.AddChild(new Tile("MISSIONS", color, () => Callable.From(() => ShowMissions()).CallDeferred(), height: 34));
         row.AddChild(new Tile("RESTART", color, () => Callable.From(Start).CallDeferred(), height: 34));
         return row;
     }
 
     public override void _Process(double delta)
     {
-        if (screen is not null)
-        {
-            // Behind the opening screen the ship only turns slowly.
-            var (id, from) = space.Portrait!.Value;
-            space.Portrait = (id, from.Rotated(Vector3.Up, (float)delta * 0.03f));
-            space.Draw(1, (float)delta, 1);
-            return;
-        }
         if (!Paused)
         {
             // If the computer falls behind, time slows down rather than skipping.
@@ -357,11 +232,7 @@ public partial class Main : Node
         deck.Refresh();
         drawers.Refresh();
         space.Track();
-        ending.Text = w.Mission?.Ending is null ? Outcome(w) : "";
-        ShowSpeech();
-        ShowHold();
-        if (speech is not null) speech.Visible = hold is null; // one question at a time
-        ShowOutcome();
+        ending.Text = Outcome(w);
     }
 
     private string Outcome(World w)
@@ -388,9 +259,6 @@ public partial class Main : Node
             said.Add(($"{seconds / 60:00}:{seconds % 60:00}", who, text, color));
             drawers.AddToLog(said[^1].Time, who, text, color);
             if (color == Ui.Alarm && e.Ship == Cast.Player) Alert(text);
-            if (e.Kind == EventKind.Said) lastSaid = new Line(e.Other!, e.Detail!, e.Amount > 0);
-            if (e.Kind == EventKind.Said && w.Mission!.Ending is null) pace = 0; // no one can read at eight times the speed
-            if (e.Kind is EventKind.HoldRaised or EventKind.Said) continue; // it has a panel of its own
             var line = Ui.Panel(Ui.Voice(who, text, color, 14), opacity: 0.55f);
             line.MouseFilter = Control.MouseFilterEnum.Ignore;
             callouts.AddChild(line);
@@ -425,7 +293,7 @@ public partial class Main : Node
 
     public override void _Input(InputEvent e)
     {
-        if (screen is not null || e is not InputEventKey { Echo: false } key) return;
+        if (e is not InputEventKey { Echo: false } key) return;
         if (key.Pressed && Shortcut(key.PhysicalKeycode, key.ShiftPressed))
         {
             GetViewport().SetInputAsHandled(); // or it would also press the focused button
@@ -436,19 +304,11 @@ public partial class Main : Node
 
     private bool Shortcut(Key key, bool shift)
     {
-        // While the captain has something to say, the number keys say it.
-        if (key is >= Key.Key1 and <= Key.Key9 && speech is not null && hold is null && Session.World.Mission is { SomeoneSpeaks: false, Replies: { Count: > 0 } replies })
-        {
-            var number = (int)(key - Key.Key1);
-            if (number < replies.Count) Send(new Say(Us.Id, replies[number].Id));
-            return true;
-        }
         switch (key)
         {
             case Key.Space: TogglePause(); return true;
             case Key.Equal: ChangePace(1); return true;
             case Key.Minus: ChangePace(-1); return true;
-            case Key.Enter or Key.KpEnter when Session.World.Mission?.Speaking is not null: Send(new Continue(Us.Id)); return true;
             case Key.Tab when shift: NextTarget(); return true;
             case Key.Tab: ToggleMap(); return true;
             case Key.Escape when map.Visible: if (!map.StopChoosing()) ToggleMap(); return true;
@@ -481,7 +341,7 @@ public partial class Main : Node
             case Key.U: drawers.Toggle("REPAIRS"); return true;
             case Key.J: drawers.Toggle("FINDINGS"); return true;
             case Key.P: drawers.Toggle("LOG"); return true;
-            case Key.Key0: drawers.Toggle(Session.World.Mission is null ? "PRACTICE" : "MISSION"); return true;
+            case Key.Key0: drawers.Toggle("PRACTICE"); return true;
             default: return false;
         }
     }

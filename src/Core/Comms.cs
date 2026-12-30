@@ -5,11 +5,23 @@
 namespace FirstLight.Core;
 
 /// <summary>Hails, and how captains take what others do.</summary>
-internal static class Comms
+public static class Comms
 {
+    /// <summary>How far each gesture goes on the escalation ladder.</summary>
+    private static readonly Dictionary<Gesture, Escalation> Steps = new()
+    {
+        [Gesture.ShieldsRaised] = Escalation.ShieldsUp, [Gesture.Warning] = Escalation.Threat, [Gesture.Demand] = Escalation.Threat,
+        [Gesture.WeaponsLocked] = Escalation.Threat, [Gesture.Attack] = Escalation.Force,
+    };
+
+    /// <summary>How far the player has gone against a ship so far.</summary>
+    public static Escalation EscalationWith(World w, string ship) =>
+        w.FindShip(ship)?.stances.TryGetValue(w.Player ?? "", out var stance) != true ? Escalation.Talk
+        : stance!.seen.Keys.Select(g => Steps.GetValueOrDefault(g)).DefaultIfEmpty().Max();
+
     private const int ThinkingTime = 3 * World.TicksPerSecond;
 
-    public static string? Hail(World w, Ship ship, string target, Gesture tone, string? about)
+    internal static string? Hail(World w, Ship ship, string target, Gesture tone, string? about)
     {
         if (about is not null)
         {
@@ -27,8 +39,8 @@ internal static class Comms
 
     /// <summary>Sends the answers that are due. Offers and requests are accepted
     /// if there is enough trust, and demands if the captain sees no way out; any
-    /// other hail, and any topic, is acknowledged for the mission to follow up.</summary>
-    public static void Answer(World w)
+    /// other hail, and any topic, is acknowledged for the caller to follow up.</summary>
+    internal static void Answer(World w)
     {
         for (var i = 0; i < w.answers.Count; i++)
         {
@@ -37,7 +49,6 @@ internal static class Comms
             w.answers.RemoveAt(i--);
             if (w.FindShip(a.From) is not { Destroyed: false } from || w.FindShip(a.To) is not { Destroyed: false } to) continue;
             // In a conversation the captain answers in words.
-            if (w.Mission is { Conversation: { } open } m && m.Mission.Conversations!.First(c => c.Id == open).With == a.From) continue;
             var (stance, faction) = (StanceOf(w, from, a.To), w.factions[from.Faction]);
             bool? agrees = a.Topic is not null ? null : a.Tone switch
             {
@@ -56,12 +67,12 @@ internal static class Comms
     }
 
     /// <summary>Everyone who can see a ship takes note of what it does.</summary>
-    public static void Notice(World w, Ship actor, Gesture gesture)
+    internal static void Notice(World w, Ship actor, Gesture gesture)
     {
         foreach (var other in w.ships) if (other != actor && !other.Destroyed && other.Sees(actor.Id)) React(w, other, actor, gesture);
     }
 
-    public static void React(World w, Ship captain, Ship actor, Gesture gesture)
+    internal static void React(World w, Ship captain, Ship actor, Gesture gesture)
     {
         var values = w.factions[captain.Faction].Values;
         StanceOf(w, captain, actor.Id).Take(gesture, values.TryGetValue(gesture, out var shift) ? shift : default);

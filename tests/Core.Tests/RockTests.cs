@@ -183,26 +183,6 @@ public class RockTests
     }
 
     [Fact]
-    public void A_mission_can_set_one_adrift()
-    {
-        const string text = """
-            { "id": "rocks", "title": "x", "summary": "x", "player": "us",
-              "factions": [ { "id": "concord", "name": "x", "firstStance": {}, "values": {} } ],
-              "bodies": [ { "id": "moon", "name": "Moon", "position": [0, 0, -60000], "radius": 9000 },
-                          { "id": "rock", "name": "Rock", "position": [0, 0, -40000], "radius": 300, "velocity": [0, 0, -500], "mass": 2e8, "flaw": [0, 1, 0] } ],
-              "ships": [ { "id": "us", "package": "meridian", "faction": "concord", "position": [0, 0, 0] } ],
-              "triggers": [ { "id": "hit", "when": { "event": { "kind": "struck", "ship": "rock", "other": "moon" } }, "do": [ { "end": "x" } ] },
-                            { "id": "piece", "when": { "event": { "kind": "struck", "ship": "rock-2-1" } }, "do": [ { "end": "x" } ] } ],
-              "endings": [ { "id": "x", "title": "x", "lines": [] } ] }
-            """;
-        var game = new Session().Do(new StartMission(MissionFile.Read(text, "rocks"), new Dictionary<string, ShipSpec> { ["meridian"] = Setup.Meridian }), new Tick());
-        Assert.DoesNotContain(game.World.Events, e => e.Kind == EventKind.Refused);
-        Assert.Equal(2e8, TheRock(game).Mass);
-        Assert.Contains("moon-1", Assert.Single(MissionFile.Check(MissionFile.Read(text.Replace("rock-2-1", "moon-1"), "rocks"), new Dictionary<string, ShipSpec> { ["meridian"] = Setup.Meridian })));
-        game.Until(() => game.World.Mission!.Ending == "x", 60);
-    }
-
-    [Fact]
     public void It_all_replays_exactly()
     {
         var game = With(new(0, 0, -5000), new(0, 30, 0), strength: 900).Do(new SetTarget("us", "rock"), new OpenFire("us", WeaponType.Beam), new OpenFire("us", WeaponType.Torpedo)).Run(40);

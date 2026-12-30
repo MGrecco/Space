@@ -44,9 +44,6 @@ public sealed class Stance
     /// effect each time.</summary>
     public IReadOnlyDictionary<Gesture, int> Seen => seen;
 
-    internal void Move(StanceChange by) =>
-        (Fear, Trust, Standing) = (Math.Clamp(Fear + by.Fear, 0, 100), Math.Clamp(Trust + by.Trust, 0, 100), Math.Clamp(Standing + by.Standing, 0, 100));
-
     internal void Take(Gesture gesture, Shift shift)
     {
         seen.TryGetValue(gesture, out var times);
@@ -57,3 +54,6 @@ public sealed class Stance
         Standing = Math.Clamp(Standing + shift.Standing / divisor, 0, 100);
     }
 }
+
+/// <summary>How far the player has gone against another ship: the escalation ladder.</summary>
+public enum Escalation { Talk, ShieldsUp, Threat, Force }

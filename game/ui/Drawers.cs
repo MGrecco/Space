@@ -22,8 +22,6 @@ public partial class Drawers : Control
 
     private World World => session.World;
     private Ship Us => World.FindShip(Cast.Player)!;
-    /// <summary>True while someone is speaking: one conversation at a time.</summary>
-    private bool Busy => World.Mission is { Ending: null, Talking: true };
     private Ship? TargetShip => World.FindShip(Us.Target);
 
     /// <summary>The name of the open drawer, or empty.</summary>
@@ -40,8 +38,7 @@ public partial class Drawers : Control
         Add("REPAIRS", "U", Repairs());
         Add("FINDINGS", "J", Findings());
         Add("LOG", "P", Ui.Scroll(log));
-        if (World.Mission is null) Add("PRACTICE", "0", Practice(restart));
-        else Add("MISSION", "0", Mission(World.Mission));
+        Add("PRACTICE", "0", Practice(restart));
 
         void Add(string name, string key, Control content)
         {
@@ -85,7 +82,7 @@ public partial class Drawers : Control
         {
             var (tone, title) = option;
             var tile = new Tile(title, Color, () => send(new Hail(Us.Id, Us.Target ?? "", tone)), height: 44) { SizeFlagsVertical = SizeFlags.Fill };
-            updates.Add(() => tile.Show(false, !Busy && TargetShip is { Destroyed: false, Surrendered: false }));
+            updates.Add(() => tile.Show(false, TargetShip is { Destroyed: false, Surrendered: false }));
             return (Control)tile;
         }));
 
@@ -95,14 +92,13 @@ public partial class Drawers : Control
         updates.Add(() =>
         {
             var now = World.Topics.Where(t => t.Ship == Us.Target && TargetShip is { Destroyed: false } them && them.Faction != Us.Faction).ToList();
-            var key = string.Join("|", now.Select(t => t.Id + t.Words)) + Busy;
+            var key = string.Join("|", now.Select(t => t.Id + t.Words));
             if (key == listed) return;
             listed = key;
             Ui.Clear(topics);
             foreach (var topic in now)
             {
                 var tile = new Tile(topic.Words.ToUpperInvariant(), Ui.Twilight, () => send(new Hail(Us.Id, topic.Ship, topic.Tone, topic.Id)), height: 40);
-                tile.Show(false, !Busy);
                 topics.AddChild(tile);
             }
         });
@@ -122,7 +118,7 @@ public partial class Drawers : Control
             else
             {
                 // The escalation ladder: how far we have gone against them.
-                stance.AddChild(Ui.Row(4, [.. Ladder.Select(step => { var rung = Ui.Small(step.Words, Missions.EscalationWith(World, them.Id) >= step.Is ? step.Is >= Escalation.Threat ? Ui.Alarm : Ui.Current : Ui.Line); rung.SizeFlagsHorizontal = SizeFlags.ExpandFill; return (Control)rung; })]));
+                stance.AddChild(Ui.Row(4, [.. Ladder.Select(step => { var rung = Ui.Small(step.Words, Comms.EscalationWith(World, them.Id) >= step.Is ? step.Is >= Escalation.Threat ? Ui.Alarm : Ui.Current : Ui.Line); rung.SizeFlagsHorizontal = SizeFlags.ExpandFill; return (Control)rung; })]));
                 if (them.Captain is { } captain) stance.AddChild(Ui.Text($"Captain {captain.Name}{(captain.Second is { } second ? $". Second in command: {second.Name}" : "")}", size: 14));
                 stance.AddChild(Ui.Meter("Fear of us", "", view.Fear, Ui.Alarm));
                 stance.AddChild(Ui.Meter("Trust in us", "", view.Trust, Ui.Current));
@@ -139,47 +135,6 @@ public partial class Drawers : Control
     }
 
     private static readonly (Escalation Is, string Words)[] Ladder = [(Escalation.Talk, "TALK"), (Escalation.ShieldsUp, "SHIELDS UP"), (Escalation.Threat, "THREAT"), (Escalation.Force, "FORCE")];
-
-    /// <summary>What we are here to do, what the crew can be told to do about it, and
-    /// what they have found out.</summary>
-    private Control Mission(MissionState mission)
-    {
-        var (goals, orders, advice, reports) = (Ui.Column(4), Ui.Column(6), Ui.Column(6), Ui.Column(10));
-        var shown = "";
-        updates.Add(() =>
-        {
-            var crew = World.Topics.Where(t => t.Ship == "").ToList();
-            var now = string.Join("|", mission.Objectives.Select(o => o.Value.ToString()).Concat(crew.Select(t => t.Id)).Concat(mission.Advisers).Append($"{mission.Reports.Count}{Busy}{mission.SomeoneSpeaks}"));
-            if (now == shown) return;
-            shown = now;
-            Ui.Clear(goals);
-            foreach (var goal in mission.Mission.Objectives ?? [])
-            {
-                var state = mission.Objectives[goal.Id];
-                if (state == ObjectiveState.Hidden) continue;
-                var color = state == ObjectiveState.Failed ? Ui.Alarm : state == ObjectiveState.Done ? Ui.Current : Ui.Ink;
-                goals.AddChild(Ui.Row(8, Ui.Inline(Ui.Small(state.ToString().ToUpperInvariant().PadRight(6), color)), Ui.Text(goal.Text, color, 14)));
-            }
-            Ui.Clear(orders);
-            if (crew.Count == 0) orders.AddChild(Ui.Text("None for now.", Ui.Dim, 13));
-            foreach (var topic in crew)
-            {
-                var tile = new Tile(topic.Words.ToUpperInvariant(), Ui.Current, () => send(new OrderCrew(Us.Id, topic.Id)), height: 40);
-                tile.Show(false, !Busy);
-                orders.AddChild(tile);
-            }
-            Ui.Clear(advice);
-            advice.AddChild(Ui.Grid(3, mission.Advisers.Select(who =>
-            {
-                var tile = new Tile(who.ToUpperInvariant(), Ui.Current, () => send(new Ask(Us.Id, who)), height: 34) { SizeFlagsVertical = SizeFlags.Fill, AccessibilityName = $"Ask {who}" };
-                tile.Show(false, !mission.SomeoneSpeaks);
-                return (Control)tile;
-            })));
-            Ui.Clear(reports);
-            foreach (var report in mission.Reports.Reverse()) reports.AddChild(Ui.Column(2, Ui.Strong(report.Title, size: 15), Ui.Voice(report.Who, report.Text, Ui.Current, 14)));
-        });
-        return Ui.Scroll(Ui.Column(12, Ui.Section("Objectives"), goals, Ui.Section("Orders to the crew"), orders, Ui.Section("Ask an officer what they think"), advice, Ui.Section("Reports"), reports));
-    }
 
     private Control Repairs()
     {

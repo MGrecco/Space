@@ -9,7 +9,7 @@ namespace FirstLight.Game;
 
 /// <summary>
 /// The practice range: two ships from any packages, a moon and a wreck, to try
-/// things out. Missions are files instead; see docs/MISSION-FORMAT.md.
+/// things out.
 /// </summary>
 public static class Sandbox
 {
@@ -64,7 +64,7 @@ public static class Sandbox
         var captain = Captains.TryGetValue(TheirCaptain, out var chosen) ? chosen.Captain : Captains.Values.ElementAt(Random.Shared.Next(Captains.Count)).Captain;
         yield return new AddShip(Own, packages[Own].Ship, Side, Vec3.Zero, Vec3.Ahead);
         yield return new AddShip(Other, TheirShip(), "throne", new Vec3(9000, 1500, -26000), new Vec3(-0.4, 0, 1), new Order(OrderKind.Approach, Own, 7000), captain);
-        // An example of a line that belongs to one situation. Missions add these.
+        // An example of a line that belongs to one situation.
         yield return new AddTopic(new Topic("wreck", Other, "Ask about the wreck", Gesture.Question));
         var orr = new Vec3(-46000, -34000, -62000);
         yield return new AddBody("orr", "Orr", orr, 45000, "A small grey moon. No air, no water. Something metallic lies near its north pole.");

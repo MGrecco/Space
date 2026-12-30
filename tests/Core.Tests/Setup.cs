@@ -60,21 +60,6 @@ internal static class Setup
         return (session.World.Time - start) * World.Step;
     }
 
-    /// <summary>Lets the others finish speaking, as a player who reads every line
-    /// does, and then gives a reply.</summary>
-    public static Session Reply(this Session s, string reply)
-    {
-        s.Until(() => s.World.Mission!.Replies.Any(r => r.Id == reply), 420);
-        return s.Do(new Say(s.World.Player!, reply));
-    }
-
-    /// <summary>Waits until an order to the crew can be given, and gives it.</summary>
-    public static Session Order(this Session s, string topic)
-    {
-        s.Until(() => !s.World.Mission!.Talking && s.World.Topics.Any(t => t.Id == topic), 400);
-        return s.Do(new OrderCrew(s.World.Player!, topic));
-    }
-
     /// <summary>Flies to something and scans it.</summary>
     public static Session Visit(this Session s, string target)
     {

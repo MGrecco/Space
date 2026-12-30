@@ -27,13 +27,9 @@ internal static class Reducer
                 w.topics.RemoveAll(t => t.Id == c.Topic.Id);
                 w.topics.Add(c.Topic);
                 break;
-            case StartMission c:
-                if (Missions.Start(w, c) is { } wrong) w.Report(EventKind.Refused, c.Mission.Id, detail: wrong);
-                break;
             case RemoveTopic c: w.topics.RemoveAll(t => t.Id == c.Id); break;
             case IShipCommand c:
                 if (w.FindShip(c.Ship) is not { Destroyed: false } ship) w.Report(EventKind.Refused, c.Ship, detail: "no such ship");
-                else if (Missions.Stops(w, ship, c)) break;
                 else if ((ship.Surrendered ? "the ship has surrendered" : Obey(w, ship, c)) is { } reason) w.Report(EventKind.Refused, ship.Id, detail: reason);
                 break;
             default: throw new ArgumentException($"Unknown command {command.GetType().Name}");
@@ -58,7 +54,6 @@ internal static class Reducer
         foreach (var ship in w.ships) if (!ship.Destroyed) Crews.FightAboard(w, ship);
         foreach (var ship in w.ships) if (!ship.Destroyed) Morale.Settle(w, ship);
         Comms.Answer(w);
-        Missions.Run(w);
     }
 
     private static void Add(World w, AddShip c)
@@ -183,7 +178,6 @@ internal static class Reducer
                 if (ship.Target is null) return "no target";
                 return Combat.LaunchSalvo(w, ship) ? null : "no tube can fire at the target";
 
-            case OrderCrew or Hail when ship.Id == w.Player && w.Mission is { Ending: null, Talking: true }: return "someone is still speaking";
             case Scan c: return Sensors.Start(w, ship, c.Target);
             case Hail c: return Comms.Hail(w, ship, c.Target, c.Tone, c.Topic);
 
@@ -195,17 +189,6 @@ internal static class Reducer
             case TakeCommand _:
                 w.Player = ship.Id;
                 return null;
-
-            case Continue _: return Missions.Continue(w);
-            case Say c: return Missions.Say(w, ship, c.Reply);
-            case Ask c: return Missions.Ask(w, ship, c.Who);
-
-            case OrderCrew c:
-                if (!w.topics.Exists(t => t.Id == c.Topic && t.Ship == "")) return "there is no such order to give now";
-                w.Report(EventKind.CrewOrdered, ship.Id, detail: c.Topic);
-                return null;
-
-            case AnswerHold c: return Missions.Answer(w, ship, c.GoAhead);
 
             case Surrender _:
                 if (ship.CanFight) return "the ship can still fight";

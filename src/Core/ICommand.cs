@@ -18,13 +18,7 @@ namespace FirstLight.Core;
 [JsonDerivedType(typeof(AddRock), "addRock")]
 [JsonDerivedType(typeof(AddTopic), "addTopic")]
 [JsonDerivedType(typeof(RemoveTopic), "removeTopic")]
-[JsonDerivedType(typeof(StartMission), "startMission")]
 [JsonDerivedType(typeof(TakeCommand), "takeCommand")]
-[JsonDerivedType(typeof(OrderCrew), "orderCrew")]
-[JsonDerivedType(typeof(AnswerHold), "answerHold")]
-[JsonDerivedType(typeof(Continue), "continue")]
-[JsonDerivedType(typeof(Say), "say")]
-[JsonDerivedType(typeof(Ask), "ask")]
 [JsonDerivedType(typeof(Tick), "tick")]
 [JsonDerivedType(typeof(SetCourse), "setCourse")]
 [JsonDerivedType(typeof(SetManeuver), "setManeuver")]
@@ -69,11 +63,6 @@ public sealed record AddRock(string Id, string Name, Vec3 Position, Vec3 Velocit
 public sealed record AddTopic(Topic Topic) : ICommand;
 
 public sealed record RemoveTopic(string Id) : ICommand;
-
-/// <summary>Sets up a whole mission. The ships it uses, by package, and the captain's
-/// standing orders come with it, so that a recorded game needs nothing else.</summary>
-public sealed record StartMission(
-    Mission Mission, IReadOnlyDictionary<string, ShipSpec> Packages, IReadOnlyDictionary<string, string>? StandingOrders = null) : ICommand;
 
 /// <summary>Puts the player in command of a ship.</summary>
 public sealed record TakeCommand(string Ship) : IShipCommand;
@@ -144,21 +133,6 @@ public sealed record Scan(string Ship, string Target) : IShipCommand;
 
 /// <summary>Speaks to a ship in a tone, or about a topic, which sets the tone.</summary>
 public sealed record Hail(string Ship, string Target, Gesture Tone, string? Topic = null) : IShipCommand;
-
-/// <summary>Gives the crew an order that the mission offers, by its topic.</summary>
-public sealed record OrderCrew(string Ship, string Topic) : IShipCommand;
-
-/// <summary>Answers an officer who has stopped an attack: stand down, or go ahead.</summary>
-public sealed record AnswerHold(string Ship, bool GoAhead) : IShipCommand;
-
-/// <summary>Moves a conversation on to the next line.</summary>
-public sealed record Continue(string Ship) : IShipCommand;
-
-/// <summary>Says one of the things that can be said in the open conversation.</summary>
-public sealed record Say(string Ship, string Reply) : IShipCommand;
-
-/// <summary>Asks an officer for advice.</summary>
-public sealed record Ask(string Ship, string Who) : IShipCommand;
 
 /// <summary>Gives up. Only a ship with no way left to defend itself can. It
 /// stops, lowers its shields and takes no more orders.</summary>

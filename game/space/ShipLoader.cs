@@ -18,9 +18,6 @@ public static class ShipLoader
     /// player's own folder, and the game's.</summary>
     public static IReadOnlyList<string> Folders() => Folders("packages", "--content=");
 
-    /// <summary>Where mission files are looked for.</summary>
-    public static IReadOnlyList<string> MissionFolders() => Folders("missions", "--missions=");
-
     private static List<string> Folders(string kind, string option)
     {
         var folders = OS.GetCmdlineUserArgs().Where(a => a.StartsWith(option)).Select(a => a[option.Length..]).ToList();

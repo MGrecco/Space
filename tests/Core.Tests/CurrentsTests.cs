@@ -131,22 +131,6 @@ public class CurrentsTests
     }
 
     [Fact]
-    public void A_mission_can_still_the_currents()
-    {
-        const string text = """
-            { "id": "still", "title": "x", "summary": "x", "player": "us", "currents": false,
-              "factions": [ { "id": "concord", "name": "x", "firstStance": {}, "values": {} } ],
-              "ships": [ { "id": "us", "package": "meridian", "faction": "concord", "position": [0, 0, 0] } ],
-              "triggers": [ { "id": "open", "when": { "after": 5 }, "do": [ { "currents": true } ] }, { "id": "over", "when": { "after": 900 }, "do": [ { "end": "x" } ] } ],
-              "endings": [ { "id": "x", "title": "x", "lines": [] } ] }
-            """;
-        var game = new Session().Do(new StartMission(MissionFile.Read(text, "still"), new Dictionary<string, ShipSpec> { ["meridian"] = Setup.Meridian }), new Tick());
-        Assert.Equal("the currents are still here", Refusal(game.Do(new RideCurrent("us", There))));
-        game.Run(6).Do(new RideCurrent("us", There));
-        game.Until(() => Happened(game, EventKind.Arrived), 80);
-    }
-
-    [Fact]
     public void A_crossing_replays_exactly()
     {
         var game = Setup.TwoShips(new(0, 0, -30000), new Order(OrderKind.Flee, "us")).Do(new RideCurrent("us", There)).Run(60);

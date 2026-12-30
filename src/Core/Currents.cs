@@ -53,7 +53,6 @@ public static class Currents
     private static string? WhyNot(World w, Ship? ship, Vec3 from, Vec3 to, double charge)
     {
         if (!to.IsFinite) return "there is no such place";
-        if (w.Mission is { Currents: false }) return "the currents are still here";
         var distance = from.DistanceTo(to);
         if (distance < Shortest) return "that is too near to ride a current";
         if (distance > Longest) return "that is too far for one crossing";

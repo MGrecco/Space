@@ -13,7 +13,7 @@ public enum EventKind
     PowerShort, SectionLost, ShipDestroyed, Surrendered, BrokeOff, Escaped,
     Wavering, Mutiny, Boarded, BoardersLost, Captured, DrillDone, Shaken,
     CollisionAhead, Collided, Ramming,
-    Said, Reported, CrewOrdered, ObjectiveChanged, HoldRaised, HoldAnswered, MissionEnded, BodyFound, Replied,
+    BodyFound,
     TrackpointReached, CourseDone, Charging, Departed, Arrived, RideBroken,
     Struck, Deflected, Broken
 }
@@ -46,9 +46,6 @@ public sealed class World
 
     /// <summary>The ship the player commands, if there is a player.</summary>
     public string? Player { get; internal set; }
-
-    /// <summary>The mission being played, if there is one.</summary>
-    public MissionState? Mission { get; internal set; }
 
     public IReadOnlyDictionary<string, Faction> Factions => factions;
     public IReadOnlyList<Ship> Ships => ships;

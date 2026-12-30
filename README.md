@@ -1,11 +1,12 @@
 # First Light
 
-A modern starship command engine in the spirit of Bridge Commander. You command a
-ship in real time in 3D; creators bring their own ships and missions. First Light,
-set in the original Concord of Worlds universe, is its first mission set.
+A modern engine for Bridge Commander on current Macs and Windows PCs. It is meant to
+run that game's ships, bridges, star systems and scenarios, and the mods made for it,
+from your own copy of the game. None of that content is part of this repository; the
+two ships that come with the engine are original.
 
-**Status:** version 0.1 is being closed (`docs/SCOPE-0.1.md`); next is 0.2, patrols
-chosen from a sector map (`docs/SCOPE-0.2.md`).
+**Status:** version 0.3 is under way (`docs/SCOPE-0.3.md`). Today you can fight on the
+practice range, with our own ships or converted ones.
 
 - Engine: Godot 4 (.NET / C#)
 - Platforms: macOS (Apple Silicon) and Windows
@@ -30,8 +31,8 @@ System Settings, Privacy & Security. On Windows, choose More info, then Run anyw
 `scripts/export.sh` makes the same builds on a Mac.
 
 To run the game from the source, open `game/project.godot` in Godot and press Play. You command
-the *Meridian*. Choose a mission, or the practice range, on the opening screen.
-`docs/MISSION-FORMAT.md` explains how to write a mission of your own.
+the *Meridian* on the practice range; the PRACTICE drawer changes the ships and what
+the other one does.
 
 Everything is on the command deck at the bottom: press a tile to give an order,
 and it stays lit while the order stands. Press or drag the upright scales to set

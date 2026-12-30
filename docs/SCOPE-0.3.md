@@ -1,7 +1,7 @@
 # Version 0.3 scope: a modern engine for Bridge Commander
 
-Draft of 29 December 2026, from Miguel's change of direction. It becomes the contract
-once he approves it. It replaces `SCOPE-0.2.md`, whose later milestones are dropped.
+Approved by Miguel on 29 December 2026, after his change of direction. This is the
+contract. It replaces `SCOPE-0.2.md`, whose later milestones are dropped.
 
 **Goal:** run Bridge Commander's ships, bridges, star systems and scenarios, and the
 mods made for it, on current Macs and Windows PCs, behaving as closely as possible to
